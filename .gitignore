@@ -16,3 +16,4 @@ venv/
 # Frontend generated files
 frontend/node_modules/
 frontend/dist/
+.backups/
