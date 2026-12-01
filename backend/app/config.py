@@ -60,9 +60,9 @@ class Settings:
         cors_origins = _parse_cors_origins(raw_origins)
         database_url = _normalize_optional_str(os.getenv("DATABASE_URL"))
 
-        jwt_secret_key = _normalize_optional_str(
-            os.getenv("JWT_SECRET_KEY") or os.getenv("SECRET_KEY")
-        )
+        jwt_secret_key = _normalize_optional_str(os.getenv("JWT_SECRET_KEY"))
+        if jwt_secret_key is None:
+            jwt_secret_key = _normalize_optional_str(os.getenv("SECRET_KEY"))
 
         raw_expiry = os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60").strip()
         try:
