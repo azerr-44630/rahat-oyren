@@ -8,7 +8,6 @@ class UserRegister(BaseModel):
     email: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=8, max_length=128)
     display_name: str = Field(min_length=1, max_length=120)
-    role: Literal["student", "teacher"] = "student"
 
 
 class UserLogin(BaseModel):

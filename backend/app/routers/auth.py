@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,7 +22,7 @@ def register(payload: UserRegister, db: Session = Depends(get_db)) -> User:
         email=normalized_email,
         password_hash=hash_password(payload.password),
         display_name=payload.display_name.strip(),
-        role=payload.role,
+        role="student",
     )
     db.add(user)
     db.commit()
@@ -31,7 +31,11 @@ def register(payload: UserRegister, db: Session = Depends(get_db)) -> User:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
+def login(
+    payload: UserLogin,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
     normalized_email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
     if user is None or not verify_password(payload.password, user.password_hash):
@@ -39,5 +43,9 @@ def login(payload: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-poçt və ya şifrə yanlışdır",
         )
-    token = create_access_token(user_id=user.id, role=user.role)
+    token = create_access_token(
+        user_id=user.id,
+        role=user.role,
+        settings=request.app.state.settings,
+    )
     return TokenResponse(access_token=token, user=UserRead.model_validate(user))

@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import logging
 import os
 
@@ -28,22 +28,57 @@ class Settings:
 
     app_env: str = "development"
     log_level: str = "INFO"
-    cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://127.0.0.1:5173")
+    cors_origins: tuple[str, ...] = (
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    )
     database_url: str | None = None
+    jwt_secret_key: str | None = field(default=None, repr=False)
+    access_token_expire_minutes: int = 60
+
+    def __post_init__(self) -> None:
+        if self.access_token_expire_minutes <= 0:
+            raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES müsbət olmalıdır")
+
+        if self.app_env.strip().lower() in {"production", "prod"}:
+            if not self.jwt_secret_key or not self.jwt_secret_key.strip():
+                raise RuntimeError(
+                    "Production mühitində JWT_SECRET_KEY mütləq təyin edilməlidir"
+                )
 
     @classmethod
     def from_env(cls) -> "Settings":
         """Build settings from process environment variables."""
-        app_env = os.getenv("APP_ENV", "development").strip() or "development"
+        app_env = (os.getenv("APP_ENV") or "").strip()
+        if not app_env:
+            app_env = (os.getenv("ENVIRONMENT") or "").strip()
+        if not app_env:
+            app_env = "development"
+
         log_level = _normalize_log_level(os.getenv("LOG_LEVEL", "INFO"))
         raw_origins = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
         cors_origins = _parse_cors_origins(raw_origins)
         database_url = _normalize_optional_str(os.getenv("DATABASE_URL"))
+
+        jwt_secret_key = _normalize_optional_str(
+            os.getenv("JWT_SECRET_KEY") or os.getenv("SECRET_KEY")
+        )
+
+        raw_expiry = os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60").strip()
+        try:
+            access_token_expire_minutes = int(raw_expiry)
+        except ValueError as exc:
+            raise ValueError(
+                "ACCESS_TOKEN_EXPIRE_MINUTES tam ədəd olmalıdır"
+            ) from exc
+
         return cls(
             app_env=app_env,
             log_level=log_level,
             cors_origins=cors_origins,
             database_url=database_url,
+            jwt_secret_key=jwt_secret_key,
+            access_token_expire_minutes=access_token_expire_minutes,
         )
 
 

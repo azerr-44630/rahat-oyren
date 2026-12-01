@@ -13,17 +13,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import db as db_module
+from app.config import Settings
 from app.models import ClassMember, Classroom, User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def _secret_key() -> str:
-    return (
-        os.environ.get("JWT_SECRET_KEY")
-        or os.environ.get("SECRET_KEY")
-        or "dev-only-change-in-production"
-    )
+def _secret_key(settings: Settings) -> str:
+    secret = settings.jwt_secret_key
+    if not secret:
+        raise RuntimeError("JWT_SECRET_KEY təyin edilməyib")
+    return secret
 
 
 def hash_password(password: str) -> str:
@@ -43,31 +43,62 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: uuid.UUID, role: str, expires_in_seconds: int = 86400) -> str:
+def create_access_token(
+    user_id: uuid.UUID,
+    role: str,
+    settings: Settings,
+) -> str:
     payload = {
         "sub": str(user_id),
         "role": role,
-        "exp": int(time.time()) + expires_in_seconds,
+        "exp": int(time.time()) + settings.access_token_expire_minutes * 60,
     }
     raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     payload_b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
-    sig = hmac.new(_secret_key().encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
+    sig = hmac.new(
+        _secret_key(settings).encode("utf-8"),
+        payload_b64.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
     return f"{payload_b64}.{sig}"
 
 
-def decode_access_token(token: str) -> dict:
+def decode_access_token(token: str, settings: Settings) -> dict:
     try:
         payload_b64, sig = token.split(".", 1)
+
         expected_sig = hmac.new(
-            _secret_key().encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256
+            _secret_key(settings).encode("utf-8"),
+            payload_b64.encode("ascii"),
+            hashlib.sha256,
         ).hexdigest()
+
         if not hmac.compare_digest(sig, expected_sig):
             raise ValueError("Invalid signature")
+
         padded = payload_b64 + "=" * (-len(payload_b64) % 4)
-        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
-        if int(payload.get("exp", 0)) < int(time.time()):
+        payload = json.loads(
+            base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+        )
+
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid payload format")
+
+        subject = payload.get("sub")
+        if not isinstance(subject, str):
+            raise ValueError("Invalid subject")
+
+        uuid.UUID(subject)
+
+        expiry = payload.get("exp")
+        if isinstance(expiry, bool) or not isinstance(expiry, int) or expiry <= 0:
+            raise ValueError("Invalid expiration")
+
+        if expiry <= int(time.time()):
             raise ValueError("Token expired")
+
         return payload
+
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -80,6 +111,7 @@ def get_db(request: Request) -> Iterator[Session]:
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -88,7 +120,10 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Autentifikasiya tələb olunur",
         )
-    payload = decode_access_token(credentials.credentials)
+    payload = decode_access_token(
+        credentials.credentials,
+        request.app.state.settings,
+    )
     try:
         user_id = uuid.UUID(str(payload.get("sub", "")))
     except ValueError as exc:

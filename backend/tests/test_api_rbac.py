@@ -6,6 +6,8 @@ from sqlalchemy.engine import make_url
 
 from app.config import Settings
 from app.db import Base, normalize_database_url
+from app.deps import hash_password
+from app.models import User
 from app.main import create_app
 
 
@@ -40,7 +42,12 @@ def test_db_url() -> str:
 
 @pytest.fixture()
 def client(test_db_url: str):
-    app = create_app(Settings(database_url=test_db_url))
+    app = create_app(
+        Settings(
+            database_url=test_db_url,
+            jwt_secret_key="test-only-secret-key-not-for-production",
+        )
+    )
     with TestClient(app) as test_client:
         yield test_client
 
@@ -50,28 +57,29 @@ def _auth_header(token: str) -> dict[str, str]:
 
 
 def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
-    # 1. Müəllim, şagird və kənar şagird qeydiyyatı
-    teacher_res = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": "teacher1@rahat.az",
-            "password": "Password123!",
-            "display_name": "Müəllim Əli",
-            "role": "teacher",
-        },
-    )
-    assert teacher_res.status_code == 201
+    # 1. Müəllimi test bazasına birbaşa əlavə edirik.
+    with client.app.state.session_factory() as db:
+        teacher = User(
+            email="teacher1@rahat.az",
+            password_hash=hash_password("Password123!"),
+            display_name="Müəllim Əli",
+            role="teacher",
+        )
+        db.add(teacher)
+        db.commit()
 
+    # Açıq qeydiyyatda teacher rolu istənilsə belə, server student təyin etməlidir.
     student_res = client.post(
         "/api/v1/auth/register",
         json={
             "email": "student1@rahat.az",
             "password": "Password123!",
             "display_name": "Şagird Aysel",
-            "role": "student",
+            "role": "teacher",
         },
     )
     assert student_res.status_code == 201
+    assert student_res.json()["role"] == "student"
     student_id = student_res.json()["id"]
 
     outsider_res = client.post(
