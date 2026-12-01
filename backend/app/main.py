@@ -70,6 +70,10 @@ def create_app(settings: Any | None = None) -> FastAPI:
     def root() -> dict[str, str]:
         return {"service": "rahat-oyren-api", "version": "0.1.0"}
 
+    @application.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "service": "rahat-oyren-api"}
+
     @application.get("/api/v1/health")
     def api_health() -> dict[str, str]:
         return {"status": "ok", "service": "rahat-oyren-api"}

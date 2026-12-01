@@ -19,7 +19,11 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def _secret_key() -> str:
-    return os.environ.get("SECRET_KEY", "dev-only-change-in-production")
+    return (
+        os.environ.get("JWT_SECRET_KEY")
+        or os.environ.get("SECRET_KEY")
+        or "dev-only-change-in-production"
+    )
 
 
 def hash_password(password: str) -> str:
