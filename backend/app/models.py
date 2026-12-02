@@ -20,11 +20,11 @@ from app.db import Base
 
 
 class User(Base):
-    """Platform user account (teacher or student)."""
+    """Platform user account (admin, teacher, or student)."""
 
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('teacher', 'student')", name="ck_users_role"),
+        CheckConstraint("role IN ('admin', 'teacher', 'student')", name="ck_users_role"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

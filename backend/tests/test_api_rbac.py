@@ -195,3 +195,93 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     assert grade_res.status_code == 200
     assert grade_res.json()["score"] == 95
     assert grade_res.json()["status"] == "reviewed"
+
+
+def test_legacy_password_is_upgraded_after_successful_login(
+    client: TestClient,
+) -> None:
+    import hashlib
+
+    password = "LegacyPassword123!"
+    salt = "0123456789abcdef0123456789abcdef"
+    digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
+        120_000,
+    ).hex()
+
+    legacy_hash = f"pbkdf2_sha256${salt}${digest}"
+
+    with client.app.state.session_factory() as db:
+        user = User(
+            email="legacy-user@rahat.az",
+            password_hash=legacy_hash,
+            display_name="Legacy User",
+            role="student",
+        )
+        db.add(user)
+        db.commit()
+        user_id = user.id
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "legacy-user@rahat.az",
+            "password": password,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["access_token"]
+
+    with client.app.state.session_factory() as db:
+        upgraded_user = db.get(User, user_id)
+        assert upgraded_user is not None
+        assert upgraded_user.password_hash.startswith("$argon2id$")
+
+
+def test_public_registration_cannot_create_admin(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "attempt-admin@rahat.az",
+            "password": "Password123!",
+            "display_name": "Attempt Admin",
+            "role": "admin",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["role"] == "student"
+
+
+def test_admin_cannot_use_teacher_only_class_endpoint(client: TestClient) -> None:
+    with client.app.state.session_factory() as db:
+        admin = User(
+            email="platform-admin@rahat.az",
+            password_hash=hash_password("AdminPassword123!"),
+            display_name="Platform Admin",
+            role="admin",
+        )
+        db.add(admin)
+        db.commit()
+
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "platform-admin@rahat.az",
+            "password": "AdminPassword123!",
+        },
+    )
+
+    assert login_response.status_code == 200
+    admin_token = login_response.json()["access_token"]
+
+    response = client.post(
+        "/api/v1/classes",
+        headers=_auth_header(admin_token),
+        json={"name": "Admin sinfi"},
+    )
+
+    assert response.status_code == 403

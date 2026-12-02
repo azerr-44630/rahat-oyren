@@ -2,7 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import create_access_token, get_db, hash_password, verify_password
+from app.deps import (
+    create_access_token,
+    get_db,
+    hash_password,
+    needs_password_rehash,
+    verify_password,
+)
 from app.models import User
 from app.schemas import TokenResponse, UserLogin, UserRead, UserRegister
 
@@ -43,6 +49,12 @@ def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-poçt və ya şifrə yanlışdır",
         )
+
+    if needs_password_rehash(user.password_hash):
+        user.password_hash = hash_password(payload.password)
+        db.commit()
+        db.refresh(user)
+
     token = create_access_token(
         user_id=user.id,
         role=user.role,

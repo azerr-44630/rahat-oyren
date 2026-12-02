@@ -2,12 +2,13 @@ import base64
 import hashlib
 import hmac
 import json
-import os
 import time
 from typing import Iterator
 import uuid
 
 from fastapi import Depends, HTTPException, Request, status
+from argon2 import PasswordHasher
+from argon2.exceptions import VerificationError
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,21 +27,47 @@ def _secret_key(settings: Settings) -> str:
     return secret
 
 
+_password_hasher = PasswordHasher()
+
+
 def hash_password(password: str) -> str:
-    salt = os.urandom(16).hex()
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
-    return f"pbkdf2_sha256${salt}${dk.hex()}"
+    return _password_hasher.hash(password)
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
+    if not isinstance(stored_hash, str):
+        return False
+    if stored_hash.startswith("$argon2"):
+        try:
+            return _password_hasher.verify(stored_hash, password)
+        except VerificationError:
+            return False
+
     try:
         algo, salt, digest_hex = stored_hash.split("$", 2)
         if algo != "pbkdf2_sha256":
             return False
-        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+        dk = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            120_000,
+        )
         return hmac.compare_digest(dk.hex(), digest_hex)
-    except ValueError:
+    except (ValueError, TypeError):
         return False
+
+
+def needs_password_rehash(stored_hash: str) -> bool:
+    if not isinstance(stored_hash, str):
+        return True
+    if not stored_hash.startswith("$argon2"):
+        return True
+
+    try:
+        return _password_hasher.check_needs_rehash(stored_hash)
+    except VerificationError:
+        return True
 
 
 def create_access_token(
