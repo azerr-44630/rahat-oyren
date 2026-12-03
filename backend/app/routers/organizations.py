@@ -110,14 +110,31 @@ def list_organization_members(
     organization_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> list[OrganizationMembership]:
+) -> list[dict]:
     require_org_role(organization_id, ("director", "deputy"), current_user, db)
-    stmt = select(OrganizationMembership).where(
-        OrganizationMembership.organization_id == organization_id,
-        OrganizationMembership.is_active.is_(True),
-        OrganizationMembership.ended_at.is_(None),
+    stmt = (
+        select(OrganizationMembership, User.display_name, User.email)
+        .join(User, User.id == OrganizationMembership.user_id)
+        .where(
+            OrganizationMembership.organization_id == organization_id,
+            OrganizationMembership.is_active.is_(True),
+            OrganizationMembership.ended_at.is_(None),
+        )
     )
-    return list(db.scalars(stmt).all())
+    return [
+        {
+            "id": m.id,
+            "organization_id": m.organization_id,
+            "user_id": m.user_id,
+            "user_display_name": display_name,
+            "user_email": email,
+            "role": m.role,
+            "is_active": m.is_active,
+            "joined_at": m.joined_at,
+            "ended_at": m.ended_at,
+        }
+        for m, display_name, email in db.execute(stmt).all()
+    ]
 
 
 @router.post(

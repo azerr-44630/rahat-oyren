@@ -19,6 +19,14 @@ class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=120)
 
 
+class UserLookupRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    display_name: str
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -64,6 +72,8 @@ class OrganizationMembershipRead(BaseModel):
     id: uuid.UUID
     organization_id: uuid.UUID
     user_id: uuid.UUID
+    user_display_name: str | None = None
+    user_email: str | None = None
     role: str
     is_active: bool
     joined_at: datetime | None = None

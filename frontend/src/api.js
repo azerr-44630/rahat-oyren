@@ -13,6 +13,20 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+function formatErrorDetail(detail, fallback) {
+  if (!detail) return fallback;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : '';
+        return field ? `${field}: ${item.msg}` : item.msg;
+      })
+      .join(' | ');
+  }
+  return JSON.stringify(detail);
+}
+
 export async function apiRequest(path, options = {}) {
   const token = getToken();
   const headers = {
@@ -40,9 +54,8 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    const message =
-      (data && (data.detail || data.message)) || `HTTP ${response.status}`;
-    const err = new Error(typeof message === 'string' ? message : JSON.stringify(message));
+    const message = formatErrorDetail(data && (data.detail || data.message), `HTTP ${response.status}`);
+    const err = new Error(message);
     err.status = response.status;
     throw err;
   }

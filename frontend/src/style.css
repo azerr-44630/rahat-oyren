@@ -36,3 +36,8 @@ button { font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 14px; 
 .banner-error { background: #fce8e6; color: #a5281b; }
 .banner-info { background: #eef2f6; color: #2d3e4e; }
 code { background: #eef2f6; padding: 2px 5px; border-radius: 4px; word-break: break-all; }
+
+.picker-wrap { position: relative; flex: 1 1 200px; }
+.picker-menu { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: #fff; border: 1px solid #c5d0d9; border-radius: 8px; margin-top: 4px; max-height: 200px; overflow-y: auto; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.picker-item { display: block; width: 100%; text-align: left; background: #fff; border-radius: 0; border-bottom: 1px solid #eef2f6; padding: 8px 10px; }
+.picker-item:hover { background: #f3faf7; }

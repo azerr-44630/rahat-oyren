@@ -1,6 +1,69 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest, clearToken, getToken, setToken } from './api';
 
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function UserPicker({ value, onChange, placeholder = 'Ad, e-poçt və ya UUID' }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+
+  useEffect(() => {
+    if (!value) setQuery('');
+  }, [value]);
+
+  async function handleInput(val) {
+    setQuery(val);
+    const trimmed = val.trim();
+    if (UUID_RE.test(trimmed)) {
+      onChange(trimmed);
+      setResults([]);
+      return;
+    }
+    onChange('');
+    if (trimmed.length < 2) {
+      setResults([]);
+      return;
+    }
+    try {
+      const list = await apiRequest(`/api/v1/users/lookup?q=${encodeURIComponent(trimmed)}`);
+      setResults(list);
+    } catch {
+      setResults([]);
+    }
+  }
+
+  function selectUser(u) {
+    onChange(u.id);
+    setQuery(`${u.display_name} (${u.email})`);
+    setResults([]);
+  }
+
+  return (
+    <div className="picker-wrap">
+      <input
+        value={query}
+        onChange={(e) => handleInput(e.target.value)}
+        placeholder={placeholder}
+      />
+      {results.length > 0 && (
+        <div className="picker-menu">
+          {results.map((u) => (
+            <button
+              key={u.id}
+              type="button"
+              className="picker-item"
+              onClick={() => selectUser(u)}
+            >
+              <strong>{u.display_name}</strong> <span className="muted small">{u.email}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StatusBanner({ message, type = 'info', onClose }) {
   if (!message) return null;
   return (
@@ -247,11 +310,10 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
         <section className="card">
           <h3>Təşkilat Üzvləri</h3>
           <form onSubmit={handleAddMember} className="inline-form">
-            <input
-              required
+            <UserPicker
               value={memberUserId}
-              onChange={(e) => setMemberUserId(e.target.value)}
-              placeholder="İstifadəçi UUID"
+              onChange={setMemberUserId}
+              placeholder="Ad, e-poçt və ya UUID"
             />
             <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
               {user.role === 'admin' && <option value="director">director</option>}
@@ -267,7 +329,8 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
               <li key={m.id} className="list-item">
                 <div>
                   <span className="badge">{m.role}</span>{' '}
-                  <code className="small">{m.user_id}</code>
+                  <strong>{m.user_display_name || m.user_id}</strong>
+                  {m.user_email && <span className="muted small"> ({m.user_email})</span>}
                 </div>
                 <button
                   type="button"
@@ -465,10 +528,10 @@ function ClassesTab({ activeOrgId, notify }) {
             onChange={(e) => setClassDesc(e.target.value)}
             placeholder="Qısa təsvir (opsional)"
           />
-          <input
+          <UserPicker
             value={teacherId}
-            onChange={(e) => setTeacherId(e.target.value)}
-            placeholder="Müəllim UUID (direktor/müavin üçün opsional)"
+            onChange={setTeacherId}
+            placeholder="Müəllim adı, e-poçt və ya UUID (opsional)"
           />
           <button type="submit" className="btn-primary">Sinif yarat</button>
         </form>
@@ -503,11 +566,10 @@ function ClassesTab({ activeOrgId, notify }) {
           <h3>{selectedClass.name} — İdarəetmə və Tapşırıqlar</h3>
 
           <form onSubmit={handleAddClassMember} className="inline-form">
-            <input
-              required
+            <UserPicker
               value={memberUserId}
-              onChange={(e) => setMemberUserId(e.target.value)}
-              placeholder="İstifadəçi UUID"
+              onChange={setMemberUserId}
+              placeholder="Ad, e-poçt və ya UUID"
             />
             <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
               <option value="student">student</option>
@@ -731,10 +793,10 @@ function MeetingsTab({ activeOrgId, notify }) {
                 {m.meeting_url && <div className="small">{m.meeting_url}</div>}
               </div>
               <div className="inline-form">
-                <input
-                  placeholder="Müəllim UUID"
+                <UserPicker
                   value={inviteUserId[m.id] || ''}
-                  onChange={(e) => setInviteUserId((p) => ({ ...p, [m.id]: e.target.value }))}
+                  onChange={(val) => setInviteUserId((p) => ({ ...p, [m.id]: val }))}
+                  placeholder="Müəllim adı və ya e-poçt"
                 />
                 <button type="button" className="btn-secondary" onClick={() => handleInvite(m.id)}>
                   Çağır
