@@ -1,0 +1,1013 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { apiRequest, clearToken, getToken, setToken } from './api';
+
+function StatusBanner({ message, type = 'info', onClose }) {
+  if (!message) return null;
+  return (
+    <div className={`banner banner-${type}`} role="status">
+      <span>{message}</span>
+      {onClose && (
+        <button type="button" className="btn-ghost" onClick={onClose}>
+          Bağla
+        </button>
+      )}
+    </div>
+  );
+}
+
+function AuthView({ onAuthenticated }) {
+  const [mode, setMode] = useState('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [health, setHealth] = useState('Yoxlanılır...');
+
+  useEffect(() => {
+    apiRequest('/api/v1/health')
+      .then((d) => setHealth(`Aktivdir (${d.service}: ${d.status})`))
+      .catch((e) => setHealth(`Əlçatan deyil (${e.message})`));
+  }, []);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      if (mode === 'register') {
+        await apiRequest('/api/v1/auth/register', {
+          method: 'POST',
+          body: { email, password, display_name: displayName },
+        });
+      }
+      const res = await apiRequest('/api/v1/auth/login', {
+        method: 'POST',
+        body: { email, password },
+      });
+      setToken(res.access_token);
+      onAuthenticated(res.user);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth-wrap">
+      <p className="eyebrow">TƏDRİSƏ DƏSTƏK PLATFORMASI</p>
+      <h1>Rahat Öyrən</h1>
+      <p className="muted">API statusu: {health}</p>
+
+      <section className="card">
+        <div className="tabs">
+          <button
+            type="button"
+            className={mode === 'login' ? 'tab active' : 'tab'}
+            onClick={() => setMode('login')}
+          >
+            Daxil ol
+          </button>
+          <button
+            type="button"
+            className={mode === 'register' ? 'tab active' : 'tab'}
+            onClick={() => setMode('register')}
+          >
+            Qeydiyyat
+          </button>
+        </div>
+
+        <StatusBanner message={error} type="error" onClose={() => setError('')} />
+
+        <form onSubmit={handleSubmit} className="stack">
+          {mode === 'register' && (
+            <label className="field">
+              <span>Ad və Soyad</span>
+              <input
+                required
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Məs: Aysel Məmmədova"
+              />
+            </label>
+          )}
+          <label className="field">
+            <span>E-poçt</span>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ad@rahat.az"
+            />
+          </label>
+          <label className="field">
+            <span>Şifrə</span>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Minimum 8 simvol"
+            />
+          </label>
+          <button type="submit" className="btn-primary" disabled={busy}>
+            {busy ? 'Gözləyin...' : mode === 'login' ? 'Daxil ol' : 'Qeydiyyatdan keç'}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs, notify }) {
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [orgType, setOrgType] = useState('school');
+  const [members, setMembers] = useState([]);
+  const [memberUserId, setMemberUserId] = useState('');
+  const [memberRole, setMemberRole] = useState('teacher');
+  const [canManageMembers, setCanManageMembers] = useState(false);
+
+  const loadMembers = useCallback(async () => {
+    if (!activeOrgId) {
+      setMembers([]);
+      setCanManageMembers(false);
+      return;
+    }
+    try {
+      const list = await apiRequest(`/api/v1/organizations/${activeOrgId}/members`);
+      setMembers(list);
+      setCanManageMembers(true);
+    } catch {
+      setMembers([]);
+      setCanManageMembers(false);
+    }
+  }, [activeOrgId]);
+
+  useEffect(() => {
+    loadMembers();
+  }, [loadMembers]);
+
+  async function handleCreateOrg(e) {
+    e.preventDefault();
+    try {
+      const created = await apiRequest('/api/v1/organizations', {
+        method: 'POST',
+        body: { name, slug, organization_type: orgType },
+      });
+      setName('');
+      setSlug('');
+      notify('Təşkilat yaradıldı', 'ok');
+      await onRefreshOrgs(created.id);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleAddMember(e) {
+    e.preventDefault();
+    if (!activeOrgId) return;
+    try {
+      await apiRequest(`/api/v1/organizations/${activeOrgId}/members`, {
+        method: 'POST',
+        body: { user_id: memberUserId.trim(), role: memberRole },
+      });
+      setMemberUserId('');
+      notify('Üzvlük əlavə edildi', 'ok');
+      await loadMembers();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleEndMembership(membershipId) {
+    if (!activeOrgId) return;
+    try {
+      await apiRequest(`/api/v1/organizations/${activeOrgId}/members/${membershipId}`, {
+        method: 'DELETE',
+      });
+      notify('Üzvlük bitirildi (tarixçə qorundu)', 'ok');
+      await loadMembers();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <h3>Təşkilatlarım ({orgs.length})</h3>
+        {orgs.length === 0 ? (
+          <p className="muted">Hələ aktiv təşkilat üzvlüyünüz yoxdur.</p>
+        ) : (
+          <ul className="list">
+            {orgs.map((o) => (
+              <li key={o.id} className={o.id === activeOrgId ? 'list-item active-row' : 'list-item'}>
+                <div>
+                  <strong>{o.name}</strong> <span className="badge">{o.organization_type}</span>
+                  <div className="muted small">slug: {o.slug}</div>
+                </div>
+                <button type="button" className="btn-secondary" onClick={() => onSelectOrg(o.id)}>
+                  {o.id === activeOrgId ? 'Seçilib' : 'Seç'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {user.role === 'admin' && (
+        <section className="card">
+          <h3>Yeni Təşkilat Yarat (Admin)</h3>
+          <form onSubmit={handleCreateOrg} className="stack">
+            <label className="field">
+              <span>Ad</span>
+              <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Bakı 1 saylı Məktəb" />
+            </label>
+            <label className="field">
+              <span>Slug</span>
+              <input required value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="baki-1" />
+            </label>
+            <label className="field">
+              <span>Növ</span>
+              <select value={orgType} onChange={(e) => setOrgType(e.target.value)}>
+                <option value="school">Məktəb (school)</option>
+                <option value="education_center">Təhsil Mərkəzi (education_center)</option>
+              </select>
+            </label>
+            <button type="submit" className="btn-primary">Yarat</button>
+          </form>
+        </section>
+      )}
+
+      {activeOrgId && canManageMembers && (
+        <section className="card">
+          <h3>Təşkilat Üzvləri</h3>
+          <form onSubmit={handleAddMember} className="inline-form">
+            <input
+              required
+              value={memberUserId}
+              onChange={(e) => setMemberUserId(e.target.value)}
+              placeholder="İstifadəçi UUID"
+            />
+            <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
+              {user.role === 'admin' && <option value="director">director</option>}
+              <option value="deputy">deputy</option>
+              <option value="teacher">teacher</option>
+              <option value="student">student</option>
+            </select>
+            <button type="submit" className="btn-primary">Əlavə et</button>
+          </form>
+
+          <ul className="list">
+            {members.map((m) => (
+              <li key={m.id} className="list-item">
+                <div>
+                  <span className="badge">{m.role}</span>{' '}
+                  <code className="small">{m.user_id}</code>
+                </div>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  onClick={() => handleEndMembership(m.id)}
+                >
+                  Bitir
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ClassesTab({ activeOrgId, notify }) {
+  const [classes, setClasses] = useState([]);
+  const [selectedClass, setSelectedClass] = useState(null);
+  const [className, setClassName] = useState('');
+  const [classDesc, setClassDesc] = useState('');
+  const [teacherId, setTeacherId] = useState('');
+
+  const [memberUserId, setMemberUserId] = useState('');
+  const [memberRole, setMemberRole] = useState('student');
+
+  const [assignments, setAssignments] = useState([]);
+  const [asgTitle, setAsgTitle] = useState('');
+  const [asgInstructions, setAsgInstructions] = useState('');
+  const [asgMaxScore, setAsgMaxScore] = useState('100');
+  const [asgPublished, setAsgPublished] = useState(true);
+
+  const [activeAsg, setActiveAsg] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+  const [mySubmission, setMySubmission] = useState(null);
+  const [subContent, setSubContent] = useState('');
+  const [gradeMap, setGradeMap] = useState({});
+
+  const loadClasses = useCallback(async () => {
+    try {
+      const list = await apiRequest('/api/v1/classes');
+      const filtered = activeOrgId
+        ? list.filter((c) => c.organization_id === activeOrgId)
+        : list;
+      setClasses(filtered);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }, [activeOrgId, notify]);
+
+  useEffect(() => {
+    loadClasses();
+    setSelectedClass(null);
+    setAssignments([]);
+    setActiveAsg(null);
+  }, [loadClasses]);
+
+  async function loadAssignments(classObj) {
+    setSelectedClass(classObj);
+    setActiveAsg(null);
+    setSubmissions([]);
+    setMySubmission(null);
+    try {
+      const list = await apiRequest(`/api/v1/classes/${classObj.id}/assignments`);
+      setAssignments(list);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function openAssignment(asg) {
+    setActiveAsg(asg);
+    setSubmissions([]);
+    setMySubmission(null);
+    try {
+      const list = await apiRequest(`/api/v1/assignments/${asg.id}/submissions`);
+      setSubmissions(list);
+    } catch {
+      try {
+        const mine = await apiRequest(`/api/v1/assignments/${asg.id}/submissions/me`);
+        setMySubmission(mine);
+      } catch {
+        setMySubmission(null);
+      }
+    }
+  }
+
+  async function handleCreateClass(e) {
+    e.preventDefault();
+    if (!activeOrgId) {
+      notify('Əvvəlcə aktiv təşkilat seçin', 'error');
+      return;
+    }
+    try {
+      await apiRequest('/api/v1/classes', {
+        method: 'POST',
+        body: {
+          organization_id: activeOrgId,
+          name: className,
+          description: classDesc || null,
+          teacher_id: teacherId.trim() ? teacherId.trim() : null,
+        },
+      });
+      setClassName('');
+      setClassDesc('');
+      setTeacherId('');
+      notify('Sinif yaradıldı', 'ok');
+      await loadClasses();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleAddClassMember(e) {
+    e.preventDefault();
+    if (!selectedClass) return;
+    try {
+      await apiRequest(`/api/v1/classes/${selectedClass.id}/members`, {
+        method: 'POST',
+        body: { user_id: memberUserId.trim(), role: memberRole },
+      });
+      setMemberUserId('');
+      notify('Sinif üzvü əlavə edildi', 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleCreateAssignment(e) {
+    e.preventDefault();
+    if (!selectedClass) return;
+    try {
+      await apiRequest(`/api/v1/classes/${selectedClass.id}/assignments`, {
+        method: 'POST',
+        body: {
+          title: asgTitle,
+          instructions: asgInstructions || null,
+          max_score: asgMaxScore ? Number(asgMaxScore) : null,
+          is_published: asgPublished,
+        },
+      });
+      setAsgTitle('');
+      setAsgInstructions('');
+      notify('Tapşırıq yaradıldı', 'ok');
+      await loadAssignments(selectedClass);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleSubmitAnswer(e) {
+    e.preventDefault();
+    if (!activeAsg) return;
+    try {
+      const sub = await apiRequest(`/api/v1/assignments/${activeAsg.id}/submissions`, {
+        method: 'POST',
+        body: { content: subContent, submit: true },
+      });
+      setMySubmission(sub);
+      setSubContent('');
+      notify('Cavab göndərildi', 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleGrade(subId) {
+    const entry = gradeMap[subId] || {};
+    try {
+      const updated = await apiRequest(`/api/v1/submissions/${subId}/grade`, {
+        method: 'POST',
+        body: { score: Number(entry.score || 0), feedback: entry.feedback || null },
+      });
+      setSubmissions((prev) => prev.map((s) => (s.id === subId ? updated : s)));
+      notify('Qiymətləndirildi', 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <h3>Sinif Yarat</h3>
+        <form onSubmit={handleCreateClass} className="stack">
+          <input
+            required
+            value={className}
+            onChange={(e) => setClassName(e.target.value)}
+            placeholder="Sinif adı (məs: 9A Riyaziyyat)"
+          />
+          <input
+            value={classDesc}
+            onChange={(e) => setClassDesc(e.target.value)}
+            placeholder="Qısa təsvir (opsional)"
+          />
+          <input
+            value={teacherId}
+            onChange={(e) => setTeacherId(e.target.value)}
+            placeholder="Müəllim UUID (direktor/müavin üçün opsional)"
+          />
+          <button type="submit" className="btn-primary">Sinif yarat</button>
+        </form>
+      </section>
+
+      <section className="card">
+        <h3>Siniflər ({classes.length})</h3>
+        {classes.length === 0 ? (
+          <p className="muted">Sinif tapılmadı.</p>
+        ) : (
+          <ul className="list">
+            {classes.map((c) => (
+              <li
+                key={c.id}
+                className={selectedClass?.id === c.id ? 'list-item active-row' : 'list-item'}
+              >
+                <div>
+                  <strong>{c.name}</strong> <span className="badge">{c.join_code}</span>
+                  {c.description && <div className="muted small">{c.description}</div>}
+                </div>
+                <button type="button" className="btn-secondary" onClick={() => loadAssignments(c)}>
+                  Aç
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {selectedClass && (
+        <section className="card stack">
+          <h3>{selectedClass.name} — İdarəetmə və Tapşırıqlar</h3>
+
+          <form onSubmit={handleAddClassMember} className="inline-form">
+            <input
+              required
+              value={memberUserId}
+              onChange={(e) => setMemberUserId(e.target.value)}
+              placeholder="İstifadəçi UUID"
+            />
+            <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
+              <option value="student">student</option>
+              <option value="teacher">teacher</option>
+            </select>
+            <button type="submit" className="btn-secondary">Üzv əlavə et</button>
+          </form>
+
+          <form onSubmit={handleCreateAssignment} className="stack">
+            <strong>Yeni Tapşırıq (Sinif müəllimi)</strong>
+            <input
+              required
+              value={asgTitle}
+              onChange={(e) => setAsgTitle(e.target.value)}
+              placeholder="Tapşırıq başlığı"
+            />
+            <textarea
+              rows={2}
+              value={asgInstructions}
+              onChange={(e) => setAsgInstructions(e.target.value)}
+              placeholder="Təlimat"
+            />
+            <div className="inline-form">
+              <input
+                type="number"
+                min="0"
+                value={asgMaxScore}
+                onChange={(e) => setAsgMaxScore(e.target.value)}
+                placeholder="Maksimum bal"
+              />
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={asgPublished}
+                  onChange={(e) => setAsgPublished(e.target.checked)}
+                />
+                <span>Dərc et</span>
+              </label>
+              <button type="submit" className="btn-primary">Tapşırıq yarat</button>
+            </div>
+          </form>
+
+          <ul className="list">
+            {assignments.map((a) => (
+              <li
+                key={a.id}
+                className={activeAsg?.id === a.id ? 'list-item active-row' : 'list-item'}
+              >
+                <div>
+                  <strong>{a.title}</strong>{' '}
+                  <span className="badge">{a.is_published ? 'Dərc edilib' : 'Qaralama'}</span>
+                  {a.max_score !== null && <span className="muted small"> • {a.max_score} bal</span>}
+                </div>
+                <button type="button" className="btn-secondary" onClick={() => openAssignment(a)}>
+                  Təhvillər
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {activeAsg && (
+            <div className="subbox stack">
+              <strong>{activeAsg.title} — Təhvillər</strong>
+              {submissions.length > 0 ? (
+                <ul className="list">
+                  {submissions.map((s) => (
+                    <li key={s.id} className="list-item stack">
+                      <div>
+                        <span className="badge">{s.status}</span>{' '}
+                        <code className="small">{s.student_id}</code>
+                        <p>{s.content}</p>
+                        {s.score !== null && (
+                          <p className="small">Bal: <strong>{s.score}</strong> — {s.feedback}</p>
+                        )}
+                      </div>
+                      <div className="inline-form">
+                        <input
+                          type="number"
+                          min="0"
+                          placeholder="Bal"
+                          value={gradeMap[s.id]?.score ?? ''}
+                          onChange={(e) =>
+                            setGradeMap((p) => ({
+                              ...p,
+                              [s.id]: { ...p[s.id], score: e.target.value },
+                            }))
+                          }
+                        />
+                        <input
+                          placeholder="Rəy"
+                          value={gradeMap[s.id]?.feedback ?? ''}
+                          onChange={(e) =>
+                            setGradeMap((p) => ({
+                              ...p,
+                              [s.id]: { ...p[s.id], feedback: e.target.value },
+                            }))
+                          }
+                        />
+                        <button type="button" className="btn-primary" onClick={() => handleGrade(s.id)}>
+                          Qiymətləndir
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : mySubmission ? (
+                <div>
+                  <span className="badge">{mySubmission.status}</span>
+                  <p>{mySubmission.content}</p>
+                  {mySubmission.score !== null && (
+                    <p>Qiymət: <strong>{mySubmission.score}</strong> • Rəy: {mySubmission.feedback}</p>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitAnswer} className="stack">
+                  <textarea
+                    required
+                    rows={3}
+                    value={subContent}
+                    onChange={(e) => setSubContent(e.target.value)}
+                    placeholder="Cavabınızı yazın..."
+                  />
+                  <button type="submit" className="btn-primary">Cavabı göndər</button>
+                </form>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function MeetingsTab({ activeOrgId, notify }) {
+  const [meetings, setMeetings] = useState([]);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [meetingUrl, setMeetingUrl] = useState('');
+  const [inviteUserId, setInviteUserId] = useState({});
+
+  const loadMeetings = useCallback(async () => {
+    if (!activeOrgId) return;
+    try {
+      const list = await apiRequest(`/api/v1/organizations/${activeOrgId}/meetings`);
+      setMeetings(list);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }, [activeOrgId, notify]);
+
+  useEffect(() => {
+    loadMeetings();
+  }, [loadMeetings]);
+
+  async function handleCreate(e) {
+    e.preventDefault();
+    try {
+      await apiRequest(`/api/v1/organizations/${activeOrgId}/meetings`, {
+        method: 'POST',
+        body: { title, description: description || null, meeting_url: meetingUrl || null },
+      });
+      setTitle('');
+      setDescription('');
+      setMeetingUrl('');
+      notify('İclas otağı yaradıldı', 'ok');
+      await loadMeetings();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleInvite(meetingId) {
+    const uid = (inviteUserId[meetingId] || '').trim();
+    if (!uid) return;
+    try {
+      await apiRequest(`/api/v1/meetings/${meetingId}/participants`, {
+        method: 'POST',
+        body: { user_id: uid },
+      });
+      setInviteUserId((p) => ({ ...p, [meetingId]: '' }));
+      notify('Müəllim iclasa dəvət edildi', 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleRespond(meetingId, status) {
+    try {
+      await apiRequest(`/api/v1/meetings/${meetingId}/participants/me`, {
+        method: 'PATCH',
+        body: { status },
+      });
+      notify(`Cavab qeydə alındı: ${status}`, 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  if (!activeOrgId) return <p className="muted">Əvvəlcə təşkilat seçin.</p>;
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <h3>Yeni İclas Otağı (Direktor)</h3>
+        <form onSubmit={handleCreate} className="stack">
+          <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="İclas başlığı" />
+          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Gündəlik" />
+          <input value={meetingUrl} onChange={(e) => setMeetingUrl(e.target.value)} placeholder="Görüş linki (opsional)" />
+          <button type="submit" className="btn-primary">Yarat</button>
+        </form>
+      </section>
+
+      <section className="card">
+        <h3>İclas Otaqları ({meetings.length})</h3>
+        <ul className="list">
+          {meetings.map((m) => (
+            <li key={m.id} className="list-item stack">
+              <div>
+                <strong>{m.title}</strong>
+                {m.description && <div className="muted small">{m.description}</div>}
+                {m.meeting_url && <div className="small">{m.meeting_url}</div>}
+              </div>
+              <div className="inline-form">
+                <input
+                  placeholder="Müəllim UUID"
+                  value={inviteUserId[m.id] || ''}
+                  onChange={(e) => setInviteUserId((p) => ({ ...p, [m.id]: e.target.value }))}
+                />
+                <button type="button" className="btn-secondary" onClick={() => handleInvite(m.id)}>
+                  Çağır
+                </button>
+                <button type="button" className="btn-primary" onClick={() => handleRespond(m.id, 'accepted')}>
+                  Qəbul et
+                </button>
+                <button type="button" className="btn-danger" onClick={() => handleRespond(m.id, 'declined')}>
+                  Rədd et
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function DocumentsTab({ activeOrgId, notify }) {
+  const [docs, setDocs] = useState([]);
+  const [docType, setDocType] = useState('document');
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [audience, setAudience] = useState('all');
+
+  const loadDocs = useCallback(async () => {
+    if (!activeOrgId) return;
+    try {
+      const list = await apiRequest(`/api/v1/organizations/${activeOrgId}/documents`);
+      setDocs(list);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }, [activeOrgId, notify]);
+
+  useEffect(() => {
+    loadDocs();
+  }, [loadDocs]);
+
+  async function handleCreate(e) {
+    e.preventDefault();
+    try {
+      await apiRequest(`/api/v1/organizations/${activeOrgId}/documents`, {
+        method: 'POST',
+        body: { doc_type: docType, title, content: content || null, audience },
+      });
+      setTitle('');
+      setContent('');
+      notify('Sənəd əlavə edildi', 'ok');
+      await loadDocs();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleDelete(docId) {
+    try {
+      await apiRequest(`/api/v1/documents/${docId}`, { method: 'DELETE' });
+      notify('Sənəd silindi', 'ok');
+      await loadDocs();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  if (!activeOrgId) return <p className="muted">Əvvəlcə təşkilat seçin.</p>;
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <h3>Sənəd / Summativ Əlavə Et (Direktor və Müavin)</h3>
+        <form onSubmit={handleCreate} className="stack">
+          <div className="inline-form">
+            <select value={docType} onChange={(e) => setDocType(e.target.value)}>
+              <option value="document">Sənəd (document)</option>
+              <option value="summative">Summativ (summative)</option>
+              <option value="other">Digər (other)</option>
+            </select>
+            <select value={audience} onChange={(e) => setAudience(e.target.value)}>
+              <option value="all">Hamı (all)</option>
+              <option value="teachers">Müəllimlər (teachers)</option>
+              <option value="leadership">Rəhbərlik (leadership)</option>
+            </select>
+          </div>
+          <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Başlıq" />
+          <textarea rows={3} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Mətn / Qeydlər" />
+          <button type="submit" className="btn-primary">Əlavə et</button>
+        </form>
+      </section>
+
+      <section className="card">
+        <h3>Sənədlər və Summativlər ({docs.length})</h3>
+        <ul className="list">
+          {docs.map((d) => (
+            <li key={d.id} className="list-item">
+              <div>
+                <strong>{d.title}</strong>{' '}
+                <span className="badge">{d.doc_type}</span>{' '}
+                <span className="badge">{d.audience}</span>
+                {d.content && <p className="small">{d.content}</p>}
+              </div>
+              <button type="button" className="btn-danger" onClick={() => handleDelete(d.id)}>
+                Sil
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function AuditTab({ activeOrgId, notify }) {
+  const [logs, setLogs] = useState([]);
+
+  const loadLogs = useCallback(async () => {
+    if (!activeOrgId) return;
+    try {
+      const list = await apiRequest(`/api/v1/organizations/${activeOrgId}/audit-logs?limit=50`);
+      setLogs(list);
+    } catch (err) {
+      setLogs([]);
+      notify(err.message, 'error');
+    }
+  }, [activeOrgId, notify]);
+
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
+
+  if (!activeOrgId) return <p className="muted">Əvvəlcə təşkilat seçin.</p>;
+
+  return (
+    <section className="card">
+      <div className="row-between">
+        <h3>Audit Jurnalı (Admin & Direktor)</h3>
+        <button type="button" className="btn-secondary" onClick={loadLogs}>Yenilə</button>
+      </div>
+      <ul className="list">
+        {logs.map((l) => (
+          <li key={l.id} className="list-item stack">
+            <div>
+              <strong>{l.action}</strong>{' '}
+              <span className="badge">{l.target_type}</span>
+              <span className="muted small"> • {new Date(l.created_at).toLocaleString()}</span>
+            </div>
+            <div className="muted small">İcraçı: <code>{l.actor_id}</code></div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [orgs, setOrgs] = useState([]);
+  const [activeOrgId, setActiveOrgId] = useState('');
+  const [tab, setTab] = useState('orgs');
+  const [banner, setBanner] = useState({ message: '', type: 'info' });
+
+  const notify = useCallback((message, type = 'info') => {
+    setBanner({ message, type });
+  }, []);
+
+  const refreshOrgs = useCallback(async (preferredId = '') => {
+    try {
+      const list = await apiRequest('/api/v1/organizations');
+      setOrgs(list);
+      if (preferredId) {
+        setActiveOrgId(preferredId);
+      } else if (list.length > 0) {
+        setActiveOrgId((prev) => (list.some((o) => o.id === prev) ? prev : list[0].id));
+      } else {
+        setActiveOrgId('');
+      }
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    const tok = getToken();
+    if (!tok) {
+      setLoadingUser(false);
+      return;
+    }
+    apiRequest('/api/v1/users/me')
+      .then((u) => {
+        setUser(u);
+        return refreshOrgs();
+      })
+      .catch(() => {
+        clearToken();
+        setUser(null);
+      })
+      .finally(() => setLoadingUser(false));
+  }, [refreshOrgs]);
+
+  function handleLogout() {
+    clearToken();
+    setUser(null);
+    setOrgs([]);
+    setActiveOrgId('');
+  }
+
+  if (loadingUser) {
+    return <main className="container"><p>Yüklənir...</p></main>;
+  }
+
+  if (!user) {
+    return (
+      <AuthView
+        onAuthenticated={(u) => {
+          setUser(u);
+          refreshOrgs();
+        }}
+      />
+    );
+  }
+
+  return (
+    <main className="container">
+      <header className="topbar card">
+        <div>
+          <p className="eyebrow">RAHAT ÖYRƏN</p>
+          <h2>{user.display_name} <span className="badge">{user.role}</span></h2>
+          <div className="muted small">
+            Mənim ID-m: <code>{user.id}</code>
+          </div>
+        </div>
+        <div className="inline-form">
+          {orgs.length > 0 && (
+            <select value={activeOrgId} onChange={(e) => setActiveOrgId(e.target.value)}>
+              {orgs.map((o) => (
+                <option key={o.id} value={o.id}>{o.name}</option>
+              ))}
+            </select>
+          )}
+          <button type="button" className="btn-secondary" onClick={handleLogout}>Çıxış</button>
+        </div>
+      </header>
+
+      <nav className="tabs">
+        <button type="button" className={tab === 'orgs' ? 'tab active' : 'tab'} onClick={() => setTab('orgs')}>Təşkilatlar</button>
+        <button type="button" className={tab === 'classes' ? 'tab active' : 'tab'} onClick={() => setTab('classes')}>Siniflər</button>
+        <button type="button" className={tab === 'meetings' ? 'tab active' : 'tab'} onClick={() => setTab('meetings')}>İclaslar</button>
+        <button type="button" className={tab === 'docs' ? 'tab active' : 'tab'} onClick={() => setTab('docs')}>Sənədlər</button>
+        <button type="button" className={tab === 'audit' ? 'tab active' : 'tab'} onClick={() => setTab('audit')}>Audit</button>
+      </nav>
+
+      <StatusBanner
+        message={banner.message}
+        type={banner.type}
+        onClose={() => setBanner({ message: '', type: 'info' })}
+      />
+
+      {tab === 'orgs' && (
+        <OrganizationsTab
+          user={user}
+          orgs={orgs}
+          activeOrgId={activeOrgId}
+          onSelectOrg={setActiveOrgId}
+          onRefreshOrgs={refreshOrgs}
+          notify={notify}
+        />
+      )}
+      {tab === 'classes' && <ClassesTab activeOrgId={activeOrgId} notify={notify} />}
+      {tab === 'meetings' && <MeetingsTab activeOrgId={activeOrgId} notify={notify} />}
+      {tab === 'docs' && <DocumentsTab activeOrgId={activeOrgId} notify={notify} />}
+      {tab === 'audit' && <AuditTab activeOrgId={activeOrgId} notify={notify} />}
+    </main>
+  );
+}
