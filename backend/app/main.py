@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import config as config_module
 from app import db as db_module
-from app.routers import assignments, auth, classes, submissions, users
+from app.routers import assignments, audit_logs, auth, classes, documents, meetings, organizations, submissions, users
 
 
 def _resolve_settings(settings: Any | None = None) -> Any:
@@ -80,6 +80,10 @@ def create_app(settings: Any | None = None) -> FastAPI:
 
     application.include_router(auth.router)
     application.include_router(users.router)
+    application.include_router(organizations.router)
+    application.include_router(audit_logs.router)
+    application.include_router(meetings.router)
+    application.include_router(documents.router)
     application.include_router(classes.router)
     application.include_router(assignments.router)
     application.include_router(submissions.router)

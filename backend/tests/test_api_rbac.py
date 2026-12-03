@@ -7,7 +7,7 @@ from sqlalchemy.engine import make_url
 from app.config import Settings
 from app.db import Base, normalize_database_url
 from app.deps import hash_password
-from app.models import User
+from app.models import Organization, OrganizationMembership, User
 from app.main import create_app
 
 
@@ -17,25 +17,32 @@ def test_db_url() -> str:
     if not base_url:
         pytest.skip("DATABASE_URL təyin edilməyib")
 
+    if os.getenv("ALLOW_DESTRUCTIVE_TEST_DB_RESET") != "1":
+        pytest.fail(
+            "Təhlükəsizlik: test bazasının sıfırlanmasına icazə verilməyib. "
+            "Yalnız lokal test mühitində ALLOW_DESTRUCTIVE_TEST_DB_RESET=1 təyin edin."
+        )
+
     url = make_url(normalize_database_url(base_url))
+
+    allowed_hosts = {"localhost", "127.0.0.1", "::1"}
+    if (url.host or "").lower() not in allowed_hosts:
+        pytest.fail(
+            "Təhlükəsizlik: testlər yalnız lokal PostgreSQL serverində işləyə bilər."
+        )
+
     test_db_name = "rahat_oyren_test"
-    admin_url = url.set(database="postgres")
     target_url = url.set(database=test_db_name)
 
-    admin_engine = create_engine(admin_url, isolation_level="AUTOCOMMIT")
-    with admin_engine.connect() as conn:
-        exists = conn.execute(
-            text("SELECT 1 FROM pg_database WHERE datname = :name"),
-            {"name": test_db_name},
-        ).scalar()
-        if not exists:
-            conn.execute(text(f'CREATE DATABASE "{test_db_name}"'))
-    admin_engine.dispose()
-
     target_engine = create_engine(target_url)
-    Base.metadata.drop_all(bind=target_engine)
-    Base.metadata.create_all(bind=target_engine)
-    target_engine.dispose()
+    try:
+        with target_engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+
+        Base.metadata.drop_all(bind=target_engine)
+        Base.metadata.create_all(bind=target_engine)
+    finally:
+        target_engine.dispose()
 
     return target_url.render_as_string(hide_password=False)
 
@@ -57,7 +64,7 @@ def _auth_header(token: str) -> dict[str, str]:
 
 
 def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
-    # 1. Müəllimi test bazasına birbaşa əlavə edirik.
+    # 1. Müəllimi və təşkilatı test bazasına əlavə edirik.
     with client.app.state.session_factory() as db:
         teacher = User(
             email="teacher1@rahat.az",
@@ -65,8 +72,24 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
             display_name="Müəllim Əli",
             role="teacher",
         )
-        db.add(teacher)
+        org = Organization(
+            name="Bakı 1 saylı Məktəb",
+            slug="baki-1-mekteb",
+            organization_type="school",
+        )
+        db.add_all([teacher, org])
+        db.flush()
+        db.add(
+            OrganizationMembership(
+                organization_id=org.id,
+                user_id=teacher.id,
+                role="teacher",
+                is_active=True,
+            )
+        )
         db.commit()
+        org_id = str(org.id)
+        teacher_id = str(teacher.id)
 
     # Açıq qeydiyyatda teacher rolu istənilsə belə, server student təyin etməlidir.
     student_res = client.post(
@@ -93,6 +116,20 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     )
     assert outsider_res.status_code == 201
 
+    # Şagirdə təşkilat üzvlüyü veririk (outsider kənarda qalır).
+    with client.app.state.session_factory() as db:
+        import uuid
+
+        db.add(
+            OrganizationMembership(
+                organization_id=uuid.UUID(org_id),
+                user_id=uuid.UUID(student_id),
+                role="student",
+                is_active=True,
+            )
+        )
+        db.commit()
+
     # 2. Giriş və tokenlərin alınması
     teacher_token = client.post(
         "/api/v1/auth/login",
@@ -113,7 +150,7 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     forbidden_class = client.post(
         "/api/v1/classes",
         headers=_auth_header(student_token),
-        json={"name": "İcazəsiz Sinif"},
+        json={"organization_id": org_id, "name": "İcazəsiz Sinif"},
     )
     assert forbidden_class.status_code == 403
 
@@ -121,7 +158,11 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     class_res = client.post(
         "/api/v1/classes",
         headers=_auth_header(teacher_token),
-        json={"name": "Python 101", "description": "Başlanğıc qrup"},
+        json={
+            "organization_id": org_id,
+            "name": "Python 101",
+            "description": "Başlanğıc qrup",
+        },
     )
     assert class_res.status_code == 201
     class_id = class_res.json()["id"]
@@ -132,6 +173,13 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
         json={"user_id": student_id, "role": "student"},
     )
     assert add_member_res.status_code == 201
+
+    # Şagird müəllimi sinifdən çıxara bilməməlidir (403)
+    student_kick_teacher = client.delete(
+        f"/api/v1/classes/{class_id}/members/{teacher_id}",
+        headers=_auth_header(student_token),
+    )
+    assert student_kick_teacher.status_code == 403
 
     # 5. Kənar istifadəçi sinfi görə bilməməlidir (403)
     outsider_get_class = client.get(
@@ -256,7 +304,9 @@ def test_public_registration_cannot_create_admin(client: TestClient) -> None:
     assert response.json()["role"] == "student"
 
 
-def test_admin_cannot_use_teacher_only_class_endpoint(client: TestClient) -> None:
+def test_admin_can_create_class_but_cannot_create_assignment_without_teacher_role(
+    client: TestClient,
+) -> None:
     with client.app.state.session_factory() as db:
         admin = User(
             email="platform-admin@rahat.az",
@@ -264,8 +314,14 @@ def test_admin_cannot_use_teacher_only_class_endpoint(client: TestClient) -> Non
             display_name="Platform Admin",
             role="admin",
         )
-        db.add(admin)
+        org = Organization(
+            name="Admin Test Məktəbi",
+            slug="admin-test-mekteb",
+            organization_type="school",
+        )
+        db.add_all([admin, org])
         db.commit()
+        org_id = str(org.id)
 
     login_response = client.post(
         "/api/v1/auth/login",
@@ -274,14 +330,21 @@ def test_admin_cannot_use_teacher_only_class_endpoint(client: TestClient) -> Non
             "password": "AdminPassword123!",
         },
     )
-
     assert login_response.status_code == 200
     admin_token = login_response.json()["access_token"]
 
-    response = client.post(
+    class_res = client.post(
         "/api/v1/classes",
         headers=_auth_header(admin_token),
-        json={"name": "Admin sinfi"},
+        json={"organization_id": org_id, "name": "Admin sinfi"},
     )
+    assert class_res.status_code == 201
+    assert class_res.json()["teacher_id"] is None
+    class_id = class_res.json()["id"]
 
-    assert response.status_code == 403
+    asg_res = client.post(
+        f"/api/v1/classes/{class_id}/assignments",
+        headers=_auth_header(admin_token),
+        json={"title": "İcazəsiz tapşırıq"},
+    )
+    assert asg_res.status_code == 403

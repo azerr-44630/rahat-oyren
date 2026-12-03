@@ -2,17 +2,19 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit_log
 from app.deps import (
+    get_active_org_roles,
     get_class_for_user,
     get_current_user,
     get_db,
-    require_class_teacher,
-    require_teacher,
+    require_class_manager,
+    require_org_role,
 )
-from app.models import ClassMember, Classroom, User
+from app.models import ClassMember, Classroom, OrganizationMembership, User
 from app.schemas import ClassCreate, ClassMemberAdd, ClassRead
 
 router = APIRouter(prefix="/api/v1/classes", tags=["classes"])
@@ -25,9 +27,46 @@ def _generate_join_code() -> str:
 @router.post("", response_model=ClassRead, status_code=status.HTTP_201_CREATED)
 def create_class(
     payload: ClassCreate,
-    current_user: User = Depends(require_teacher),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Classroom:
+    caller_roles = require_org_role(
+        payload.organization_id,
+        ("director", "deputy", "teacher"),
+        current_user,
+        db,
+    )
+
+    is_leader_or_admin = (
+        current_user.role == "admin"
+        or bool(caller_roles.intersection({"director", "deputy"}))
+    )
+
+    assigned_teacher_id = payload.teacher_id
+    if not is_leader_or_admin:
+        if assigned_teacher_id is not None and assigned_teacher_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Müəllim başqa müəllim adına sinif yarada bilməz",
+            )
+        assigned_teacher_id = current_user.id
+
+    if assigned_teacher_id is not None:
+        teacher_user = db.get(User, assigned_teacher_id)
+        if teacher_user is None or not teacher_user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Təyin edilən müəllim tapılmadı",
+            )
+        teacher_org_roles = get_active_org_roles(
+            assigned_teacher_id, payload.organization_id, db
+        )
+        if "teacher" not in teacher_org_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Təyin edilən şəxs bu təşkilatda aktiv müəllim deyil",
+            )
+
     code = (payload.join_code or _generate_join_code()).strip().upper()
     existing_code = db.scalar(select(Classroom).where(Classroom.join_code == code))
     if existing_code is not None:
@@ -37,12 +76,37 @@ def create_class(
         )
 
     classroom = Classroom(
+        organization_id=payload.organization_id,
+        created_by=current_user.id,
+        teacher_id=assigned_teacher_id,
         name=payload.name.strip(),
         description=payload.description,
         join_code=code,
-        teacher_id=current_user.id,
     )
     db.add(classroom)
+    db.flush()
+
+    if assigned_teacher_id is not None:
+        db.add(
+            ClassMember(
+                class_id=classroom.id,
+                user_id=assigned_teacher_id,
+                role="teacher",
+            )
+        )
+
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="class.create",
+        target_type="class",
+        target_id=classroom.id,
+        organization_id=classroom.organization_id,
+        details={
+            "name": classroom.name,
+            "teacher_id": str(assigned_teacher_id) if assigned_teacher_id else None,
+        },
+    )
     db.commit()
     db.refresh(classroom)
     return classroom
@@ -53,13 +117,46 @@ def list_classes(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[Classroom]:
-    if current_user.role == "teacher":
-        return list(db.scalars(select(Classroom).where(Classroom.teacher_id == current_user.id)).all())
+    if current_user.role == "admin":
+        return list(db.scalars(select(Classroom)).all())
+
+    leader_org_ids = select(OrganizationMembership.organization_id).where(
+        OrganizationMembership.user_id == current_user.id,
+        OrganizationMembership.is_active.is_(True),
+        OrganizationMembership.ended_at.is_(None),
+        OrganizationMembership.role.in_(("director", "deputy")),
+    )
+    member_class_ids = select(ClassMember.class_id).where(
+        ClassMember.user_id == current_user.id
+    )
+    active_user_org_ids = select(OrganizationMembership.organization_id).where(
+        OrganizationMembership.user_id == current_user.id,
+        OrganizationMembership.is_active.is_(True),
+        OrganizationMembership.ended_at.is_(None),
+    )
 
     stmt = (
         select(Classroom)
-        .join(ClassMember, ClassMember.class_id == Classroom.id)
-        .where(ClassMember.user_id == current_user.id)
+        .where(
+            or_(
+                Classroom.organization_id.in_(leader_org_ids),
+                (
+                    Classroom.id.in_(member_class_ids)
+                    & or_(
+                        Classroom.organization_id.is_(None),
+                        Classroom.organization_id.in_(active_user_org_ids),
+                    )
+                ),
+                (
+                    (Classroom.teacher_id == current_user.id)
+                    & or_(
+                        Classroom.organization_id.is_(None),
+                        Classroom.organization_id.in_(active_user_org_ids),
+                    )
+                ),
+            )
+        )
+        .distinct()
     )
     return list(db.scalars(stmt).all())
 
@@ -80,10 +177,27 @@ def add_member(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    require_class_teacher(class_id, current_user, db)
+    classroom = require_class_manager(class_id, current_user, db)
     target_user = db.get(User, payload.user_id)
-    if target_user is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="İstifadəçi tapılmadı")
+    if target_user is None or not target_user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="İstifadəçi tapılmadı"
+        )
+
+    if classroom.organization_id is not None:
+        target_org_roles = get_active_org_roles(
+            payload.user_id, classroom.organization_id, db
+        )
+        if not target_org_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="İstifadəçi bu sinfin təşkilatının aktiv üzvü deyil",
+            )
+        if payload.role == "teacher" and "teacher" not in target_org_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Müəllim kimi təyin edilən şəxsin təşkilatda aktiv müəllim rolu olmalıdır",
+            )
 
     existing = db.scalar(
         select(ClassMember).where(
@@ -92,10 +206,26 @@ def add_member(
         )
     )
     if existing is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="İstifadəçi artıq sinifdədir")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="İstifadəçi artıq sinifdədir"
+        )
 
     member = ClassMember(class_id=class_id, user_id=payload.user_id, role=payload.role)
     db.add(member)
+    db.flush()
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="class_member.add",
+        target_type="class_member",
+        target_id=member.id,
+        organization_id=classroom.organization_id,
+        details={
+            "class_id": str(class_id),
+            "user_id": str(payload.user_id),
+            "role": payload.role,
+        },
+    )
     db.commit()
     return {
         "class_id": str(class_id),
@@ -112,12 +242,24 @@ def remove_member(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
-    require_class_teacher(class_id, current_user, db)
+    classroom = require_class_manager(class_id, current_user, db)
     db.execute(
         delete(ClassMember).where(
             ClassMember.class_id == class_id,
             ClassMember.user_id == user_id,
         )
+    )
+    if classroom.teacher_id == user_id:
+        classroom.teacher_id = None
+        db.add(classroom)
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="class_member.remove",
+        target_type="class_member",
+        target_id=None,
+        organization_id=classroom.organization_id,
+        details={"class_id": str(class_id), "user_id": str(user_id)},
     )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

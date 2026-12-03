@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 import uuid
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -36,7 +36,43 @@ class TokenResponse(BaseModel):
     user: UserRead
 
 
+class OrganizationCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=150)
+    slug: str = Field(min_length=2, max_length=100)
+    organization_type: Literal["school", "education_center"]
+
+
+class OrganizationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    slug: str
+    organization_type: str
+    is_active: bool
+    created_at: datetime | None = None
+
+
+class OrganizationMembershipCreate(BaseModel):
+    user_id: uuid.UUID
+    role: Literal["director", "deputy", "teacher", "student"]
+
+
+class OrganizationMembershipRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    organization_id: uuid.UUID
+    user_id: uuid.UUID
+    role: str
+    is_active: bool
+    joined_at: datetime | None = None
+    ended_at: datetime | None = None
+
+
 class ClassCreate(BaseModel):
+    organization_id: uuid.UUID
+    teacher_id: uuid.UUID | None = None
     name: str = Field(min_length=1, max_length=150)
     description: str | None = Field(default=None, max_length=2000)
     join_code: str | None = Field(default=None, min_length=4, max_length=16)
@@ -46,7 +82,9 @@ class ClassRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    teacher_id: uuid.UUID
+    organization_id: uuid.UUID | None = None
+    created_by: uuid.UUID
+    teacher_id: uuid.UUID | None = None
     name: str
     description: str | None = None
     join_code: str
@@ -117,3 +155,78 @@ class SubmissionRead(BaseModel):
     submitted_at: datetime | None = None
     reviewed_at: datetime | None = None
     reviewed_by: uuid.UUID | None = None
+
+
+class AuditLogRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    organization_id: uuid.UUID | None = None
+    actor_id: uuid.UUID
+    action: str
+    target_type: str
+    target_id: uuid.UUID | None = None
+    details: dict[str, Any] | None = None
+    created_at: datetime
+
+
+class MeetingRoomCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=150)
+    description: str | None = Field(default=None, max_length=4000)
+    meeting_url: str | None = Field(default=None, max_length=500)
+    scheduled_at: datetime | None = None
+
+
+class MeetingRoomRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    organization_id: uuid.UUID
+    created_by: uuid.UUID
+    title: str
+    description: str | None = None
+    meeting_url: str | None = None
+    scheduled_at: datetime | None = None
+    is_active: bool
+    created_at: datetime | None = None
+
+
+class MeetingParticipantInvite(BaseModel):
+    user_id: uuid.UUID
+
+
+class MeetingParticipantRespond(BaseModel):
+    status: Literal["accepted", "declined"]
+
+
+class MeetingParticipantRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    meeting_room_id: uuid.UUID
+    user_id: uuid.UUID
+    invited_by: uuid.UUID
+    status: str
+    created_at: datetime | None = None
+
+
+class OrganizationDocumentCreate(BaseModel):
+    doc_type: Literal["document", "summative", "other"] = "document"
+    title: str = Field(min_length=1, max_length=200)
+    content: str | None = Field(default=None, max_length=20000)
+    file_url: str | None = Field(default=None, max_length=500)
+    audience: Literal["all", "teachers", "leadership"] = "all"
+
+
+class OrganizationDocumentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    organization_id: uuid.UUID
+    created_by: uuid.UUID
+    doc_type: str
+    title: str
+    content: str | None = None
+    file_url: str | None = None
+    audience: str
+    created_at: datetime | None = None

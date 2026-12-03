@@ -5,7 +5,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import get_class_for_user, get_current_user, get_db, require_class_teacher
+from app.audit import record_audit_log
+from app.deps import (
+    get_class_for_user,
+    get_current_user,
+    get_db,
+    is_class_teacher,
+    require_class_teacher,
+)
 from app.models import Assignment, Submission, User
 from app.schemas import SubmissionCreate, SubmissionGrade, SubmissionRead, SubmissionUpdate
 
@@ -26,7 +33,9 @@ def create_submission(
     assignment = db.get(Assignment, assignment_id)
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
-    get_class_for_user(assignment.class_id, current_user, db)
+    classroom = get_class_for_user(assignment.class_id, current_user, db)
+    if not assignment.is_published and not is_class_teacher(classroom, current_user, db):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
 
     existing = db.scalar(
         select(Submission).where(
@@ -111,6 +120,11 @@ def update_submission(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Yalnız öz təhvil işinizi yeniləyə bilərsiniz",
         )
+    assignment = db.get(Assignment, submission.assignment_id)
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    get_class_for_user(assignment.class_id, current_user, db)
+
     if payload.content is not None:
         submission.content = payload.content
     if payload.submit is True and submission.status == "draft":
@@ -144,7 +158,7 @@ def grade_submission(
             detail="Qiymət tapşırığın maksimum balından çox ola bilməz",
         )
 
-    require_class_teacher(assignment.class_id, current_user, db)
+    classroom = require_class_teacher(assignment.class_id, current_user, db)
     now = datetime.now(timezone.utc)
     submission.score = payload.score
     submission.feedback = payload.feedback
@@ -155,6 +169,15 @@ def grade_submission(
         submission.submitted_at = now
 
     db.add(submission)
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="submission.grade",
+        target_type="submission",
+        target_id=submission.id,
+        organization_id=classroom.organization_id,
+        details={"assignment_id": str(assignment.id), "score": payload.score},
+    )
     db.commit()
     db.refresh(submission)
     return submission

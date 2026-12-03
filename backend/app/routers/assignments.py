@@ -4,7 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import get_class_for_user, get_current_user, get_db, require_class_teacher
+from app.audit import record_audit_log
+from app.deps import (
+    get_class_for_user,
+    get_current_user,
+    get_db,
+    is_class_teacher,
+    require_class_teacher,
+)
 from app.models import Assignment, User
 from app.schemas import AssignmentCreate, AssignmentRead, AssignmentUpdate
 
@@ -22,7 +29,7 @@ def create_assignment(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Assignment:
-    require_class_teacher(class_id, current_user, db)
+    classroom = require_class_teacher(class_id, current_user, db)
     assignment = Assignment(
         class_id=class_id,
         created_by=current_user.id,
@@ -33,6 +40,16 @@ def create_assignment(
         is_published=payload.is_published,
     )
     db.add(assignment)
+    db.flush()
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="assignment.create",
+        target_type="assignment",
+        target_id=assignment.id,
+        organization_id=classroom.organization_id,
+        details={"class_id": str(class_id), "is_published": assignment.is_published},
+    )
     db.commit()
     db.refresh(assignment)
     return assignment
@@ -46,7 +63,7 @@ def list_assignments(
 ) -> list[Assignment]:
     classroom = get_class_for_user(class_id, current_user, db)
     stmt = select(Assignment).where(Assignment.class_id == class_id)
-    if classroom.teacher_id != current_user.id:
+    if not is_class_teacher(classroom, current_user, db):
         stmt = stmt.where(Assignment.is_published.is_(True))
     return list(db.scalars(stmt).all())
 
@@ -61,7 +78,7 @@ def get_assignment(
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
     classroom = get_class_for_user(assignment.class_id, current_user, db)
-    if classroom.teacher_id != current_user.id and not assignment.is_published:
+    if not is_class_teacher(classroom, current_user, db) and not assignment.is_published:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
     return assignment
 
@@ -76,7 +93,7 @@ def update_assignment(
     assignment = db.get(Assignment, assignment_id)
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
-    require_class_teacher(assignment.class_id, current_user, db)
+    classroom = require_class_teacher(assignment.class_id, current_user, db)
 
     if payload.title is not None:
         assignment.title = payload.title.strip()
@@ -90,6 +107,15 @@ def update_assignment(
         assignment.is_published = payload.is_published
 
     db.add(assignment)
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="assignment.update",
+        target_type="assignment",
+        target_id=assignment.id,
+        organization_id=classroom.organization_id,
+        details={"class_id": str(assignment.class_id), "is_published": assignment.is_published},
+    )
     db.commit()
     db.refresh(assignment)
     return assignment
@@ -104,7 +130,17 @@ def delete_assignment(
     assignment = db.get(Assignment, assignment_id)
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
-    require_class_teacher(assignment.class_id, current_user, db)
+    classroom = require_class_teacher(assignment.class_id, current_user, db)
+    class_id_str = str(assignment.class_id)
     db.delete(assignment)
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="assignment.delete",
+        target_type="assignment",
+        target_id=assignment_id,
+        organization_id=classroom.organization_id,
+        details={"class_id": class_id_str},
+    )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
