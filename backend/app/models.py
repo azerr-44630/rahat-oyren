@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 import uuid
 
 from sqlalchemy import (
@@ -6,7 +7,9 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
+    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -42,6 +45,14 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
+    organization_memberships: Mapped[list["OrganizationMembership"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    created_classes: Mapped[list["Classroom"]] = relationship(
+        back_populates="creator",
+        foreign_keys="Classroom.created_by",
+    )
     taught_classes: Mapped[list["Classroom"]] = relationship(
         back_populates="teacher",
         foreign_keys="Classroom.teacher_id",
@@ -56,14 +67,103 @@ class User(Base):
     )
 
 
+class Organization(Base):
+    """School or education center tenant."""
+
+    __tablename__ = "organizations"
+    __table_args__ = (
+        CheckConstraint(
+            "organization_type IN ('school', 'education_center')",
+            name="ck_organizations_organization_type",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    slug: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
+    organization_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    memberships: Mapped[list["OrganizationMembership"]] = relationship(
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    classes: Mapped[list["Classroom"]] = relationship(
+        back_populates="organization",
+    )
+
+
+class OrganizationMembership(Base):
+    """Membership linking a user to an organization with role history."""
+
+    __tablename__ = "organization_memberships"
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('director', 'deputy', 'teacher', 'student')",
+            name="ck_organization_memberships_role",
+        ),
+        CheckConstraint(
+            "(is_active IS TRUE AND ended_at IS NULL) "
+            "OR (is_active IS FALSE AND ended_at IS NOT NULL)",
+            name="ck_organization_memberships_active_ended_at",
+        ),
+        Index(
+            "uq_org_memberships_active_org_user_role",
+            "organization_id",
+            "user_id",
+            "role",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    ended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    organization: Mapped["Organization"] = relationship(back_populates="memberships")
+    user: Mapped["User"] = relationship(back_populates="organization_memberships")
+
+
 class Classroom(Base):
-    """Teacher-led class group."""
+    """Organization-scoped class group."""
 
     __tablename__ = "classes"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    teacher_id: Mapped[uuid.UUID] = mapped_column(
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="RESTRICT"), index=True, nullable=True
+    )
+    created_by: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    teacher_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=True
     )
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -78,7 +178,12 @@ class Classroom(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    teacher: Mapped["User"] = relationship(
+    organization: Mapped["Organization | None"] = relationship(back_populates="classes")
+    creator: Mapped["User"] = relationship(
+        back_populates="created_classes",
+        foreign_keys=[created_by],
+    )
+    teacher: Mapped["User | None"] = relationship(
         back_populates="taught_classes",
         foreign_keys=[teacher_id],
     )
@@ -208,3 +313,120 @@ class Submission(Base):
         foreign_keys=[student_id],
     )
     reviewer: Mapped["User | None"] = relationship(foreign_keys=[reviewed_by])
+
+
+class AuditLog(Base):
+    """Append-only organization-scoped audit log."""
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="RESTRICT"), index=True, nullable=True
+    )
+    actor_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    action: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    target_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True, nullable=True)
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True, nullable=False
+    )
+
+
+class MeetingRoom(Base):
+    """Organization meeting room created by leadership."""
+
+    __tablename__ = "meeting_rooms"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(150), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meeting_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class MeetingRoomParticipant(Base):
+    """Teacher/staff invitation and response for a meeting room."""
+
+    __tablename__ = "meeting_room_participants"
+    __table_args__ = (
+        UniqueConstraint(
+            "meeting_room_id", "user_id", name="uq_meeting_participants_room_user"
+        ),
+        CheckConstraint(
+            "status IN ('invited', 'accepted', 'declined')",
+            name="ck_meeting_room_participants_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    meeting_room_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("meeting_rooms.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    invited_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(
+        String(32), default="invited", server_default="invited", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class OrganizationDocument(Base):
+    """Documents, summatives, and official materials added by director or deputy."""
+
+    __tablename__ = "organization_documents"
+    __table_args__ = (
+        CheckConstraint(
+            "doc_type IN ('document', 'summative', 'other')",
+            name="ck_organization_documents_doc_type",
+        ),
+        CheckConstraint(
+            "audience IN ('all', 'teachers', 'leadership')",
+            name="ck_organization_documents_audience",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    doc_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    audience: Mapped[str] = mapped_column(
+        String(32), default="all", server_default="all", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
