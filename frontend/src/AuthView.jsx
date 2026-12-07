@@ -38,7 +38,11 @@ export default function AuthView({ onAuthenticated }) {
         setMode('login');
         window.history.replaceState({}, '', window.location.pathname);
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => {
+        setError(err.message);
+        setMode('login');
+        window.history.replaceState({}, '', window.location.pathname);
+      })
       .finally(() => setBusy(false));
   }, [verificationToken]);
 
@@ -218,8 +222,8 @@ export default function AuthView({ onAuthenticated }) {
           </div>
         )}
 
-        {mode === 'forgot' && (
-          <button type="button" className="btn-ghost" onClick={() => setMode('login')}>
+        {(mode === 'forgot' || mode === 'reset') && (
+          <button type="button" className="btn-ghost" onClick={() => { setMode('login'); setResetToken(''); }}>
             Girişə qayıt
           </button>
         )}
