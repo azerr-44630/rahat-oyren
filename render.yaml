@@ -32,12 +32,6 @@ projects:
                   property: connectionString
               - key: CORS_ORIGINS
                 sync: false
-        databases:
-          - name: rahat-oyren-db
-            databaseName: rahat_oyren
-            plan: 0.1c-256mb
-            region: frankfurt
-        services:
           - type: web
             name: rahat-oyren-frontend
             runtime: static
@@ -49,3 +43,8 @@ projects:
             envVars:
               - key: VITE_API_BASE_URL
                 sync: false
+        databases:
+          - name: rahat-oyren-db
+            databaseName: rahat_oyren
+            plan: 0.1c-256mb
+            region: frankfurt
