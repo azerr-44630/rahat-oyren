@@ -45,5 +45,5 @@ projects:
         databases:
           - name: rahat-oyren-db
             databaseName: rahat_oyren
-            plan: 0.1c-256mb
+            plan: free
             region: frankfurt
