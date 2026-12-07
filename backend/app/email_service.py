@@ -29,7 +29,7 @@ def send_auth_email(kind: str, recipient: str, display_name: str, raw_token: str
     else:
         raise ValueError("Naməlum e-poçt əməliyyatı")
 
-    link = f"{frontend_url}/?{query}"
+    link = f"{frontend_url}/#{query}"
     safe_name = escape(display_name or "İstifadəçi")
     message = EmailMessage()
     message["Subject"] = subject
