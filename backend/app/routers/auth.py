@@ -70,7 +70,7 @@ def _find_valid_token(db: Session, raw_token: str, purpose: str) -> AuthToken | 
             AuthToken.purpose == purpose,
             AuthToken.used_at.is_(None),
             AuthToken.expires_at > now,
-        )
+        ).with_for_update()
     )
 
 
