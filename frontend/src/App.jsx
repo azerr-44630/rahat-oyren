@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { apiRequest, clearToken, getToken, setToken } from './api';
+import { apiRequest, clearToken, getToken } from './api';
+import AuthView from './AuthView';
 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,113 +76,6 @@ function StatusBanner({ message, type = 'info', onClose }) {
         </button>
       )}
     </div>
-  );
-}
-
-function AuthView({ onAuthenticated }) {
-  const [mode, setMode] = useState('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [health, setHealth] = useState('Yoxlanılır...');
-
-  useEffect(() => {
-    apiRequest('/api/v1/health')
-      .then((d) => setHealth(`Aktivdir (${d.service}: ${d.status})`))
-      .catch((e) => setHealth(`Əlçatan deyil (${e.message})`));
-  }, []);
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      if (mode === 'register') {
-        await apiRequest('/api/v1/auth/register', {
-          method: 'POST',
-          body: { email, password, display_name: displayName },
-        });
-      }
-      const res = await apiRequest('/api/v1/auth/login', {
-        method: 'POST',
-        body: { email, password },
-      });
-      setToken(res.access_token);
-      onAuthenticated(res.user);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main className="auth-wrap">
-      <p className="eyebrow">TƏDRİSƏ DƏSTƏK PLATFORMASI</p>
-      <h1>Rahat Öyrən</h1>
-      <p className="muted">API statusu: {health}</p>
-
-      <section className="card">
-        <div className="tabs">
-          <button
-            type="button"
-            className={mode === 'login' ? 'tab active' : 'tab'}
-            onClick={() => setMode('login')}
-          >
-            Daxil ol
-          </button>
-          <button
-            type="button"
-            className={mode === 'register' ? 'tab active' : 'tab'}
-            onClick={() => setMode('register')}
-          >
-            Qeydiyyat
-          </button>
-        </div>
-
-        <StatusBanner message={error} type="error" onClose={() => setError('')} />
-
-        <form onSubmit={handleSubmit} className="stack">
-          {mode === 'register' && (
-            <label className="field">
-              <span>Ad və Soyad</span>
-              <input
-                required
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Məs: Aysel Məmmədova"
-              />
-            </label>
-          )}
-          <label className="field">
-            <span>E-poçt</span>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="ad@rahat.az"
-            />
-          </label>
-          <label className="field">
-            <span>Şifrə</span>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 simvol"
-            />
-          </label>
-          <button type="submit" className="btn-primary" disabled={busy}>
-            {busy ? 'Gözləyin...' : mode === 'login' ? 'Daxil ol' : 'Qeydiyyatdan keç'}
-          </button>
-        </form>
-      </section>
-    </main>
   );
 }
 
