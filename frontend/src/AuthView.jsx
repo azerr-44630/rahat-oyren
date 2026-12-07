@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest, setToken } from './api';
 
 export default function AuthView({ onAuthenticated }) {
-  const initialParams = new URLSearchParams(window.location.search);
+  const initialParams = new URLSearchParams(window.location.hash.slice(1));
   const [mode, setMode] = useState(
     initialParams.get('reset_token')
       ? 'reset'
