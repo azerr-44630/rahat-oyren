@@ -35,6 +35,7 @@ class UserRead(BaseModel):
     display_name: str
     role: str
     is_active: bool
+    email_verified: bool = True
     created_at: datetime | None = None
 
 
@@ -240,3 +241,16 @@ class OrganizationDocumentRead(BaseModel):
     file_url: str | None = None
     audience: str
     created_at: datetime | None = None
+
+
+class EmailOnly(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+
+
+class AuthTokenRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+
+
+class PasswordResetRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+    new_password: str = Field(min_length=8, max_length=128)

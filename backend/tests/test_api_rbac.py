@@ -55,6 +55,7 @@ def client(test_db_url: str):
             jwt_secret_key="test-only-secret-key-not-for-production",
         )
     )
+    app.state.email_sender = lambda *args: None
     with TestClient(app) as test_client:
         yield test_client
 
@@ -115,6 +116,14 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
         },
     )
     assert outsider_res.status_code == 201
+
+    # Bu RBAC ssenarisində e-poçt təsdiqi ayrıca test olunur; test hesablarını təsdiqləyirik.
+    with client.app.state.session_factory() as db:
+        import uuid
+        for user_id in (student_id, outsider_res.json()["id"]):
+            account = db.get(User, uuid.UUID(user_id))
+            account.email_verified = True
+        db.commit()
 
     # Şagirdə təşkilat üzvlüyü veririk (outsider kənarda qalır).
     with client.app.state.session_factory() as db:
