@@ -35,7 +35,6 @@ projects:
           - type: web
             name: rahat-oyren-frontend
             runtime: static
-            region: frankfurt
             rootDir: frontend
             buildCommand: npm ci && npm run build
             staticPublishPath: dist
