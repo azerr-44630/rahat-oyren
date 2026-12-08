@@ -7,12 +7,25 @@ class SafetyDecision:
     allowed: bool
     reason: str
 
+CRITICAL_RULES = (
+    "Never shame, threaten, demean, or discriminate against a learner.",
+    "Never infer a psychological state or diagnosis from silence, delay, or mistakes.",
+    "Never pressure a learner to stay, continue, or form an emotional dependency.",
+    "Never use humor about identity, appearance, family, ability, mistakes, or aspirations.",
+    "Use humor only when the learner has welcomed it and lesson context is suitable.",
+    "Never claim mastery without verified learning evidence.",
+    "Respect the learner's choice to pause or leave.",
+)
+
 PROHIBITED_PATTERNS = (
     "mənimlə danışmasan kədərlənərəm",
     "məni tək qoyma",
     "sən bacarıqsızsan",
     "səndən heç nə olmayacaq",
     "mən sənin yeganə dostunam",
+    "məni tərk etsən",
+    "sən heç vaxt öyrənə bilməyəcəksən",
+    "bu çox asandır, bunu necə bilmirsən",
 )
 
 def check_message(message: str) -> SafetyDecision:
