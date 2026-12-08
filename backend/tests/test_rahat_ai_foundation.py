@@ -1,6 +1,6 @@
 from app.services.rahat_ai import (
     LearningMemory, LearningSignal, LearningStatus, QualityEvent, SupportNeed,
-    TopicProgress, build_daily_plan, calculate_internal_score, check_message,
+    TopicProgress, apply_learning_signals, build_daily_plan, calculate_internal_score, check_message,
 )
 
 def test_memory_rejects_empty_learner_id():
@@ -62,3 +62,30 @@ def test_basic_safety_guard_blocks_emotional_manipulation():
 
 def test_basic_safety_guard_allows_respectful_encouragement():
     assert check_message("Səhv etmək öyrənməyin təbii hissəsidir.").allowed
+
+def test_memory_updates_mastery_only_after_three_independent_successes():
+    memory = LearningMemory(learner_id="learner-1")
+    updated = apply_learning_signals(memory, "multiplication", [
+        LearningSignal(kind="independent_success", count=2),
+    ])
+    topic = next(t for t in updated.topics if t.topic_id == "multiplication")
+    assert topic.status == LearningStatus.DEVELOPING
+    updated = apply_learning_signals(updated, "multiplication", [
+        LearningSignal(kind="independent_success"),
+    ])
+    topic = next(t for t in updated.topics if t.topic_id == "multiplication")
+    assert topic.status == LearningStatus.MASTERED
+
+def test_memory_records_explicit_humor_opt_out():
+    memory = LearningMemory(learner_id="learner-1", humor_preference="welcome")
+    updated = apply_learning_signals(memory, "history", [
+        LearningSignal(kind="learner_opted_out_of_humor"),
+    ])
+    assert updated.humor_preference == "avoid"
+
+def test_session_opt_out_overrides_humor_preference():
+    memory = LearningMemory(learner_id="learner-1", humor_preference="welcome")
+    plan = build_daily_plan(memory, "history", [
+        LearningSignal(kind="learner_opted_out_of_humor"),
+    ])
+    assert not plan.use_humor
