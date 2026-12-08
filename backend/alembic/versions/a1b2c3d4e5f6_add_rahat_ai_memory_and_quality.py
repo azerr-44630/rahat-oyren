@@ -30,7 +30,6 @@ def upgrade() -> None:
         sa.CheckConstraint("humor_preference IN ('unknown', 'welcome', 'avoid')", name="ck_rahat_ai_memory_humor_preference"),
         sa.ForeignKeyConstraint(["learner_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("learner_id", name="uq_rahat_ai_learning_memories_learner"),
     )
     op.create_index("ix_rahat_ai_learning_memories_learner_id", "rahat_ai_learning_memories", ["learner_id"], unique=True)
 
