@@ -65,3 +65,16 @@ def test_basic_phrase_guard_blocks_demeaning_student_language():
 def test_basic_phrase_guard_does_not_confuse_honest_feedback_with_shaming():
     decision = check_message("Bu addımda kiçik səhv var, birlikdə düzəldək.")
     assert decision.allowed is True
+
+
+def test_discussed_topic_is_remembered_as_introduced_not_mastered():
+    from app.services.rahat_ai.memory import record_topic_discussed
+
+    memory = LearningMemory(learner_id="learner-1")
+    updated = record_topic_discussed(memory, " vurma cədvəli ")
+    topic = next(item for item in updated.topics if item.topic_id == "vurma cədvəli")
+    assert topic.status == LearningStatus.INTRODUCED
+    assert topic.independent_successes == 0
+    updated_again = record_topic_discussed(updated, "vurma cədvəli")
+    topic_again = next(item for item in updated_again.topics if item.topic_id == "vurma cədvəli")
+    assert topic_again.status == LearningStatus.INTRODUCED
