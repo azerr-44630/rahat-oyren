@@ -28,6 +28,7 @@ from app.services.rahat_ai.memory import apply_learning_signals
 from app.services.rahat_ai.models import LearningSignal, SupportNeed
 from app.services.rahat_ai.openai_service import (
     AIConfigurationError,
+    AIContentSafetyError,
     AIProviderError,
     generate_tutor_answer,
 )
@@ -208,8 +209,6 @@ def record_learner_signal(
 ):
     _require_student(current_user)
     topic_id = payload.topic_id.strip() if payload.topic_id else None
-    if topic_id is not None and not topic_id:
-        topic_id = None
     event = RahatAILearningEvent(
         learner_id=current_user.id,
         topic_id=topic_id,
@@ -237,7 +236,9 @@ def get_my_daily_teaching_plan(
     db: Session = Depends(get_db),
 ):
     _require_student(current_user)
-    topic_id = payload.topic_id.strip()
+    topic_id = " ".join(payload.topic_id.split())[:120]
+    if not topic_id:
+        raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
     db.commit()
     return {
@@ -283,6 +284,30 @@ def chat_with_rahat_ai(
         )
     except AIConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AIContentSafetyError as exc:
+        if exc.stage == "output":
+            quality = calculate_internal_score([QualityEvent.SAFETY_VIOLATION])
+            db.add(RahatAIQualityRecord(
+                learner_id=current_user.id,
+                score=quality.score,
+                event_codes=["generated_output_moderated"],
+                safety_violation=True,
+            ))
+            db.commit()
+        answer = (
+            "Bu mesaj üçün təhlükəsiz cavab hazırlaya bilmədim. "
+            "Dərs sualını başqa cür ifadə edib yenidən sınaya bilərik. "
+            "Özünü təhlükədə hiss etdiyin vəziyyətdə güvəndiyin böyüklə danış."
+        )
+        return RahatAIChatResponse(
+            answer=answer,
+            topic_id=topic_id,
+            support_need=plan.support_need.value,
+            explanation_style=plan.explanation_style,
+            use_humor=False,
+            next_step="Mövzunu təhlükəsiz və dərsə uyğun formada yenidən ifadə et.",
+            decision_map=decision_map,
+        )
     except AIProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
