@@ -10,8 +10,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: rahat-oyren-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Each immutable commit gets its own CI run; a stuck prior runner must not
+  # block verification of a newer commit.
+  group: rahat-oyren-ci-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   backend-test:

@@ -254,3 +254,45 @@ class AuthTokenRequest(BaseModel):
 class PasswordResetRequest(BaseModel):
     token: str = Field(min_length=20, max_length=256)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class RahatAIMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class RahatAIChatRequest(BaseModel):
+    topic_id: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=3000)
+    recent_messages: list[RahatAIMessage] = Field(default_factory=list, max_length=8)
+
+
+class RahatAIPlanRequest(BaseModel):
+    topic_id: str = Field(min_length=1, max_length=120)
+
+
+class RahatAILearningSignalCreate(BaseModel):
+    topic_id: str | None = Field(default=None, max_length=120)
+    signal: Literal[
+        "asked_for_reexplanation",
+        "requested_simpler_example",
+        "learner_requested_break",
+        "learner_opted_out_of_humor",
+        "learner_welcomed_humor",
+        "learner_self_reported_understood",
+    ]
+
+
+class RahatAIMemoryUpdate(BaseModel):
+    learner_stated_interests: list[str] | None = Field(default=None, max_length=5)
+    humor_preference: Literal["unknown", "welcome", "avoid"] | None = None
+
+
+class RahatAIChatResponse(BaseModel):
+    answer: str
+    topic_id: str
+    support_need: str
+    explanation_style: str
+    use_humor: bool
+    next_step: str
+    decision_map: dict[str, Any]

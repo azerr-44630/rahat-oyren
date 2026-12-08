@@ -1,0 +1,356 @@
+"""Authenticated student-facing Rahat AI endpoints."""
+from datetime import datetime, timezone
+import logging
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
+
+from app.deps import get_current_user, get_db, require_admin
+from app.models import (
+    RahatAILearningEvent,
+    RahatAILearningMemory,
+    RahatAIQualityRecord,
+    RahatAIUsageCounter,
+    User,
+)
+from app.schemas import (
+    RahatAIChatRequest,
+    RahatAIChatResponse,
+    RahatAILearningSignalCreate,
+    RahatAIMemoryUpdate,
+    RahatAIPlanRequest,
+)
+from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
+from app.services.rahat_ai.memory import apply_learning_signals, record_topic_discussed
+from app.services.rahat_ai.models import LearningSignal, SupportNeed
+from app.services.rahat_ai.openai_service import (
+    AIConfigurationError,
+    AIContentSafetyError,
+    AIProviderError,
+    generate_tutor_answer,
+)
+from app.services.rahat_ai.opportunities import list_ai_opportunities
+from app.services.rahat_ai.planner import build_daily_plan
+from app.services.rahat_ai.safety import check_message
+from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
+from app.services.rahat_ai.storage import domain_to_memory_record, memory_record_to_domain
+
+logger = logging.getLogger("rahat_oyren.rahat_ai")
+router = APIRouter(prefix="/api/v1/ai", tags=["rahat-ai"])
+
+
+def _require_student(user: User) -> None:
+    if user.role != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Rahat AI şagird hesabı üçün aktivdir",
+        )
+
+
+def _get_or_create_memory(db: Session, user: User) -> RahatAILearningMemory:
+    # Atomic insert avoids duplicate-memory races when a student opens two sessions.
+    statement = (
+        pg_insert(RahatAILearningMemory)
+        .values(
+            id=uuid.uuid4(),
+            learner_id=user.id,
+            topics={},
+            helpful_explanation_styles=[],
+            learner_stated_interests=[],
+            humor_preference="unknown",
+        )
+        .on_conflict_do_nothing(index_elements=["learner_id"])
+    )
+    db.execute(statement)
+    record = db.scalar(
+        select(RahatAILearningMemory).where(RahatAILearningMemory.learner_id == user.id)
+    )
+    if record is None:
+        raise RuntimeError("Rahat AI öyrənmə yaddaşı yaradıla bilmədi")
+    return record
+
+
+def _memory_response(record: RahatAILearningMemory, learner_id: str) -> dict:
+    memory = memory_record_to_domain(record, learner_id)
+    return {
+        "topics": [
+            {
+                "topic_id": topic.topic_id,
+                "status": topic.status.value,
+                "independent_successes": topic.independent_successes,
+                "supported_successes": topic.supported_successes,
+                "recent_errors": topic.recent_errors,
+            }
+            for topic in memory.topics
+        ],
+        "helpful_explanation_styles": list(memory.helpful_explanation_styles),
+        "learner_stated_interests": list(memory.learner_stated_interests),
+        "humor_preference": memory.humor_preference,
+        "updated_at": record.updated_at,
+    }
+
+
+def _load_topic_signals(db: Session, user: User, topic_id: str) -> list[LearningSignal]:
+    rows = db.scalars(
+        select(RahatAILearningEvent)
+        .where(
+            RahatAILearningEvent.learner_id == user.id,
+            (RahatAILearningEvent.topic_id == topic_id)
+            | (RahatAILearningEvent.topic_id.is_(None)),
+        )
+        .order_by(RahatAILearningEvent.created_at.desc())
+        .limit(20)
+    ).all()
+    return [
+        LearningSignal(kind=row.event_type, topic_id=row.topic_id or topic_id)
+        for row in reversed(rows)
+    ]
+
+
+def _build_plan(db: Session, user: User, topic_id: str):
+    record = _get_or_create_memory(db, user)
+    memory = memory_record_to_domain(record, str(user.id))
+    signals = _load_topic_signals(db, user, topic_id)
+    plan = build_daily_plan(memory, topic_id, signals)
+    decision_map = build_pedagogical_decision_map(memory, topic_id, plan, signals)
+    return record, memory, signals, plan, decision_map
+
+
+def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
+    """Atomic PostgreSQL upsert; the quota is per learner and UTC day."""
+    today = datetime.now(timezone.utc).date()
+    statement = (
+        pg_insert(RahatAIUsageCounter)
+        .values(
+            id=uuid.uuid4(),
+            learner_id=user.id,
+            usage_date=today,
+            request_count=1,
+        )
+        .on_conflict_do_update(
+            index_elements=["learner_id", "usage_date"],
+            set_={"request_count": RahatAIUsageCounter.request_count + 1},
+            where=RahatAIUsageCounter.request_count < daily_limit,
+        )
+        .returning(RahatAIUsageCounter.request_count)
+    )
+    count = db.scalar(statement)
+    if count is None:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Gündəlik AI istifadə həddi tamamlanıb. Sabah yenidən davam edə bilərsən.",
+        )
+    db.commit()
+
+
+@router.get("/me/memory")
+def get_my_learning_memory(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_student(current_user)
+    record = _get_or_create_memory(db, current_user)
+    db.commit()
+    db.refresh(record)
+    return _memory_response(record, str(current_user.id))
+
+
+@router.patch("/me/memory")
+def update_my_learning_preferences(
+    payload: RahatAIMemoryUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_student(current_user)
+    record = _get_or_create_memory(db, current_user)
+    if payload.learner_stated_interests is not None:
+        interests = []
+        for value in payload.learner_stated_interests:
+            cleaned = value.strip()
+            if cleaned and cleaned not in interests:
+                interests.append(cleaned[:60])
+        record.learner_stated_interests = interests
+    if payload.humor_preference is not None:
+        record.humor_preference = payload.humor_preference
+    db.commit()
+    db.refresh(record)
+    return _memory_response(record, str(current_user.id))
+
+
+@router.delete("/me/memory", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_learning_memory(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Erase this learner's stored memory, signals, quality history and daily counters."""
+    _require_student(current_user)
+    db.query(RahatAILearningEvent).filter(
+        RahatAILearningEvent.learner_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.query(RahatAIQualityRecord).filter(
+        RahatAIQualityRecord.learner_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.query(RahatAIUsageCounter).filter(
+        RahatAIUsageCounter.learner_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.query(RahatAILearningMemory).filter(
+        RahatAILearningMemory.learner_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.commit()
+    return None
+
+
+@router.post("/me/signals")
+def record_learner_signal(
+    payload: RahatAILearningSignalCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_student(current_user)
+    topic_id = payload.topic_id.strip() if payload.topic_id else None
+    event = RahatAILearningEvent(
+        learner_id=current_user.id,
+        topic_id=topic_id,
+        event_type=payload.signal,
+        source="learner_action",
+    )
+    db.add(event)
+    record = _get_or_create_memory(db, current_user)
+    memory = memory_record_to_domain(record, str(current_user.id))
+    target_topic = topic_id or "general"
+    updated = apply_learning_signals(
+        memory,
+        target_topic,
+        [LearningSignal(kind=payload.signal, topic_id=target_topic)],
+    )
+    domain_to_memory_record(updated, record)
+    db.commit()
+    return {"recorded": True, "signal": payload.signal, "mastery_changed": False}
+
+
+@router.post("/me/plan")
+def get_my_daily_teaching_plan(
+    payload: RahatAIPlanRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_student(current_user)
+    topic_id = " ".join(payload.topic_id.split())[:120]
+    if not topic_id:
+        raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
+    record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
+    db.commit()
+    return {
+        "topic_id": topic_id,
+        "support_need": plan.support_need.value,
+        "explanation_style": plan.explanation_style,
+        "motivation_style": plan.motivation_style,
+        "use_humor": plan.use_humor,
+        "opening_message": plan.opening_message,
+        "next_step": plan.next_step,
+        "decision_map": decision_map,
+    }
+
+
+@router.post("/chat", response_model=RahatAIChatResponse)
+def chat_with_rahat_ai(
+    payload: RahatAIChatRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_student(current_user)
+    settings = request.app.state.settings
+    topic_id = " ".join(payload.topic_id.split())[:120]
+    if not topic_id:
+        raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
+    if not getattr(settings, "openai_api_key", None):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
+        )
+
+    record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
+    _consume_daily_quota(db, current_user, getattr(settings, "ai_daily_request_limit", 25))
+    try:
+        answer = generate_tutor_answer(
+            settings=settings,
+            memory=memory,
+            plan=plan,
+            topic_id=topic_id,
+            message=payload.message,
+            recent_messages=[item.model_dump() for item in payload.recent_messages],
+        )
+    except AIConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AIContentSafetyError as exc:
+        if exc.stage == "output":
+            quality = calculate_internal_score([QualityEvent.SAFETY_VIOLATION])
+            db.add(RahatAIQualityRecord(
+                learner_id=current_user.id,
+                score=quality.score,
+                event_codes=["generated_output_moderated"],
+                safety_violation=True,
+            ))
+            db.commit()
+        answer = (
+            "Bu mesaj üçün təhlükəsiz cavab hazırlaya bilmədim. "
+            "Dərs sualını başqa cür ifadə edib yenidən sınaya bilərik. "
+            "Özünü təhlükədə hiss etdiyin vəziyyətdə güvəndiyin böyüklə danış."
+        )
+        return RahatAIChatResponse(
+            answer=answer,
+            topic_id=topic_id,
+            support_need=plan.support_need.value,
+            explanation_style=plan.explanation_style,
+            use_humor=False,
+            next_step="Mövzunu təhlükəsiz və dərsə uyğun formada yenidən ifadə et.",
+            decision_map=decision_map,
+        )
+    except AIProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    safety = check_message(answer)
+    if not safety.allowed:
+        quality_events = [QualityEvent.SAFETY_VIOLATION]
+        answer = (
+            "Bu cavabı uyğun və hörmətli formada təqdim edə bilmədim. "
+            "Gəlin mövzunu başqa, daha sadə nümunə ilə öyrənək."
+        )
+    else:
+        quality_events = [QualityEvent.RESPECTFUL_RESPONSE]
+        if "previous_learning_record" in decision_map["evidence_codes"]:
+            quality_events.append(QualityEvent.MEMORY_USED_CORRECTLY)
+        if plan.support_need != SupportNeed.CONTINUE:
+            quality_events.append(QualityEvent.USEFUL_ADAPTATION)
+
+    updated_memory = record_topic_discussed(memory, topic_id)
+    domain_to_memory_record(updated_memory, record)
+    quality = calculate_internal_score(quality_events)
+    db.add(RahatAIQualityRecord(
+        learner_id=current_user.id,
+        score=quality.score,
+        event_codes=[event.value for event in quality_events],
+        safety_violation=quality.safety_violation,
+    ))
+    db.commit()
+
+    return RahatAIChatResponse(
+        answer=answer,
+        topic_id=topic_id,
+        support_need=plan.support_need.value,
+        explanation_style=plan.explanation_style,
+        use_humor=plan.use_humor,
+        next_step=plan.next_step,
+        decision_map=decision_map,
+    )
+
+
+@router.get("/opportunities")
+def read_ai_opportunities(current_user: User = Depends(require_admin)):
+    """Internal roadmap inventory; restricted to platform administrators."""
+    return {"items": list_ai_opportunities(), "count": len(list_ai_opportunities())}

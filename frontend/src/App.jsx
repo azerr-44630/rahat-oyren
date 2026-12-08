@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest, clearToken, getToken } from './api';
 import AuthView from './AuthView';
+import RahatAITab from './RahatAITab';
 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -854,6 +855,10 @@ export default function App() {
   const [tab, setTab] = useState('orgs');
   const [banner, setBanner] = useState({ message: '', type: 'info' });
 
+  useEffect(() => {
+    if (user?.role === 'student') setTab('rahat_ai');
+  }, [user?.id, user?.role]);
+
   const notify = useCallback((message, type = 'info') => {
     setBanner({ message, type });
   }, []);
@@ -937,6 +942,9 @@ export default function App() {
       </header>
 
       <nav className="tabs">
+        {user.role === 'student' && (
+          <button type="button" className={tab === 'rahat_ai' ? 'tab active' : 'tab'} onClick={() => setTab('rahat_ai')}>Rahat AI</button>
+        )}
         <button type="button" className={tab === 'orgs' ? 'tab active' : 'tab'} onClick={() => setTab('orgs')}>Təşkilatlar</button>
         <button type="button" className={tab === 'classes' ? 'tab active' : 'tab'} onClick={() => setTab('classes')}>Siniflər</button>
         <button type="button" className={tab === 'meetings' ? 'tab active' : 'tab'} onClick={() => setTab('meetings')}>İclaslar</button>
@@ -950,6 +958,7 @@ export default function App() {
         onClose={() => setBanner({ message: '', type: 'info' })}
       />
 
+      {tab === 'rahat_ai' && user.role === 'student' && <RahatAITab />}
       {tab === 'orgs' && (
         <OrganizationsTab
           user={user}

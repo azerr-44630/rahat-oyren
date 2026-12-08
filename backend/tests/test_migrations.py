@@ -22,6 +22,10 @@ EXPECTED_TABLES = {
     "meeting_rooms",
     "meeting_room_participants",
     "organization_documents",
+    "rahat_ai_learning_memories",
+    "rahat_ai_learning_events",
+    "rahat_ai_quality_records",
+    "rahat_ai_usage_counters",
 }
 
 

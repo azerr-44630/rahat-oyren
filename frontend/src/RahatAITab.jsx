@@ -1,0 +1,227 @@
+import React, { useEffect, useState } from 'react';
+import { apiRequest } from './api';
+
+const INITIAL_MESSAGE = {
+  role: 'assistant',
+  content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
+};
+
+export default function RahatAITab() {
+  const [memory, setMemory] = useState(null);
+  const [topicId, setTopicId] = useState('riyaziyyat');
+  const [message, setMessage] = useState('');
+  const [messages, setMessages] = useState([INITIAL_MESSAGE]);
+  const [interestText, setInterestText] = useState('');
+  const [humorPreference, setHumorPreference] = useState('unknown');
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  async function loadMemory() {
+    try {
+      const data = await apiRequest('/api/v1/ai/me/memory');
+      setMemory(data);
+      setInterestText((data.learner_stated_interests || []).join(', '));
+      setHumorPreference(data.humor_preference || 'unknown');
+    } catch (error) {
+      setNotice(error.message || 'Öyrənmə yaddaşı yüklənmədi.');
+    }
+  }
+
+  useEffect(() => {
+    loadMemory();
+  }, []);
+
+  async function savePreferences(event) {
+    event.preventDefault();
+    setSavingPreferences(true);
+    setNotice('');
+    try {
+      const interests = interestText.split(',').map((value) => value.trim()).filter(Boolean).slice(0, 5);
+      const data = await apiRequest('/api/v1/ai/me/memory', {
+        method: 'PATCH',
+        body: { learner_stated_interests: interests, humor_preference: humorPreference },
+      });
+      setMemory(data);
+      setNotice('Öyrənmə seçimlərin yadda saxlanıldı.');
+    } catch (error) {
+      setNotice(error.message || 'Seçimləri yadda saxlamaq mümkün olmadı.');
+    } finally {
+      setSavingPreferences(false);
+    }
+  }
+
+  async function recordSignal(signal) {
+    try {
+      await apiRequest('/api/v1/ai/me/signals', {
+        method: 'POST',
+        body: { topic_id: topicId.trim() || null, signal },
+      });
+      await loadMemory();
+      return true;
+    } catch (error) {
+      setNotice(error.message || 'Seçim qeydə alınmadı.');
+      return false;
+    }
+  }
+
+  async function sendText(rawText) {
+    const clean = rawText.trim();
+    if (!clean || sending) return;
+    const history = messages
+      .filter((item) => item.role === 'user' || item.role === 'assistant')
+      .slice(-8)
+      .map(({ role, content }) => ({ role, content }));
+    const nextMessages = [...messages, { role: 'user', content: clean }];
+    setMessages(nextMessages);
+    setMessage('');
+    setSending(true);
+    setNotice('');
+    try {
+      const data = await apiRequest('/api/v1/ai/chat', {
+        method: 'POST',
+        body: {
+          topic_id: topicId.trim() || 'ümumi dərs',
+          message: clean,
+          recent_messages: history,
+        },
+      });
+      setMessages([
+        ...nextMessages,
+        { role: 'assistant', content: data.answer, decisionMap: data.decision_map },
+      ]);
+    } catch (error) {
+      setNotice(error.message || 'Rahat AI hazırda cavab verə bilmir.');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleQuickAction(signal, prompt) {
+    const recorded = await recordSignal(signal);
+    if (recorded && prompt) await sendText(prompt);
+    if (recorded && !prompt && signal === 'learner_requested_break') {
+      setMessages((items) => [...items, {
+        role: 'assistant',
+        content: 'Əlbəttə, qısa fasilə verə bilərsən. Hazır olanda qaldığımız yerdən davam edərik. 🌿',
+      }]);
+    }
+    if (recorded && !prompt && signal === 'learner_self_reported_understood') {
+      setMessages((items) => [...items, {
+        role: 'assistant',
+        content: 'Əla! Bunu özünün mövzunu anladığını bildirməyin kimi qeyd etdim. Növbəti uyğun məşqdə bu biliyi yenə yoxlayacağıq. 🌱',
+      }]);
+    }
+  }
+
+  async function clearMemory() {
+    setNotice('');
+    try {
+      await apiRequest('/api/v1/ai/me/memory', { method: 'DELETE' });
+      setMemory(null);
+      setInterestText('');
+      setHumorPreference('unknown');
+      setMessages([INITIAL_MESSAGE]);
+      setNotice('Rahat AI-də saxlanılan öyrənmə yaddaşın silindi.');
+    } catch (error) {
+      setNotice(error.message || 'Yaddaşı silmək mümkün olmadı.');
+    }
+  }
+
+  return (
+    <div className="rahat-ai-layout">
+      <section className="card rahat-ai-main">
+        <div className="rahat-ai-heading">
+          <div>
+            <p className="eyebrow">RAHAT ÖYRƏN • AI MÜƏLLİM</p>
+            <h2>Rahat AI 🌱</h2>
+            <p className="muted">Səbirli izah, kiçik addımlar və sənin öyrənmə yolunu xatırlayan köməkçi.</p>
+          </div>
+          <span className="badge">Sınaq versiyası</span>
+        </div>
+
+        <label className="field">
+          <span>Bu gün hansı mövzunu öyrənirik?</span>
+          <input value={topicId} onChange={(event) => setTopicId(event.target.value)} maxLength={120} placeholder="Məsələn: vurma cədvəli" />
+        </label>
+
+        <div className="rahat-ai-chat" aria-live="polite">
+          {messages.map((item, index) => (
+            <div key={index} className={'rahat-ai-message ' + (item.role === 'user' ? 'learner' : 'tutor')}>
+              <span className="rahat-ai-message-label">{item.role === 'user' ? 'Sən' : 'Rahat AI'}</span>
+              <p>{item.content}</p>
+              {item.decisionMap && (
+                <details className="rahat-ai-decision">
+                  <summary>Bu izahı niyə seçdim?</summary>
+                  <p>{item.decisionMap.selected_action_label}</p>
+                  <p className="muted small">Növbəti addım: {item.decisionMap.next_learning_step}</p>
+                </details>
+              )}
+            </div>
+          ))}
+          {sending && <div className="rahat-ai-thinking">Rahat AI mövzunu izah etməyə hazırlaşır…</div>}
+        </div>
+
+        <form className="rahat-ai-compose" onSubmit={(event) => { event.preventDefault(); sendText(message); }}>
+          <textarea rows={2} value={message} onChange={(event) => setMessage(event.target.value)} maxLength={3000} placeholder="Başa düşmədiyin sualı yaz…" disabled={sending} />
+          <button type="submit" className="btn-primary" disabled={sending || !message.trim()}>
+            {sending ? 'Göndərilir…' : 'Göndər'}
+          </button>
+        </form>
+
+        <div className="rahat-ai-quick-actions">
+          <button type="button" className="btn-secondary" disabled={sending} onClick={() => handleQuickAction('requested_simpler_example', 'Eyni mövzunu daha sadə, gündəlik həyatdan bir nümunə ilə izah et.')}>Daha sadə izah et</button>
+          <button type="button" className="btn-secondary" disabled={sending} onClick={() => handleQuickAction('asked_for_reexplanation', 'Bu mövzunu əvvəlkindən fərqli üsulla izah et.')}>Başqa üsulla izah et</button>
+          <button type="button" className="btn-secondary" onClick={() => handleQuickAction('learner_self_reported_understood', null)}>Bu hissəni anladım</button>
+          <button type="button" className="btn-secondary" onClick={() => handleQuickAction('learner_requested_break', null)}>Fasilə ver</button>
+        </div>
+
+        {notice && <div className="banner banner-info" role="status">{notice}</div>}
+      </section>
+
+      <aside className="card rahat-ai-side stack">
+        <div>
+          <h3>Öyrənmə seçimlərim</h3>
+          <p className="muted small">Yalnız özünün bildirdiyin maraq və yumor seçimləri saxlanılır. Psixoloji profil yaradılmır.</p>
+        </div>
+        <form className="stack" onSubmit={savePreferences}>
+          <label className="field">
+            <span>Maraqlandığın peşə və ya sahə (istəyə bağlı)</span>
+            <input value={interestText} onChange={(event) => setInterestText(event.target.value)} maxLength={300} placeholder="Məsələn: memarlıq, hüquq, biologiya" />
+          </label>
+          <label className="field">
+            <span>Dərs zamanı zarafat</span>
+            <select value={humorPreference} onChange={(event) => setHumorPreference(event.target.value)}>
+              <option value="unknown">Hələ seçim etməmişəm</option>
+              <option value="welcome">Yüngül, dərsə uyğun zarafat olar</option>
+              <option value="avoid">Zarafatsız izah et</option>
+            </select>
+          </label>
+          <button className="btn-secondary" type="submit" disabled={savingPreferences}>{savingPreferences ? 'Saxlanılır…' : 'Seçimləri yadda saxla'}</button>
+        </form>
+
+        <div>
+          <h3>Yadda saxlanılan mövzular</h3>
+          {!memory || memory.topics.length === 0 ? (
+            <p className="muted small">Hələ mövzu üzrə öyrənmə qeydi yoxdur. Öyrəndikcə bu bölmə yenilənəcək.</p>
+          ) : (
+            <ul className="rahat-ai-topic-list">
+              {memory.topics.map((item) => (
+                <li key={item.topic_id}>
+                  <strong>{item.topic_id}</strong>
+                  <span className="badge">{item.status}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="rahat-ai-memory-note">
+          <strong>Yaddaşına nəzarət</strong>
+          <p className="muted small">Saxlanılan öyrənmə yaddaşını istənilən vaxt silə bilərsən. Söhbət mətnləri tətbiqin bazasında saxlanılmır.</p>
+          <button type="button" className="btn-danger" onClick={clearMemory}>Öyrənmə yaddaşını sil</button>
+        </div>
+      </aside>
+    </div>
+  );
+}

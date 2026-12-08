@@ -1,3 +1,3 @@
-from app.routers import assignments, auth, classes, submissions, users
+from app.routers import ai, assignments, auth, classes, submissions, users
 
-__all__ = ["auth", "users", "classes", "assignments", "submissions"]
+__all__ = ["ai", "auth", "users", "classes", "assignments", "submissions"]
