@@ -112,3 +112,37 @@ def apply_learning_signals(
         humor_preference=humor_preference,
         updated_at=datetime.now(timezone.utc),
     )
+
+
+def record_topic_discussed(memory: LearningMemory, topic_id: str) -> LearningMemory:
+    """Remember that a lesson topic was discussed without claiming mastery."""
+    clean_topic_id = " ".join(topic_id.split())[:120]
+    if not clean_topic_id:
+        return memory
+    existing = next((item for item in memory.topics if item.topic_id == clean_topic_id), None)
+    now = datetime.now(timezone.utc)
+    if existing is None:
+        updated_topic = TopicProgress(
+            topic_id=clean_topic_id,
+            status=LearningStatus.INTRODUCED,
+            last_seen=now,
+        )
+    else:
+        updated_topic = TopicProgress(
+            topic_id=existing.topic_id,
+            status=existing.status,
+            independent_successes=existing.independent_successes,
+            supported_successes=existing.supported_successes,
+            recent_errors=existing.recent_errors,
+            last_seen=now,
+            prerequisite_topic_ids=existing.prerequisite_topic_ids,
+        )
+    topics = tuple(item for item in memory.topics if item.topic_id != clean_topic_id) + (updated_topic,)
+    return LearningMemory(
+        learner_id=memory.learner_id,
+        topics=topics,
+        helpful_explanation_styles=memory.helpful_explanation_styles,
+        learner_stated_interests=memory.learner_stated_interests,
+        humor_preference=memory.humor_preference,
+        updated_at=now,
+    )
