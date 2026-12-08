@@ -40,6 +40,12 @@ def build_daily_plan(memory: LearningMemory, topic_id: str,
     elif need == SupportNeed.EXTENSION:
         style = "challenge_problem"
 
+    if "learner_opted_out_of_humor" in kinds:
+        use_humor = False
+    else:
+        preference = "welcome" if "learner_welcomed_humor" in kinds else memory.humor_preference
+        use_humor = should_use_humor(preference, lesson_context_allows_humor)
+
     openings = {
         SupportNeed.OPTIONAL_BREAK: "İstəsən, qısa fasilə verək. Hazır olanda davam edə bilərik. 🌿",
         SupportNeed.SIMPLER_EXPLANATION: "Gəlin bunu daha sadə nümunə ilə, addım-addım açaq. Tələsmirik. 😊",
@@ -62,7 +68,7 @@ def build_daily_plan(memory: LearningMemory, topic_id: str,
         support_need=need,
         explanation_style=style,
         motivation_style="autonomy_and_choice" if need == SupportNeed.OPTIONAL_BREAK else "effort_and_progress",
-        use_humor=should_use_humor(memory.humor_preference, lesson_context_allows_humor),
+        use_humor=use_humor,
         career_context=memory.learner_stated_interests[0] if memory.learner_stated_interests else None,
         opening_message=openings[need],
         next_step=next_steps[need],
