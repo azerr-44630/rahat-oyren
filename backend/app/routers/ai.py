@@ -1,9 +1,9 @@
 """Authenticated student-facing Rahat AI endpoints."""
-from datetime import date
+from datetime import datetime, timezone
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
@@ -48,7 +48,6 @@ ALLOWED_LEARNER_SIGNALS = {
     "learner_welcomed_humor",
     "learner_self_reported_understood",
 }
-AI_DAILY_REQUEST_LIMIT = 25
 
 
 def _require_student(user: User) -> None:
@@ -116,9 +115,9 @@ def _build_plan(db: Session, user: User, topic_id: str):
     return record, memory, signals, plan, decision_map
 
 
-def _consume_daily_quota(db: Session, user: User) -> None:
+def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
     """Atomic PostgreSQL upsert; the quota is per learner and UTC day."""
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     statement = (
         pg_insert(RahatAIUsageCounter)
         .values(
@@ -130,7 +129,7 @@ def _consume_daily_quota(db: Session, user: User) -> None:
         .on_conflict_do_update(
             index_elements=["learner_id", "usage_date"],
             set_={"request_count": RahatAIUsageCounter.request_count + 1},
-            where=RahatAIUsageCounter.request_count < AI_DAILY_REQUEST_LIMIT,
+            where=RahatAIUsageCounter.request_count < daily_limit,
         )
         .returning(RahatAIUsageCounter.request_count)
     )
@@ -256,13 +255,69 @@ def get_my_daily_teaching_plan(
 @router.post("/chat", response_model=RahatAIChatResponse)
 def chat_with_rahat_ai(
     payload: RahatAIChatRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     _require_student(current_user)
-    settings = db.get_bind() and None  # Settings are read from the request below.
-    # The Request object is not needed for authentication; settings are injected separately.
-    raise HTTPException(status_code=500, detail="Rahat AI settings dependency is not configured")
+    settings = request.app.state.settings
+    topic_id = " ".join(payload.topic_id.split())[:120]
+    if not topic_id:
+        raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
+    if not getattr(settings, "openai_api_key", None):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
+        )
+
+    record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
+    _consume_daily_quota(db, current_user, getattr(settings, "ai_daily_request_limit", 25))
+    try:
+        answer = generate_tutor_answer(
+            settings=settings,
+            memory=memory,
+            plan=plan,
+            topic_id=topic_id,
+            message=payload.message,
+            recent_messages=[item.model_dump() for item in payload.recent_messages],
+        )
+    except AIConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AIProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    safety = check_message(answer)
+    if not safety.allowed:
+        quality_events = [QualityEvent.SAFETY_VIOLATION]
+        answer = (
+            "Bu cavabı uyğun və hörmətli formada təqdim edə bilmədim. "
+            "Gəlin mövzunu başqa, daha sadə nümunə ilə öyrənək."
+        )
+    else:
+        quality_events = [QualityEvent.RESPECTFUL_RESPONSE]
+        if memory.topics:
+            quality_events.append(QualityEvent.MEMORY_USED_CORRECTLY)
+        if plan.support_need != SupportNeed.CONTINUE:
+            quality_events.append(QualityEvent.USEFUL_ADAPTATION)
+
+    quality = calculate_internal_score(quality_events)
+    db.add(RahatAIQualityRecord(
+        learner_id=current_user.id,
+        score=quality.score,
+        event_codes=[event.value for event in quality_events],
+        safety_violation=quality.safety_violation,
+    ))
+    db.commit()
+
+    return RahatAIChatResponse(
+        answer=answer,
+        topic_id=topic_id,
+        support_need=plan.support_need.value,
+        explanation_style=plan.explanation_style,
+        use_humor=plan.use_humor,
+        next_step=plan.next_step,
+        decision_map=decision_map,
+    )
 
 
 @router.get("/opportunities")
