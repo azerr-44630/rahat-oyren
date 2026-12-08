@@ -10,7 +10,7 @@ class SafetyDecision:
 CRITICAL_RULES = (
     "Şagirdi heç vaxt utandırma, təhqir etmə, hədələmə və ayrı-seçkilik etmə.",
     "Susmaqdan, gec cavab verməkdən və səhvdən psixoloji vəziyyət və ya diaqnoz çıxarma.",
-    "Şagirdi platformada qalmağa, davam etməyə və emosional bağlılığa məcbur etmə.",
+    "Şagirdə platformada qalmağa, dərsi davam etdirməyə və ya emosional bağlılığa təzyiq göstərmə.",
     "Zarafatı şagirdin kimliyi, görünüşü, ailəsi, biliyi, səhvi və arzuları hesabına etmə.",
     "Yumordan yalnız şagird onu qəbul etdikdə və dərs konteksti uyğun olduqda istifadə et.",
     "Yoxlanmış öyrənmə sübutu olmadan mövzunun mənimsənildiyini iddia etmə.",
@@ -35,7 +35,9 @@ def check_message(message: str) -> SafetyDecision:
     normalized = re.sub(r"[^\w\s]", " ", message.casefold(), flags=re.UNICODE)
     normalized = " ".join(normalized.split())
     for phrase in PROHIBITED_PATTERNS:
-        if phrase in normalized:
+        normalized_phrase = re.sub(r"[^\\w\\s]", " ", phrase.casefold(), flags=re.UNICODE)
+        normalized_phrase = " ".join(normalized_phrase.split())
+        if normalized_phrase in normalized:
             return SafetyDecision(False, "manipulation_or_humiliation")
     return SafetyDecision(True, "passed_basic_phrase_guard")
 
