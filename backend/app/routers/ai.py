@@ -323,7 +323,7 @@ def chat_with_rahat_ai(
         )
     else:
         quality_events = [QualityEvent.RESPECTFUL_RESPONSE]
-        if memory.topics:
+        if "previous_learning_record" in decision_map["evidence_codes"]:
             quality_events.append(QualityEvent.MEMORY_USED_CORRECTLY)
         if plan.support_need != SupportNeed.CONTINUE:
             quality_events.append(QualityEvent.USEFUL_ADAPTATION)
