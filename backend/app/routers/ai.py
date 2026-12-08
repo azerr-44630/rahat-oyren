@@ -41,15 +41,6 @@ from app.services.rahat_ai.storage import domain_to_memory_record, memory_record
 logger = logging.getLogger("rahat_oyren.rahat_ai")
 router = APIRouter(prefix="/api/v1/ai", tags=["rahat-ai"])
 
-ALLOWED_LEARNER_SIGNALS = {
-    "asked_for_reexplanation",
-    "requested_simpler_example",
-    "learner_requested_break",
-    "learner_opted_out_of_humor",
-    "learner_welcomed_humor",
-    "learner_self_reported_understood",
-}
-
 
 def _require_student(user: User) -> None:
     if user.role != "student":
@@ -60,13 +51,25 @@ def _require_student(user: User) -> None:
 
 
 def _get_or_create_memory(db: Session, user: User) -> RahatAILearningMemory:
+    # Atomic insert avoids duplicate-memory races when a student opens two sessions.
+    statement = (
+        pg_insert(RahatAILearningMemory)
+        .values(
+            id=uuid.uuid4(),
+            learner_id=user.id,
+            topics={},
+            helpful_explanation_styles=[],
+            learner_stated_interests=[],
+            humor_preference="unknown",
+        )
+        .on_conflict_do_nothing(index_elements=["learner_id"])
+    )
+    db.execute(statement)
     record = db.scalar(
         select(RahatAILearningMemory).where(RahatAILearningMemory.learner_id == user.id)
     )
     if record is None:
-        record = RahatAILearningMemory(learner_id=user.id)
-        db.add(record)
-        db.flush()
+        raise RuntimeError("Rahat AI öyrənmə yaddaşı yaradıla bilmədi")
     return record
 
 
