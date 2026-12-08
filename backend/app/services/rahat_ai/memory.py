@@ -79,6 +79,12 @@ def apply_learning_signals(
         status = LearningStatus.DEVELOPING
     elif supported or reexplanations or recent_errors:
         status = LearningStatus.PRACTICING
+    elif any(signal.kind == "learner_self_reported_understood" for signal in relevant):
+        status = max(
+            current.status,
+            LearningStatus.INTRODUCED,
+            key=lambda item: list(LearningStatus).index(item),
+        )
     else:
         status = current.status
 
