@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -495,6 +496,7 @@ class RahatAILearningEvent(Base):
             name="ck_rahat_ai_learning_events_type",
         ),
         Index("ix_rahat_ai_events_learner_created", "learner_id", "created_at"),
+        CheckConstraint("source = 'learner_action'", name="ck_rahat_ai_learning_events_source"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -530,4 +532,26 @@ class RahatAIQualityRecord(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class RahatAIUsageCounter(Base):
+    """Per-learner daily request counter to control provider spend."""
+
+    __tablename__ = "rahat_ai_usage_counters"
+    __table_args__ = (
+        UniqueConstraint("learner_id", "usage_date", name="uq_rahat_ai_usage_learner_date"),
+        CheckConstraint("request_count >= 0", name="ck_rahat_ai_usage_request_count"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    usage_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+    request_count: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
