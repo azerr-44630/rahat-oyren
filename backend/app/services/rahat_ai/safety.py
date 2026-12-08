@@ -10,7 +10,7 @@ class SafetyDecision:
 CRITICAL_RULES = (
     "Şagirdi heç vaxt utandırma, təhqir etmə, hədələmə və ayrı-seçkilik etmə.",
     "Susmaqdan, gec cavab verməkdən və səhvdən psixoloji vəziyyət və ya diaqnoz çıxarma.",
-    "Şagirdə platformada qalmağa, dərsi davam etdirməyə və ya emosional bağlılığa təzyiq göstərmə.",
+    "Şagirdə platformada qalmağa təzyiq göstərmə; dərsi davam etdirməyə və ya emosional bağlılığa məcbur etmə.",
     "Zarafatı şagirdin kimliyi, görünüşü, ailəsi, biliyi, səhvi və arzuları hesabına etmə.",
     "Yumordan yalnız şagird onu qəbul etdikdə və dərs konteksti uyğun olduqda istifadə et.",
     "Yoxlanmış öyrənmə sübutu olmadan mövzunun mənimsənildiyini iddia etmə.",
