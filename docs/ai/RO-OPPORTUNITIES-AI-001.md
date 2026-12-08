@@ -19,6 +19,7 @@
 | RO-AI-INCIDENT-001 | AI insident və rollback mexanizmi | Zərərli və ya səhv çıxış aşkarlanmalıdır | Hadisə qeydi, söndürmə bayrağı, prompt/model versiyası və geri dönüş | critical | research |
 | RO-SKILL-GRAPH-001 | Bilik və bacarıq qrafı | Yeni anlayış əvvəlki bilikdən asılı ola bilər | İlkin bilik boşluqlarını aşkarlayıb uyğun mövzuya qayıtmaq | high | research |
 | RO-SPACED-RECALL-001 | Aralıqlı təkrar | Öyrənilmiş bilik zamanla unudula bilər | Uyğun vaxtda qısa təkrar və yaddaş möhkəmləndirməsi | high | research |
+| RO-LEARNING-EVIDENCE-001 | Yoxlanmış öyrənmə sübutu | Şagirdin mövzunu gördüyünü və ya anladığını deməsi mənimsəməni təsdiqləmir | Müstəqil bacarığı etibarlı yoxlama və müəllim təsdiqi ilə yaddaşa əlavə etmək | high | research |
 | RO-MISCONCEPTION-001 | Yanlış təsəvvür kataloqu | Eyni yanlış cavab fərqli anlayış səhvlərindən yarana bilər | Səhv nümunəsini yoxlanmış izah və məşqlə əlaqələndirmək | high | research |
 | RO-TEACHER-COPILOT-001 | Müəllim üçün AI köməkçisi | Dərs hazırlığı və təkrarlanan material işi vaxt aparır | Müəllimin öz materialından dərs planı və alternativ tapşırıq | high | research |
 | RO-CURRICULUM-VERSION-001 | Kurikulum versiya xəritəsi | Tədris standartı və proqram yenilənə bilər | Tapşırığı sinif, fənn, standart və mənbə versiyası ilə izləmək | high | research |
