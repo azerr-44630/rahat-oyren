@@ -65,6 +65,7 @@ class LearningSignal:
         "asked_for_reexplanation", "requested_simpler_example",
         "learner_requested_break", "learner_opted_out_of_humor",
         "learner_welcomed_humor",
+        "learner_self_reported_understood",
     })
 
     def __post_init__(self) -> None:
