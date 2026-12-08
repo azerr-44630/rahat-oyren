@@ -24,7 +24,7 @@ from app.schemas import (
     RahatAIPlanRequest,
 )
 from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
-from app.services.rahat_ai.memory import apply_learning_signals
+from app.services.rahat_ai.memory import apply_learning_signals, record_topic_discussed
 from app.services.rahat_ai.models import LearningSignal, SupportNeed
 from app.services.rahat_ai.openai_service import (
     AIConfigurationError,
@@ -328,6 +328,8 @@ def chat_with_rahat_ai(
         if plan.support_need != SupportNeed.CONTINUE:
             quality_events.append(QualityEvent.USEFUL_ADAPTATION)
 
+    updated_memory = record_topic_discussed(memory, topic_id)
+    domain_to_memory_record(updated_memory, record)
     quality = calculate_internal_score(quality_events)
     db.add(RahatAIQualityRecord(
         learner_id=current_user.id,
