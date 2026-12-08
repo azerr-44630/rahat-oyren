@@ -1,4 +1,7 @@
-"""OpenAI Responses API adapter; conversation text is not persisted locally."""
+"""OpenAI Responses API adapter with input/output moderation.
+
+Learner conversation text is held in request memory only and is not persisted locally.
+"""
 import logging
 from typing import Any
 
@@ -16,6 +19,21 @@ class AIProviderError(RuntimeError):
     pass
 
 
+class AIContentSafetyError(RuntimeError):
+    """Raised when the moderation endpoint flags input or generated output."""
+
+
+def _is_flagged(client: Any, text: str) -> bool:
+    result = client.moderations.create(
+        model="omni-moderation-latest",
+        input=text[:4000],
+    )
+    results = getattr(result, "results", None)
+    if not results:
+        raise AIProviderError("Moderasiya xidməti nəticə qaytarmadı")
+    return bool(getattr(results[0], "flagged", False))
+
+
 def generate_tutor_answer(
     *,
     settings: Any,
@@ -26,7 +44,7 @@ def generate_tutor_answer(
     recent_messages: list[dict[str, str]],
     client: Any | None = None,
 ) -> str:
-    """Generate a tutor answer with the Responses API and storage disabled."""
+    """Moderate learner input and model output before returning student-facing text."""
     api_key = getattr(settings, "openai_api_key", None)
     if not api_key:
         raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
@@ -42,15 +60,24 @@ def generate_tutor_answer(
             logger.exception("OpenAI client initialization failed")
             raise AIProviderError("AI xidməti başladılmadı") from exc
 
-    input_messages = []
-    for item in recent_messages[-8:]:
-        role = item.get("role")
-        content = item.get("content", "")
-        if role in {"user", "assistant"} and isinstance(content, str) and content.strip():
-            input_messages.append({"role": role, "content": content[:2000]})
-    input_messages.append({"role": "user", "content": message[:3000]})
+    clean_message = message.strip()[:3000]
+    if not clean_message:
+        raise AIConfigurationError("Şagird mesajı boş ola bilməz")
 
     try:
+        if _is_flagged(client, clean_message):
+            raise AIContentSafetyError("Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi")
+
+        input_messages = []
+        # Only prior learner utterances are accepted from the browser. Assistant messages
+        # are not trusted because client-side history can be modified by the user.
+        for item in recent_messages[-8:]:
+            role = item.get("role")
+            content = item.get("content", "")
+            if role == "user" and isinstance(content, str) and content.strip():
+                input_messages.append({"role": "user", "content": content[:2000]})
+        input_messages.append({"role": "user", "content": clean_message})
+
         response = client.responses.create(
             model=getattr(settings, "openai_model", "gpt-6-luna"),
             instructions=build_tutor_instructions(plan, memory, topic_id),
@@ -61,9 +88,13 @@ def generate_tutor_answer(
         answer = getattr(response, "output_text", "")
         if not isinstance(answer, str) or not answer.strip():
             raise AIProviderError("AI xidməti boş cavab qaytardı")
-        return answer.strip()
-    except AIProviderError:
+        answer = answer.strip()
+
+        if _is_flagged(client, answer):
+            raise AIContentSafetyError("Yaradılan mətn təhlükəsizlik yoxlamasından keçmədi")
+        return answer
+    except (AIConfigurationError, AIContentSafetyError, AIProviderError):
         raise
     except Exception as exc:
-        logger.exception("OpenAI Responses API request failed")
-        raise AIProviderError("AI cavabı hazırlamaq mümkün olmadı") from exc
+        logger.exception("OpenAI Responses API or moderation request failed")
+        raise AIProviderError("AI cavabı təhlükəsiz şəkildə hazırlamaq mümkün olmadı") from exc
