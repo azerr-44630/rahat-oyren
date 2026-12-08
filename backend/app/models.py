@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 import uuid
 
@@ -548,7 +548,7 @@ class RahatAIUsageCounter(Base):
     learner_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    usage_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+    usage_date: Mapped[date] = mapped_column(Date, nullable=False)
     request_count: Mapped[int] = mapped_column(
         Integer, default=0, server_default=text("0"), nullable=False
     )
