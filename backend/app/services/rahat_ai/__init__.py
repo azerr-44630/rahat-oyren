@@ -1,6 +1,6 @@
 """Rahat AI adaptive teaching foundation and decision services."""
 from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
-from app.services.rahat_ai.memory import apply_learning_signals
+from app.services.rahat_ai.memory import apply_learning_signals, record_topic_discussed
 from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory, LearningSignal, LearningStatus, SupportNeed, TopicProgress
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
@@ -10,6 +10,6 @@ from app.services.rahat_ai.safety import CRITICAL_RULES, SafetyDecision, check_m
 __all__ = [
     "CRITICAL_RULES", "DailyTeachingPlan", "LearningMemory", "LearningSignal", "LearningStatus",
     "QualityEvent", "SafetyDecision", "ScoreResult", "SupportNeed", "TopicProgress",
-    "apply_learning_signals", "build_daily_plan", "build_pedagogical_decision_map",
+    "apply_learning_signals", "record_topic_discussed", "build_daily_plan", "build_pedagogical_decision_map",
     "calculate_internal_score", "check_message", "list_ai_opportunities",
 ]
