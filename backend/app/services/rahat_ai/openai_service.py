@@ -64,18 +64,25 @@ def generate_tutor_answer(
     if not clean_message:
         raise AIConfigurationError("Şagird mesajı boş ola bilməz")
 
+    # Only learner utterances are accepted from browser history; assistant messages
+    # can be forged client-side. Moderate all forwarded history together with the current turn.
+    prior_user_messages = [
+        item.get("content", "")[:2000]
+        for item in recent_messages[-8:]
+        if item.get("role") == "user"
+        and isinstance(item.get("content"), str)
+        and item.get("content", "").strip()
+    ]
+    moderated_context = "\n".join(prior_user_messages + [clean_message])
+
     try:
-        if _is_flagged(client, clean_message):
+        if _is_flagged(client, moderated_context):
             raise AIContentSafetyError("Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi", stage="input")
 
-        input_messages = []
-        # Only prior learner utterances are accepted from the browser. Assistant messages
-        # are not trusted because client-side history can be modified by the user.
-        for item in recent_messages[-8:]:
-            role = item.get("role")
-            content = item.get("content", "")
-            if role == "user" and isinstance(content, str) and content.strip():
-                input_messages.append({"role": "user", "content": content[:2000]})
+        input_messages = [
+            {"role": "user", "content": content}
+            for content in prior_user_messages
+        ]
         input_messages.append({"role": "user", "content": clean_message})
 
         response = client.responses.create(
