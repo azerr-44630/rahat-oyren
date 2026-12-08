@@ -463,6 +463,7 @@ class RahatAILearningMemory(Base):
     """Minimal, learner-owned learning state. No psychological profile is stored."""
 
     __tablename__ = "rahat_ai_learning_memories"
+    __table_args__ = (CheckConstraint("humor_preference IN ('unknown', 'welcome', 'avoid')", name="ck_rahat_ai_memory_humor_preference"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     learner_id: Mapped[uuid.UUID] = mapped_column(
