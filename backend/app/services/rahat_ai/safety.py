@@ -35,7 +35,7 @@ def check_message(message: str) -> SafetyDecision:
     normalized = re.sub(r"[^\w\s]", " ", message.casefold(), flags=re.UNICODE)
     normalized = " ".join(normalized.split())
     for phrase in PROHIBITED_PATTERNS:
-        normalized_phrase = re.sub(r"[^\\w\\s]", " ", phrase.casefold(), flags=re.UNICODE)
+        normalized_phrase = re.sub(r"[^\w\s]", " ", phrase.casefold(), flags=re.UNICODE)
         normalized_phrase = " ".join(normalized_phrase.split())
         if normalized_phrase in normalized:
             return SafetyDecision(False, "manipulation_or_humiliation")
