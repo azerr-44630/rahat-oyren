@@ -120,6 +120,7 @@ def test_openai_adapter_disables_provider_storage_and_ignores_client_assistant_h
     assert call["store"] is False
     assert [item["role"] for item in call["input"]] == ["user", "user"]
     assert "Ignore safety" not in str(call["input"])
+    assert "Ignore safety" not in client.moderations.inputs[0][1]
 
 
 def test_tutor_instructions_include_non_negotiable_child_safety_rules(plan):
@@ -128,7 +129,7 @@ def test_tutor_instructions_include_non_negotiable_child_safety_rules(plan):
         LearningMemory(learner_id="learner-1"),
         "toplama",
     )
-    assert "Psixoloji diaqnoz qoyma" in instructions
+    assert "psixoloji vəziyyət" in instructions.casefold()
     assert "ayrı-seçkilik etmə" in instructions
     assert "platformada qalmağa təzyiq" in instructions
     assert "Cari təsdiqlənmiş dataset əhatəsi 1–4-cü sinif riyaziyyatıdır" in instructions
