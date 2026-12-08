@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import config as config_module
 from app import db as db_module
-from app.routers import assignments, audit_logs, auth, classes, documents, meetings, organizations, submissions, users
+from app.routers import ai, assignments, audit_logs, auth, classes, documents, meetings, organizations, submissions, users
 
 
 def _resolve_settings(settings: Any | None = None) -> Any:
@@ -79,6 +79,7 @@ def create_app(settings: Any | None = None) -> FastAPI:
         return {"status": "ok", "service": "rahat-oyren-api"}
 
     application.include_router(auth.router)
+    application.include_router(ai.router)
     application.include_router(users.router)
     application.include_router(organizations.router)
     application.include_router(audit_logs.router)
