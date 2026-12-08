@@ -35,10 +35,17 @@ class Settings:
     database_url: str | None = None
     jwt_secret_key: str | None = field(default=None, repr=False)
     access_token_expire_minutes: int = 60
+    openai_api_key: str | None = field(default=None, repr=False)
+    openai_model: str = "gpt-6-luna"
+    openai_timeout_seconds: int = 30
 
     def __post_init__(self) -> None:
         if self.access_token_expire_minutes <= 0:
             raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES müsbət olmalıdır")
+        if self.openai_timeout_seconds <= 0:
+            raise ValueError("OPENAI_TIMEOUT_SECONDS müsbət olmalıdır")
+        if not self.openai_model.strip():
+            raise ValueError("OPENAI_MODEL boş ola bilməz")
 
         if self.app_env.strip().lower() in {"production", "prod"}:
             if not self.jwt_secret_key or not self.jwt_secret_key.strip():
@@ -59,6 +66,12 @@ class Settings:
         raw_origins = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
         cors_origins = _parse_cors_origins(raw_origins)
         database_url = _normalize_optional_str(os.getenv("DATABASE_URL"))
+        openai_api_key = _normalize_optional_str(os.getenv("OPENAI_API_KEY"))
+        openai_model = (os.getenv("OPENAI_MODEL") or "gpt-6-luna").strip()
+        try:
+            openai_timeout_seconds = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "30"))
+        except ValueError as exc:
+            raise ValueError("OPENAI_TIMEOUT_SECONDS tam ədəd olmalıdır") from exc
 
         jwt_secret_key = _normalize_optional_str(os.getenv("JWT_SECRET_KEY"))
         if jwt_secret_key is None:
@@ -79,6 +92,9 @@ class Settings:
             database_url=database_url,
             jwt_secret_key=jwt_secret_key,
             access_token_expire_minutes=access_token_expire_minutes,
+            openai_api_key=openai_api_key,
+            openai_model=openai_model,
+            openai_timeout_seconds=openai_timeout_seconds,
         )
 
 
