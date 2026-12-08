@@ -48,6 +48,7 @@ def upgrade() -> None:
             name="ck_rahat_ai_learning_events_type",
         ),
         sa.CheckConstraint("source = 'learner_action'", name="ck_rahat_ai_learning_events_source"),
+        sa.CheckConstraint("source = 'learner_action'", name="ck_rahat_ai_learning_events_source"),
         sa.ForeignKeyConstraint(["learner_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
