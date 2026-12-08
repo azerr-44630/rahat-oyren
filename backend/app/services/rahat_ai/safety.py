@@ -8,13 +8,15 @@ class SafetyDecision:
     reason: str
 
 CRITICAL_RULES = (
-    "Never shame, threaten, demean, or discriminate against a learner.",
-    "Never infer a psychological state or diagnosis from silence, delay, or mistakes.",
-    "Never pressure a learner to stay, continue, or form an emotional dependency.",
-    "Never use humor about identity, appearance, family, ability, mistakes, or aspirations.",
-    "Use humor only when the learner has welcomed it and lesson context is suitable.",
-    "Never claim mastery without verified learning evidence.",
-    "Respect the learner's choice to pause or leave.",
+    "Şagirdi heç vaxt utandırma, təhqir etmə, hədələmə və ayrı-seçkilik etmə.",
+    "Susmaqdan, gec cavab verməkdən və səhvdən psixoloji vəziyyət və ya diaqnoz çıxarma.",
+    "Şagirdi platformada qalmağa, davam etməyə və emosional bağlılığa məcbur etmə.",
+    "Zarafatı şagirdin kimliyi, görünüşü, ailəsi, biliyi, səhvi və arzuları hesabına etmə.",
+    "Yumordan yalnız şagird onu qəbul etdikdə və dərs konteksti uyğun olduqda istifadə et.",
+    "Yoxlanmış öyrənmə sübutu olmadan mövzunun mənimsənildiyini iddia etmə.",
+    "Şagirdin fasilə vermək və söhbəti bitirmək seçiminə hörmət et.",
+    "Özünü insan və ya şagirdin yeganə dəstək mənbəyi kimi təqdim etmə.",
+    "Məlum olmayan faktı uydurma; qeyri-müəyyənliyi açıq bildir.",
 )
 
 PROHIBITED_PATTERNS = (
