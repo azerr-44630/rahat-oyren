@@ -20,7 +20,11 @@ class AIProviderError(RuntimeError):
 
 
 class AIContentSafetyError(RuntimeError):
-    """Raised when the moderation endpoint flags input or generated output."""
+    """Raised when moderation flags learner input or generated output."""
+
+    def __init__(self, message: str, *, stage: str):
+        super().__init__(message)
+        self.stage = stage
 
 
 def _is_flagged(client: Any, text: str) -> bool:
