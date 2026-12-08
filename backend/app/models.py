@@ -457,3 +457,76 @@ class AuthToken(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class RahatAILearningMemory(Base):
+    """Minimal, learner-owned learning state. No psychological profile is stored."""
+
+    __tablename__ = "rahat_ai_learning_memories"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+    topics: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    helpful_explanation_styles: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    learner_stated_interests: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    humor_preference: Mapped[str] = mapped_column(
+        String(16), default="unknown", server_default="unknown", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class RahatAILearningEvent(Base):
+    """Small, structured learning signals; never stores chat text or mood labels."""
+
+    __tablename__ = "rahat_ai_learning_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('asked_for_reexplanation', 'requested_simpler_example', "
+            "'learner_requested_break', 'learner_opted_out_of_humor', "
+            "'learner_welcomed_humor', 'learner_self_reported_understood')",
+            name="ck_rahat_ai_learning_events_type",
+        ),
+        Index("ix_rahat_ai_events_learner_created", "learner_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    topic_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    event_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    source: Mapped[str] = mapped_column(
+        String(24), default="learner_action", server_default="learner_action", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class RahatAIQualityRecord(Base):
+    """Internal quality scores for Rahat AI, never learner-facing points."""
+
+    __tablename__ = "rahat_ai_quality_records"
+    __table_args__ = (
+        Index("ix_rahat_ai_quality_learner_created", "learner_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_codes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    safety_violation: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
