@@ -66,7 +66,7 @@ def generate_tutor_answer(
 
     try:
         if _is_flagged(client, clean_message):
-            raise AIContentSafetyError("Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi")
+            raise AIContentSafetyError("Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi", stage="input")
 
         input_messages = []
         # Only prior learner utterances are accepted from the browser. Assistant messages
@@ -91,7 +91,7 @@ def generate_tutor_answer(
         answer = answer.strip()
 
         if _is_flagged(client, answer):
-            raise AIContentSafetyError("Yaradılan mətn təhlükəsizlik yoxlamasından keçmədi")
+            raise AIContentSafetyError("Yaradılan mətn təhlükəsizlik yoxlamasından keçmədi", stage="output")
         return answer
     except (AIConfigurationError, AIContentSafetyError, AIProviderError):
         raise
