@@ -1,25 +1,52 @@
 # Rahat Öyrən
 
-A teacher-led, organization-scoped education support platform focused on assessment, learning progress, and actionable feedback.
+Teacher-led, organization-scoped education support platform focused on assessment, learning progress, and actionable feedback.
 
 ## Architecture & Current Capabilities
 
-- **Backend (`backend/`):** FastAPI (`backend/app/main.py`) with PostgreSQL (`psycopg`), SQLAlchemy 2.0 (`backend/app/models.py`), and Alembic migrations (`backend/alembic/`).
-- **Authentication & Security:** Argon2id password hashing (with automatic legacy PBKDF2 rehash on login), HMAC-SHA256 bearer tokens, restricted public registration (`student` role only), and environment-based configuration (`APP_ENV`, `LOG_LEVEL`, `CORS_ORIGINS`, `DATABASE_URL`, `JWT_SECRET_KEY`).
-- **Organizations & RBAC:**
-  - `Organization` (`school` and `education_center`) and `OrganizationMembership` supporting multiple active roles per user, preserved membership history (`is_active`, `ended_at`), and PostgreSQL trigger enforcement for school director/deputy exclusivity.
-  - Organization-scoped `Classroom` (`organization_id`, `created_by`, optional `teacher_id`, and `ClassMember` roles), `Assignment`, and `Submission`.
-  - Immutable `AuditLog` (`GET /api/v1/audit-logs`, `GET /api/v1/organizations/{organization_id}/audit-logs` restricted to `admin` and active organization `director`).
-  - `MeetingRoom` (created by organization `director` with teacher/deputy invitations) and `OrganizationDocument` (documents, summatives, and notices managed by `director` and `deputy` with audience filtering).
-- **Frontend (`frontend/`):** React + Vite foundation with an initial `/api/v1/health` status check.
-  - Local dev uses the Vite `/api` proxy (`frontend/vite.config.js`, overridable via `VITE_API_PROXY_TARGET`, defaulting to `http://127.0.0.1:8000`).
-  - Direct/cross-origin requests can be configured via `VITE_API_BASE_URL` (requires matching `CORS_ORIGINS` on the backend).
-- **CI & Deployment:** GitHub Actions (`.github/workflows/ci.yml`) running backend tests against PostgreSQL 16 across Python 3.11–3.13 and Node 22 frontend builds, plus `render.yaml` for API deployment.
+- **Backend:** FastAPI, PostgreSQL (psycopg), SQLAlchemy 2.0, Alembic.
+- **Authentication & Security:** Argon2id password hashing, HMAC-SHA256 bearer tokens, restricted public registration (student role only), organization-scoped RBAC and audit logs.
+- **Organizations & Teaching Workflow:** Schools and education centers, classes, memberships, assignments, submissions, teacher grading, meetings, and organization documents.
+- **Rahat AI v0.2 foundation:** Student-scoped learning memory, observable learning signals, rule-based daily teaching plans, explainable pedagogical decision map, learner-declared interests and humor preference, internal AI quality score, daily request quota, OpenAI Responses API adapter, and text moderation of input/output.
+- **Frontend:** React + Vite, including student-facing Rahat AI workspace and learner-controlled memory/preferences.
+- **CI:** GitHub Actions runs backend tests against PostgreSQL 16 on Python 3.11–3.13 and frontend builds on Node 22.
 
-## Local Development
+## Rahat AI status and limits
 
-- **Backend:**
-  ```bash
-  pip install -r backend/requirements.txt
-  cd backend && alembic upgrade head && cd ..
-  uvicorn app.main:app --app-dir backend --reload --port 8000
+Rahat AI is not yet approved for a real child pilot. Before activation with real learners, the project requires legal review of child data processing and parental consent, provider data-transfer review, retention/deletion controls, curriculum-grounded answer validation, teacher review workflow, and dedicated safety evaluation.
+
+OPENAI_API_KEY is optional for the platform to start. Without it, the authenticated chat endpoint returns HTTP 503 and no fabricated answer is served. Conversation text is not persisted in the app database; structured learning events and a minimal learning memory are stored. OpenAI Responses calls use store=False; this is not a promise that all provider-side abuse-monitoring retention is disabled.
+
+The initial validated dataset scope remains Azerbaijani mathematics for grades 1–4. Other subjects or grade levels must not be presented as validated Rahat Öyrən curriculum content until separately sourced and evaluated.
+
+## AI environment variables
+
+- OPENAI_API_KEY: server-side secret; never expose it to frontend.
+- OPENAI_MODEL: defaults to gpt-6-luna.
+- OPENAI_TIMEOUT_SECONDS: defaults to 30.
+- RAHAT_AI_DAILY_REQUEST_LIMIT: defaults to 25 per learner per UTC day.
+
+## API routes
+
+Student-authenticated:
+- GET /api/v1/ai/me/memory
+- PATCH /api/v1/ai/me/memory
+- DELETE /api/v1/ai/me/memory
+- POST /api/v1/ai/me/signals
+- POST /api/v1/ai/me/plan
+- POST /api/v1/ai/chat
+
+Platform-admin only:
+- GET /api/v1/ai/opportunities
+
+## Local development
+
+Backend:
+pip install -r backend/requirements.txt
+cd backend && alembic upgrade head && cd ..
+uvicorn app.main:app --app-dir backend --reload --port 8000
+
+Frontend:
+cd frontend
+npm ci
+npm run dev
