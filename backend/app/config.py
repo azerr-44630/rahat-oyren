@@ -38,12 +38,15 @@ class Settings:
     openai_api_key: str | None = field(default=None, repr=False)
     openai_model: str = "gpt-6-luna"
     openai_timeout_seconds: int = 30
+    ai_daily_request_limit: int = 25
 
     def __post_init__(self) -> None:
         if self.access_token_expire_minutes <= 0:
             raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES müsbət olmalıdır")
         if self.openai_timeout_seconds <= 0:
             raise ValueError("OPENAI_TIMEOUT_SECONDS müsbət olmalıdır")
+        if self.ai_daily_request_limit <= 0:
+            raise ValueError("RAHAT_AI_DAILY_REQUEST_LIMIT müsbət olmalıdır")
         if not self.openai_model.strip():
             raise ValueError("OPENAI_MODEL boş ola bilməz")
 
@@ -70,8 +73,9 @@ class Settings:
         openai_model = (os.getenv("OPENAI_MODEL") or "gpt-6-luna").strip()
         try:
             openai_timeout_seconds = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "30"))
+            ai_daily_request_limit = int(os.getenv("RAHAT_AI_DAILY_REQUEST_LIMIT", "25"))
         except ValueError as exc:
-            raise ValueError("OPENAI_TIMEOUT_SECONDS tam ədəd olmalıdır") from exc
+            raise ValueError("AI konfiqurasiya hədləri tam ədəd olmalıdır") from exc
 
         jwt_secret_key = _normalize_optional_str(os.getenv("JWT_SECRET_KEY"))
         if jwt_secret_key is None:
@@ -95,6 +99,7 @@ class Settings:
             openai_api_key=openai_api_key,
             openai_model=openai_model,
             openai_timeout_seconds=openai_timeout_seconds,
+            ai_daily_request_limit=ai_daily_request_limit,
         )
 
 
