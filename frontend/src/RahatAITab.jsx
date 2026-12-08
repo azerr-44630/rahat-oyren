@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from './api';
 
+const TOPIC_STATUS_LABELS = {
+  not_started: 'Başlanmayıb',
+  introduced: 'Mövzu ilə tanışlıq',
+  practicing: 'Məşq edilir',
+  developing: 'Bilik inkişaf edir',
+  mastered: 'Mənimsənilib',
+};
+
 const INITIAL_MESSAGE = {
   role: 'assistant',
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
@@ -209,7 +217,7 @@ export default function RahatAITab() {
               {memory.topics.map((item) => (
                 <li key={item.topic_id}>
                   <strong>{item.topic_id}</strong>
-                  <span className="badge">{item.status}</span>
+                  <span className="badge">{TOPIC_STATUS_LABELS[item.status] || 'Mərhələ qeydi'}</span>
                 </li>
               ))}
             </ul>
