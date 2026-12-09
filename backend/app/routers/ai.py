@@ -166,16 +166,23 @@ def update_my_learning_preferences(
     db: Session = Depends(get_db),
 ):
     _require_student(current_user)
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="PATCH sorğusunda ən azı bir sahə göstərilməlidir",
+        )
+
     record = _get_or_create_memory(db, current_user)
-    if payload.learner_stated_interests is not None:
+    if "learner_stated_interests" in changes:
         interests = []
-        for value in payload.learner_stated_interests:
+        for value in changes["learner_stated_interests"]:
             cleaned = value.strip()
             if cleaned and cleaned not in interests:
                 interests.append(cleaned[:60])
         record.learner_stated_interests = interests
-    if payload.humor_preference is not None:
-        record.humor_preference = payload.humor_preference
+    if "humor_preference" in changes:
+        record.humor_preference = changes["humor_preference"]
     db.commit()
     db.refresh(record)
     return _memory_response(record, str(current_user.id))

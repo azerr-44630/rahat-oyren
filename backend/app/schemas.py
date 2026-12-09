@@ -290,11 +290,11 @@ LearnerStatedInterest = Annotated[
 
 
 class RahatAIMemoryUpdate(BaseModel):
-    learner_stated_interests: list[LearnerStatedInterest] | None = Field(
-        default=None,
+    learner_stated_interests: list[LearnerStatedInterest] = Field(
+        default_factory=list,
         max_length=5,
     )
-    humor_preference: Literal["unknown", "welcome", "avoid"] | None = None
+    humor_preference: Literal["unknown", "welcome", "avoid"] = "unknown"
 
 
 class RahatAIChatResponse(BaseModel):
