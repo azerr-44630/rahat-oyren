@@ -285,7 +285,7 @@ class RahatAILearningSignalCreate(BaseModel):
 
 LearnerStatedInterest = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
 ]
 
 
