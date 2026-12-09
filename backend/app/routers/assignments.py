@@ -117,6 +117,11 @@ def update_assignment(
     if "due_at" in changes:
         assignment.due_at = changes["due_at"]
     if "is_published" in changes:
+        if changes["is_published"] is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Dərc statusu boş ola bilməz",
+            )
         assignment.is_published = changes["is_published"]
 
     db.add(assignment)
