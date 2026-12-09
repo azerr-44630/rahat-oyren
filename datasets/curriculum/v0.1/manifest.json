@@ -25,7 +25,7 @@
     "subjects_filter_verified": true
   },
   "counts": {
-    "book_records": 44,
+    "book_records": 54,
     "original_training_examples": 18,
     "grades_with_verified_book_records": [
       1,
@@ -58,6 +58,7 @@
     ],
     "subject_labels_in_portal_filter": 26,
     "subjects_with_verified_book_records": [
+      "Alman dili",
       "Azərbaycan dili",
       "Azərbaycan tarixi",
       "Biologiya",
@@ -90,10 +91,10 @@
   },
   "limitations": [
     "This is not a complete inventory of every available textbook in grades 1-11.",
-    "Book records cover mathematics in grades 1-11 and selected additional books in Azerbaijani language, Azerbaijani history, world history, geography, biology, physics, literature, informatics and chemistry.",
-    "Several records contain only partially visible topic headings and are marked partial_source_verified.",
+    "Book records cover mathematics across grades 1-11 and selected titles from Azerbaijani language, Azerbaijani history, world history, geography, biology, physics, literature, informatics, chemistry and German.",
+    "Some search/player pages expose only part of the contents list; those records are explicitly marked partial_source_verified.",
     "Russian-language books, alternative editions and remaining subjects still require inventory.",
-    "Textbook body text, images and original textbook exercises are excluded. Original learning examples remain drafts and require teacher review."
+    "Textbook body text, illustrations and original textbook exercises are excluded. All original learning examples remain drafts requiring teacher review."
   ],
   "model_intent": {
     "user_requested_label": "Qwen 2.7B",
