@@ -227,7 +227,14 @@ export default function RahatAITab() {
         <div className="rahat-ai-memory-note">
           <strong>Yaddaşına nəzarət</strong>
           <p className="muted small">Saxlanılan öyrənmə yaddaşını istənilən vaxt silə bilərsən. Söhbət mətnləri tətbiqin bazasında saxlanılmır.</p>
-          <button type="button" className="btn-danger" onClick={clearMemory}>Öyrənmə yaddaşını sil</button>
+          <button
+            type="button"
+            className="btn-danger"
+            onClick={clearMemory}
+            disabled={sending || savingPreferences}
+          >
+            Öyrənmə yaddaşını sil
+          </button>
         </div>
       </aside>
     </div>
