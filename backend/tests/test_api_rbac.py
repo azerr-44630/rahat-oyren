@@ -460,3 +460,70 @@ def test_admin_can_create_class_but_cannot_create_assignment_without_teacher_rol
         json={"title": "İcazəsiz tapşırıq"},
     )
     assert asg_res.status_code == 403
+
+
+
+def test_rahat_ai_memory_patch_rejects_empty_and_null_and_supports_explicit_clear(
+    client: TestClient,
+) -> None:
+    with client.app.state.session_factory() as db:
+        learner = User(
+            email="ai-memory-patch@rahat.az",
+            password_hash=hash_password("MemoryPassword123!"),
+            display_name="Yaddaş Sınağı",
+            role="student",
+            email_verified=True,
+        )
+        db.add(learner)
+        db.commit()
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": "ai-memory-patch@rahat.az",
+            "password": "MemoryPassword123!",
+        },
+    )
+    assert login.status_code == 200
+    headers = _auth_header(login.json()["access_token"])
+
+    initial = client.get("/api/v1/ai/me/memory", headers=headers)
+    assert initial.status_code == 200
+
+    assert client.patch(
+        "/api/v1/ai/me/memory", headers=headers, json={}
+    ).status_code == 422
+    assert client.patch(
+        "/api/v1/ai/me/memory",
+        headers=headers,
+        json={"learner_stated_interests": None},
+    ).status_code == 422
+    assert client.patch(
+        "/api/v1/ai/me/memory",
+        headers=headers,
+        json={"humor_preference": None},
+    ).status_code == 422
+
+    saved_interests = client.patch(
+        "/api/v1/ai/me/memory",
+        headers=headers,
+        json={"learner_stated_interests": ["  Hüquq  ", "riyaziyyat"]},
+    )
+    assert saved_interests.status_code == 200
+    assert saved_interests.json()["learner_stated_interests"] == ["Hüquq", "riyaziyyat"]
+
+    cleared_interests = client.patch(
+        "/api/v1/ai/me/memory",
+        headers=headers,
+        json={"learner_stated_interests": []},
+    )
+    assert cleared_interests.status_code == 200
+    assert cleared_interests.json()["learner_stated_interests"] == []
+
+    reset_humor = client.patch(
+        "/api/v1/ai/me/memory",
+        headers=headers,
+        json={"humor_preference": "unknown"},
+    )
+    assert reset_humor.status_code == 200
+    assert reset_humor.json()["humor_preference"] == "unknown"
