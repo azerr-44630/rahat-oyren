@@ -86,6 +86,13 @@ def register(
     db: Session = Depends(get_db),
 ) -> User:
     normalized_email = payload.email.strip().lower()
+    display_name = payload.display_name.strip()
+    if not display_name:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Ad boş ola bilməz",
+        )
+
     existing = db.scalar(select(User).where(User.email == normalized_email))
     if existing is not None:
         raise HTTPException(
@@ -96,7 +103,7 @@ def register(
     user = User(
         email=normalized_email,
         password_hash=hash_password(payload.password),
-        display_name=payload.display_name.strip(),
+        display_name=display_name,
         role="student",
         email_verified=False,
     )
@@ -128,7 +135,11 @@ def login(
 ) -> TokenResponse:
     normalized_email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if (
+        user is None
+        or not verify_password(payload.password, user.password_hash)
+        or not user.is_active
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-poçt və ya şifrə yanlışdır",

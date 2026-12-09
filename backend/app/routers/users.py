@@ -1,8 +1,11 @@
+from typing import Literal
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.deps import get_current_user, get_db
+from app.deps import get_current_user, get_db, require_org_role
 from app.models import OrganizationMembership, User
 from app.schemas import UserLookupRead, UserRead, UserUpdate
 
@@ -21,7 +24,13 @@ def update_me(
     db: Session = Depends(get_db),
 ) -> User:
     if payload.display_name is not None:
-        current_user.display_name = payload.display_name.strip()
+        cleaned_name = payload.display_name.strip()
+        if not cleaned_name:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Ad boş ola bilməz",
+            )
+        current_user.display_name = cleaned_name
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
@@ -31,30 +40,72 @@ def update_me(
 @router.get("/lookup", response_model=list[UserLookupRead])
 def lookup_users(
     q: str = Query(min_length=2, max_length=120),
+    organization_id: uuid.UUID | None = Query(default=None),
+    role: Literal["teacher", "student"] | None = Query(default=None),
+    include_unassigned: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[User]:
-    if current_user.role != "admin":
-        has_staff_role = db.scalar(
-            select(OrganizationMembership.id).where(
-                OrganizationMembership.user_id == current_user.id,
-                OrganizationMembership.is_active.is_(True),
-                OrganizationMembership.ended_at.is_(None),
-                OrganizationMembership.role.in_(("director", "deputy", "teacher")),
-            )
+    normalized_query = q.strip()
+    if len(normalized_query) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Axtarış üçün ən azı 2 qeyri-boş simvol daxil edin",
         )
-        if has_staff_role is None and current_user.role != "teacher":
+
+    stmt = select(User).where(User.is_active.is_(True))
+
+    if current_user.role != "admin":
+        if organization_id is None or role is None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="İstifadəçi axtarışı üçün icazəniz yoxdur",
+                detail="İstifadəçi axtarışı üçün təşkilat və hesab rolu konteksti tələb olunur",
             )
 
-    pattern = f"%{q.strip()}%"
+        caller_roles = require_org_role(
+            organization_id,
+            ("director", "deputy", "teacher"),
+            current_user,
+            db,
+        )
+        if include_unassigned and not caller_roles.intersection({"director", "deputy"}):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Təyin edilməmiş hesabları yalnız məktəb rəhbərliyi axtara bilər",
+            )
+
+        allowed_membership_roles = (
+            ("director", "deputy", "teacher") if role == "teacher" else ("student",)
+        )
+        organization_user_ids = (
+            select(OrganizationMembership.user_id)
+            .where(
+                OrganizationMembership.organization_id == organization_id,
+                OrganizationMembership.role.in_(allowed_membership_roles),
+                OrganizationMembership.is_active.is_(True),
+                OrganizationMembership.ended_at.is_(None),
+            )
+        )
+        if include_unassigned:
+            # Never expose an account associated with another tenant, including old memberships.
+            any_organization_user_ids = select(OrganizationMembership.user_id)
+            stmt = stmt.where(
+                User.id.in_(organization_user_ids)
+                | ~User.id.in_(any_organization_user_ids)
+            )
+        else:
+            stmt = stmt.where(User.id.in_(organization_user_ids))
+
+        stmt = stmt.where(User.role == role)
+
+    elif role is not None:
+        stmt = stmt.where(User.role == role)
+
+    pattern = f"%{normalized_query}%"
     stmt = (
-        select(User)
-        .where(
+        stmt.where(
             User.is_active.is_(True),
-            or_(User.email.ilike(pattern), User.display_name.ilike(pattern)),
+            (User.email.ilike(pattern) | User.display_name.ilike(pattern)),
         )
         .order_by(User.display_name.asc())
         .limit(10)

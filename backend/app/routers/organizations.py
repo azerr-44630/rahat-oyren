@@ -178,6 +178,17 @@ def add_organization_member(
             detail="İstifadəçi tapılmadı və ya aktiv deyil",
         )
 
+    expected_account_role = "student" if payload.role == "student" else "teacher"
+    if target_user.role != expected_account_role:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Təşkilat rolu hesabın əsas rolu ilə uyğun gəlmir. "
+                "Şagird üzvlüyü üçün şagird, rəhbərlik və müəllim rolları üçün "
+                "müəllim hesabı tələb olunur."
+            ),
+        )
+
     existing = db.scalar(
         select(OrganizationMembership).where(
             OrganizationMembership.organization_id == organization_id,
