@@ -58,6 +58,11 @@ def create_class(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Təyin edilən müəllim tapılmadı",
             )
+        if teacher_user.role != "teacher":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Sinif müəllimi yalnız müəllim hesabından seçilə bilər",
+            )
         teacher_org_roles = get_active_org_roles(
             assigned_teacher_id, payload.organization_id, db
         )
@@ -182,6 +187,11 @@ def add_member(
     if target_user is None or not target_user.is_active:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="İstifadəçi tapılmadı"
+        )
+    if target_user.role != payload.role:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Sinif üzvünün rolu hesabın əsas rolu ilə uyğun gəlmir",
         )
 
     if classroom.organization_id is not None:
