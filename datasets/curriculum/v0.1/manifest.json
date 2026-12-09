@@ -73,7 +73,7 @@
     "toc_seed_records": 54,
     "standard_inventory_book_cards": 327,
     "enriched_inventory_book_cards": 1,
-    "total_inventory_records": 327,
+    "total_inventory_records": 328,
     "standard_books_with_toc": 314
   },
   "data_layers": {
@@ -136,11 +136,13 @@
     "enriched_toc_status_counts": {
       "extracted": 1
     },
-    "total_inventory_records": 327,
+    "total_inventory_records": 328,
     "standard_collection": "standard_electronic_textbooks",
     "enriched_collection": "enriched_textbooks",
     "vocational_catalog_excluded_from_general_school_count": true,
     "vocational_note": "Class 11 listing included vocational training cards; they are excluded from the standard 327 school textbook count.",
-    "last_toc_inventory_update": "2026-12-09"
+    "last_toc_inventory_update": "2026-12-09",
+    "enriched_filter_source_url": "https://www.e-derslik.edu.az/portal/index.php?book_type_id=&enriched=1&class_id=&section_id=&course_id=",
+    "enriched_record_overlap": "Portal book ID 393 also appears in the standard grade-8 listing; it is represented as separate collection membership, not a different edition."
   }
 }
