@@ -13,7 +13,7 @@ Bu qovluq e-Dərslik portalının kitab kataloquna istinad edən kurikulum inven
 - **314** standart kitabın `Mövzular` panelindən bölmə və dərs başlıqları çıxarılıb.
 - **12** standart kitabın oxuyucusu 0 səhifə göstərib; mündəricat görünmür.
 - **1** standart kitabın oxuyucusuna çıxış alınmayıb; kitab kartı inventarda saxlanılır.
-- İstifadəçinin verdiyi `enriched=1` filtri ayrıca yoxlanıb: **1 zəngin dərslik** (Riyaziyyat - 8, ID 393) tapılıb və ayrıca `enriched_textbooks` kolleksiyasında saxlanılır.
+- İstifadəçinin verdiyi `enriched=1` filtri ayrıca yoxlanıb: **1 zəngin dərslik** (Riyaziyyat - 8, ID 393) tapılıb və ayrıca `enriched_textbooks` kolleksiya üzvlüyü kimi saxlanılır. Bu kitab eyni portal ID-si ilə standart sinif filtrində də göründüyündən inventarda iki kolleksiya üzvlüyü var, amma iki ayrı kitab kimi sayılmır.
 - 11-ci sinif siyahısında görünən peşə təhsili resursları ümumtəhsil dərsliklərinin 327-lik sayına daxil edilməyib.
 
 Əsas kataloq faylı: `catalog/book_inventory.jsonl`.
