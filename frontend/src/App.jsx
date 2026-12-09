@@ -6,13 +6,26 @@ import RahatAITab from './RahatAITab';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function UserPicker({ value, onChange, placeholder = 'Ad, e-poçt və ya UUID' }) {
+function UserPicker({
+  value,
+  onChange,
+  placeholder = 'Ad, e-poçt və ya UUID',
+  organizationId,
+  role,
+  includeUnassigned = false,
+}) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
 
   useEffect(() => {
     if (!value) setQuery('');
   }, [value]);
+
+  useEffect(() => {
+    setResults([]);
+    setQuery('');
+    onChange('');
+  }, [organizationId, role, includeUnassigned]);
 
   async function handleInput(val) {
     setQuery(val);
@@ -23,12 +36,18 @@ function UserPicker({ value, onChange, placeholder = 'Ad, e-poçt və ya UUID' }
       return;
     }
     onChange('');
-    if (trimmed.length < 2) {
+    if (trimmed.length < 2 || !organizationId || !role) {
       setResults([]);
       return;
     }
     try {
-      const list = await apiRequest(`/api/v1/users/lookup?q=${encodeURIComponent(trimmed)}`);
+      const params = new URLSearchParams({
+        q: trimmed,
+        organization_id: organizationId,
+        role,
+      });
+      if (includeUnassigned) params.set('include_unassigned', 'true');
+      const list = await apiRequest(`/api/v1/users/lookup?${params.toString()}`);
       setResults(list);
     } catch {
       setResults([]);
@@ -208,6 +227,9 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
             <UserPicker
               value={memberUserId}
               onChange={setMemberUserId}
+              organizationId={activeOrgId}
+              role={memberRole === 'student' ? 'student' : 'teacher'}
+              includeUnassigned
               placeholder="Ad, e-poçt və ya UUID"
             />
             <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
@@ -426,6 +448,8 @@ function ClassesTab({ activeOrgId, notify }) {
           <UserPicker
             value={teacherId}
             onChange={setTeacherId}
+            organizationId={activeOrgId}
+            role="teacher"
             placeholder="Müəllim adı, e-poçt və ya UUID (opsional)"
           />
           <button type="submit" className="btn-primary">Sinif yarat</button>
@@ -464,6 +488,8 @@ function ClassesTab({ activeOrgId, notify }) {
             <UserPicker
               value={memberUserId}
               onChange={setMemberUserId}
+              organizationId={selectedClass.organization_id}
+              role={memberRole}
               placeholder="Ad, e-poçt və ya UUID"
             />
             <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
