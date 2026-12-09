@@ -25,13 +25,20 @@
     "subjects_filter_verified": true
   },
   "counts": {
-    "book_records": 20,
-    "original_training_examples": 13,
+    "book_records": 31,
+    "original_training_examples": 18,
     "grades_with_verified_book_records": [
       1,
       2,
       3,
-      4
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
     ],
     "grade_levels_with_book_records": [
       1,
@@ -48,6 +55,17 @@
     ],
     "subjects_with_book_records": [
       "Riyaziyyat"
+    ],
+    "subject_labels_in_portal_filter": 26,
+    "subjects_with_verified_book_records": [
+      "Riyaziyyat",
+      "Azərbaycan dili",
+      "Azərbaycan tarixi",
+      "Ümumi tarix",
+      "Coğrafiya",
+      "Biologiya",
+      "Fizika",
+      "Ədəbiyyat"
     ]
   },
   "data_layers": {
@@ -69,10 +87,15 @@
     "note": "The portal FAQ permits online and offline reading, but that is not treated as permission to redistribute textbook content or use full-text material for model training."
   },
   "limitations": [
-    "This remains a partial inventory, not the complete grade 1-11 textbook inventory.",
-    "The verified book records currently cover mathematics in grades 1-11 only; other subjects and Russian-language books are not yet inventoried.",
-    "Multiple portal book IDs may represent different editions or versions; edition identity is not fully resolved.",
-    "Only section-level headings are stored. Textbook body text, illustrations, and original exercises are excluded.",
-    "All original learning examples are drafts and require teacher review before training use."
-  ]
+    "This is not a complete inventory of all textbooks in grades 1-11.",
+    "Records cover mathematics across grades 1-11, and selected Azerbaijani language, Azerbaijani history, world history, geography, biology, physics and literature books; other subjects, Russian-language versions and additional editions remain to be inventoried.",
+    "Multiple portal book IDs may represent distinct editions or reorganized versions; publisher/edition identity is not fully established.",
+    "TOC headings are metadata only. Full textbook text, illustrations and original textbook exercises are not included.",
+    "All original training examples remain drafts and require subject-teacher review before training use."
+  ],
+  "model_intent": {
+    "user_requested_label": "Qwen 2.7B",
+    "status": "not_verified",
+    "note": "The exact official checkpoint/model identifier and parameter size must be verified before training. Dataset remains model-agnostic."
+  }
 }
