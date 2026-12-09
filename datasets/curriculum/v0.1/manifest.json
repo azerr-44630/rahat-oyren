@@ -100,5 +100,26 @@
     "user_requested_label": "Qwen 2.7B",
     "status": "not_verified",
     "note": "The exact official checkpoint/model identifier and parameter size must be verified before training. Dataset remains model-agnostic."
+  },
+  "catalog_inventory": {
+    "standard_grade_book_cards": 327,
+    "grades": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "source": "grade-filtered portal listing pages, default electronic textbooks collection",
+    "excluded_grade_11_vocational_cards": true,
+    "excluded_vocational_card_id_range": "593-761",
+    "toc_extraction_status": "pending",
+    "note": "This inventory is card-level metadata; it is separate from books.jsonl, which stores TOC-extracted records."
   }
 }
