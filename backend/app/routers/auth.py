@@ -16,6 +16,7 @@ from app.deps import (
 )
 from app.email_service import send_auth_email
 from app.models import AuthToken, User
+from app.rate_limit import consume_rate_limit
 from app.schemas import (
     AuthTokenRequest,
     EmailOnly,
@@ -33,6 +34,58 @@ TOKEN_TTL_MINUTES = {
     "email_verification": 24 * 60,
     "password_reset": 60,
 }
+
+AUTH_RATE_LIMITS = {
+    "register_global": (30, 60 * 60),
+    "register_email": (4, 15 * 60),
+    "login_email": (12, 15 * 60),
+    "email_global": (60, 10 * 60),
+    "email_address": (3, 15 * 60),
+    "token_global": (300, 10 * 60),
+    "token_identity": (10, 15 * 60),
+}
+
+
+def _consume_or_raise(
+    db: Session,
+    *,
+    scope: str,
+    identity: str,
+    limit_key: str,
+) -> None:
+    limit, window_seconds = AUTH_RATE_LIMITS[limit_key]
+    if not consume_rate_limit(
+        db,
+        scope=scope,
+        identity=identity,
+        limit=limit,
+        window_seconds=window_seconds,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Sorğu limiti tamamlandı. Bir qədər sonra yenidən cəhd edin.",
+            headers={"Retry-After": str(window_seconds)},
+        )
+
+
+def _email_delivery_allowed(db: Session, *, scope: str, email: str) -> bool:
+    global_limit, global_window = AUTH_RATE_LIMITS["email_global"]
+    email_limit, email_window = AUTH_RATE_LIMITS["email_address"]
+    if not consume_rate_limit(
+        db,
+        scope=f"{scope}:global",
+        identity="all",
+        limit=global_limit,
+        window_seconds=global_window,
+    ):
+        return False
+    return consume_rate_limit(
+        db,
+        scope=f"{scope}:email",
+        identity=email,
+        limit=email_limit,
+        window_seconds=email_window,
+    )
 
 
 def _token_digest(raw_token: str) -> str:
@@ -86,6 +139,18 @@ def register(
     db: Session = Depends(get_db),
 ) -> User:
     normalized_email = payload.email.strip().lower()
+    _consume_or_raise(
+        db,
+        scope="register:global",
+        identity="all",
+        limit_key="register_global",
+    )
+    _consume_or_raise(
+        db,
+        scope="register:email",
+        identity=normalized_email,
+        limit_key="register_email",
+    )
     display_name = payload.display_name.strip()
     if not display_name:
         raise HTTPException(
@@ -134,6 +199,12 @@ def login(
     db: Session = Depends(get_db),
 ) -> TokenResponse:
     normalized_email = payload.email.strip().lower()
+    _consume_or_raise(
+        db,
+        scope="login:email",
+        identity=normalized_email,
+        limit_key="login_email",
+    )
     user = db.scalar(select(User).where(User.email == normalized_email))
     if (
         user is None
@@ -160,12 +231,25 @@ def login(
         user_id=user.id,
         role=user.role,
         settings=request.app.state.settings,
+        token_version=user.auth_version,
     )
     return TokenResponse(access_token=token, user=UserRead.model_validate(user))
 
 
 @router.post("/verify-email")
 def verify_email(payload: AuthTokenRequest, db: Session = Depends(get_db)) -> dict[str, str]:
+    _consume_or_raise(
+        db,
+        scope="verify-email:global",
+        identity="all",
+        limit_key="token_global",
+    )
+    _consume_or_raise(
+        db,
+        scope="verify-email:token",
+        identity=_token_digest(payload.token),
+        limit_key="token_identity",
+    )
     token = _find_valid_token(db, payload.token, "email_verification")
     if token is None:
         raise HTTPException(
@@ -200,8 +284,13 @@ def resend_verification(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     normalized_email = payload.email.strip().lower()
+    email_allowed = _email_delivery_allowed(
+        db,
+        scope="resend-verification",
+        email=normalized_email,
+    )
     user = db.scalar(select(User).where(User.email == normalized_email))
-    if user is not None and user.is_active and not user.email_verified:
+    if email_allowed and user is not None and user.is_active and not user.email_verified:
         raw_token = _issue_token(db, user, "email_verification")
         db.commit()
         try:
@@ -218,8 +307,13 @@ def forgot_password(
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     normalized_email = payload.email.strip().lower()
+    email_allowed = _email_delivery_allowed(
+        db,
+        scope="forgot-password",
+        email=normalized_email,
+    )
     user = db.scalar(select(User).where(User.email == normalized_email))
-    if user is not None and user.is_active and user.email_verified:
+    if email_allowed and user is not None and user.is_active and user.email_verified:
         raw_token = _issue_token(db, user, "password_reset")
         db.commit()
         try:
@@ -234,6 +328,18 @@ def reset_password(
     payload: PasswordResetRequest,
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
+    _consume_or_raise(
+        db,
+        scope="reset-password:global",
+        identity="all",
+        limit_key="token_global",
+    )
+    _consume_or_raise(
+        db,
+        scope="reset-password:token",
+        identity=_token_digest(payload.token),
+        limit_key="token_identity",
+    )
     token = _find_valid_token(db, payload.token, "password_reset")
     if token is None:
         raise HTTPException(
@@ -247,6 +353,7 @@ def reset_password(
 
     now = datetime.now(timezone.utc)
     user.password_hash = hash_password(payload.new_password)
+    user.auth_version += 1
     token.used_at = now
     db.execute(
         update(AuthToken)
