@@ -190,7 +190,7 @@ def test_learner_stated_interests_are_trimmed_and_length_limited():
         RahatAIMemoryUpdate(learner_stated_interests=["   "])
 
     with pytest.raises(ValidationError):
-        RahatAIMemoryUpdate(learner_stated_interests=["x" * 81])
+        RahatAIMemoryUpdate(learner_stated_interests=["x" * 61])
 
     with pytest.raises(ValidationError):
         RahatAIMemoryUpdate(learner_stated_interests=["A"] * 6)
