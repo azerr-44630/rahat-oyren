@@ -2,7 +2,7 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import delete, or_, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit_log
@@ -125,19 +125,38 @@ def list_classes(
     if current_user.role == "admin":
         return list(db.scalars(select(Classroom)).all())
 
-    leader_org_ids = select(OrganizationMembership.organization_id).where(
-        OrganizationMembership.user_id == current_user.id,
-        OrganizationMembership.is_active.is_(True),
-        OrganizationMembership.ended_at.is_(None),
-        OrganizationMembership.role.in_(("director", "deputy")),
+    leader_org_ids = (
+        select(OrganizationMembership.organization_id)
+        .join(User, User.id == OrganizationMembership.user_id)
+        .where(
+            OrganizationMembership.user_id == current_user.id,
+            OrganizationMembership.is_active.is_(True),
+            OrganizationMembership.ended_at.is_(None),
+            OrganizationMembership.role.in_(("director", "deputy")),
+            User.role == "teacher",
+        )
     )
     member_class_ids = select(ClassMember.class_id).where(
         ClassMember.user_id == current_user.id
     )
-    active_user_org_ids = select(OrganizationMembership.organization_id).where(
-        OrganizationMembership.user_id == current_user.id,
-        OrganizationMembership.is_active.is_(True),
-        OrganizationMembership.ended_at.is_(None),
+    active_user_org_ids = (
+        select(OrganizationMembership.organization_id)
+        .join(User, User.id == OrganizationMembership.user_id)
+        .where(
+            OrganizationMembership.user_id == current_user.id,
+            OrganizationMembership.is_active.is_(True),
+            OrganizationMembership.ended_at.is_(None),
+            or_(
+                and_(
+                    User.role == "teacher",
+                    OrganizationMembership.role.in_(("director", "deputy", "teacher")),
+                ),
+                and_(
+                    User.role == "student",
+                    OrganizationMembership.role == "student",
+                ),
+            ),
+        )
     )
 
     stmt = (
