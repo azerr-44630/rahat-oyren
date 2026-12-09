@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -76,11 +76,22 @@ def list_organizations(
             OrganizationMembership,
             OrganizationMembership.organization_id == Organization.id,
         )
+        .join(User, User.id == OrganizationMembership.user_id)
         .where(
             Organization.is_active.is_(True),
             OrganizationMembership.user_id == current_user.id,
             OrganizationMembership.is_active.is_(True),
             OrganizationMembership.ended_at.is_(None),
+            or_(
+                and_(
+                    User.role == "teacher",
+                    OrganizationMembership.role.in_(("director", "deputy", "teacher")),
+                ),
+                and_(
+                    User.role == "student",
+                    OrganizationMembership.role == "student",
+                ),
+            ),
         )
         .distinct()
     )
