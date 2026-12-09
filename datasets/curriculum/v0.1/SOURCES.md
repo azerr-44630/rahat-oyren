@@ -26,3 +26,20 @@ https://www.e-derslik.edu.az/player/index3.php?book_id={ID}
 
 ## Məhdudiyyətlər
 Bu kataloq ilkin seed-dir, bütün mövcud kitabların tam siyahısı deyil. Eyni sinif/fənn üçün fərqli portal ID-ləri ayrı saxlanılır; nəşr identikliyi avtomatik fərz edilmir. Qismən görünən mündəricatlar partial_source_verified kimi işarələnib. Dərslik mətnləri, şəkillər və kitabdakı orijinal çalışmalar köçürülməyib.
+
+
+## Standart kataloq çıxarışı
+
+Portalın hər sinif filtri yoxlanılıb: https://www.e-derslik.edu.az/portal/index.php?class_id=1
+https://www.e-derslik.edu.az/portal/index.php?class_id=2
+https://www.e-derslik.edu.az/portal/index.php?class_id=3
+https://www.e-derslik.edu.az/portal/index.php?class_id=4
+https://www.e-derslik.edu.az/portal/index.php?class_id=5
+https://www.e-derslik.edu.az/portal/index.php?class_id=6
+https://www.e-derslik.edu.az/portal/index.php?class_id=7
+https://www.e-derslik.edu.az/portal/index.php?class_id=8
+https://www.e-derslik.edu.az/portal/index.php?class_id=9
+https://www.e-derslik.edu.az/portal/index.php?class_id=10
+https://www.e-derslik.edu.az/portal/index.php?class_id=11
+Kataloqda kart ID-si kitab oxuyucusundakı book_id ilə eynidir; nümunə: book.php?id=413 → player/index3.php?book_id=413.
+Toplam ümumtəhsil kitab kartı: 327. 11-ci sinifdəki peşə təhsili resursları bu ümumtəhsil sayından çıxarılıb.
