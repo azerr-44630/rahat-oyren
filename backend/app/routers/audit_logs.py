@@ -39,11 +39,14 @@ def list_audit_logs(
 
     director_org_ids = list(
         db.scalars(
-            select(OrganizationMembership.organization_id).where(
+            select(OrganizationMembership.organization_id)
+            .join(User, User.id == OrganizationMembership.user_id)
+            .where(
                 OrganizationMembership.user_id == current_user.id,
                 OrganizationMembership.role == "director",
                 OrganizationMembership.is_active.is_(True),
                 OrganizationMembership.ended_at.is_(None),
+                User.role == "teacher",
             )
         ).all()
     )
