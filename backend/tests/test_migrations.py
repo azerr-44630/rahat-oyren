@@ -26,6 +26,7 @@ EXPECTED_TABLES = {
     "rahat_ai_learning_events",
     "rahat_ai_quality_records",
     "rahat_ai_usage_counters",
+    "auth_rate_limit_buckets",
 }
 
 
@@ -123,6 +124,8 @@ def test_alembic_upgrade_and_downgrade_cycle(
         inspector = inspect(engine)
         tables_after_upgrade = set(inspector.get_table_names())
         assert EXPECTED_TABLES.issubset(tables_after_upgrade)
+        user_columns = {column["name"] for column in inspector.get_columns("users")}
+        assert "auth_version" in user_columns
 
         downgrade_res = _run_alembic(
             ["downgrade", "base"],

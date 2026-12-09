@@ -19,6 +19,14 @@ from app.schemas import SubmissionCreate, SubmissionGrade, SubmissionRead, Submi
 router = APIRouter(tags=["submissions"])
 
 
+def _require_student(user: User) -> None:
+    if user.role != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bu əməliyyat yalnız şagird hesabı üçündür",
+        )
+
+
 @router.post(
     "/api/v1/assignments/{assignment_id}/submissions",
     response_model=SubmissionRead,
@@ -30,6 +38,7 @@ def create_submission(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Submission:
+    _require_student(current_user)
     assignment = db.get(Assignment, assignment_id)
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
@@ -89,6 +98,7 @@ def get_my_submission(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Submission:
+    _require_student(current_user)
     assignment = db.get(Assignment, assignment_id)
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
@@ -112,6 +122,7 @@ def update_submission(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Submission:
+    _require_student(current_user)
     submission = db.get(Submission, submission_id)
     if submission is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Təhvil işi tapılmadı")
@@ -119,6 +130,11 @@ def update_submission(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Yalnız öz təhvil işinizi yeniləyə bilərsiniz",
+        )
+    if submission.status == "reviewed":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Qiymətləndirilmiş təhvil işi artıq dəyişdirilə bilməz",
         )
     assignment = db.get(Assignment, submission.assignment_id)
     if assignment is None:
