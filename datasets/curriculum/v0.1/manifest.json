@@ -25,13 +25,29 @@
     "subjects_filter_verified": true
   },
   "counts": {
-    "book_records": 10,
-    "original_training_examples": 6,
+    "book_records": 20,
+    "original_training_examples": 13,
     "grades_with_verified_book_records": [
       1,
       2,
       3,
       4
+    ],
+    "grade_levels_with_book_records": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "subjects_with_book_records": [
+      "Riyaziyyat"
     ]
   },
   "data_layers": {
@@ -53,9 +69,10 @@
     "note": "The portal FAQ permits online and offline reading, but that is not treated as permission to redistribute textbook content or use full-text material for model training."
   },
   "limitations": [
-    "This is a partial seed, not the complete grade 1-11 textbook inventory.",
-    "Multiple portal book IDs may represent separate editions or versions; identity is not fully resolved.",
-    "Only section-level headings are stored in this initial catalog. Full textbook text is excluded.",
-    "Training examples are original drafts and require teacher review before being treated as validated curriculum data."
+    "This remains a partial inventory, not the complete grade 1-11 textbook inventory.",
+    "The verified book records currently cover mathematics in grades 1-11 only; other subjects and Russian-language books are not yet inventoried.",
+    "Multiple portal book IDs may represent different editions or versions; edition identity is not fully resolved.",
+    "Only section-level headings are stored. Textbook body text, illustrations, and original exercises are excluded.",
+    "All original learning examples are drafts and require teacher review before training use."
   ]
 }
