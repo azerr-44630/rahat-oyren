@@ -392,3 +392,30 @@ def test_legacy_staff_memberships_do_not_leak_classes_organizations_or_audit_log
     assert organizations.status_code == 200
     assert organizations.json() == []
     assert audit_logs.status_code == 403
+
+
+
+def test_profile_patch_rejects_empty_and_null_but_accepts_trimmed_name(role_client):
+    client, _, tokens, _ = role_client
+    headers = auth(tokens["student_a"])
+
+    empty_patch = client.patch(
+        "/api/v1/users/me",
+        headers=headers,
+        json={},
+    )
+    null_patch = client.patch(
+        "/api/v1/users/me",
+        headers=headers,
+        json={"display_name": None},
+    )
+    assert empty_patch.status_code == 422
+    assert null_patch.status_code == 422
+
+    valid_patch = client.patch(
+        "/api/v1/users/me",
+        headers=headers,
+        json={"display_name": "  Aysel  "},
+    )
+    assert valid_patch.status_code == 200
+    assert valid_patch.json()["display_name"] == "Aysel"

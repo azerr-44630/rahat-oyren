@@ -23,14 +23,21 @@ def update_me(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> User:
-    if payload.display_name is not None:
-        cleaned_name = payload.display_name.strip()
-        if not cleaned_name:
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="PATCH sorğusunda ən azı bir sahə göstərilməlidir",
+        )
+
+    if "display_name" in changes:
+        display_name = changes["display_name"]
+        if display_name is None or not display_name.strip():
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Ad boş ola bilməz",
             )
-        current_user.display_name = cleaned_name
+        current_user.display_name = display_name.strip()
     db.add(current_user)
     db.commit()
     db.refresh(current_user)

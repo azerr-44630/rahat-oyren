@@ -68,6 +68,19 @@ def create_submission(
         submitted_at=now if payload.submit else None,
     )
     db.add(submission)
+    db.flush()
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="submission.create",
+        target_type="submission",
+        target_id=submission.id,
+        organization_id=classroom.organization_id,
+        details={
+            "assignment_id": str(assignment_id),
+            "status": submission.status,
+        },
+    )
     db.commit()
     db.refresh(submission)
     return submission
@@ -123,7 +136,11 @@ def update_submission(
     db: Session = Depends(get_db),
 ) -> Submission:
     _require_student(current_user)
-    submission = db.get(Submission, submission_id)
+    submission = db.scalar(
+        select(Submission)
+        .where(Submission.id == submission_id)
+        .with_for_update()
+    )
     if submission is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Təhvil işi tapılmadı")
     if submission.student_id != current_user.id:
@@ -139,17 +156,52 @@ def update_submission(
     assignment = db.get(Assignment, submission.assignment_id)
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
-    get_class_for_user(assignment.class_id, current_user, db)
+    classroom = get_class_for_user(assignment.class_id, current_user, db)
 
-    if payload.content is not None:
-        submission.content = payload.content
-    if payload.submit is True and submission.status == "draft":
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="PATCH sorğusunda ən azı bir sahə göstərilməlidir",
+        )
+    if "submit" in changes and changes["submit"] is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Təhvil statusu boş ola bilməz",
+        )
+
+    if submission.status == "submitted" and changes.get("submit") is not False:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Göndərilmiş cavabı dəyişmək üçün əvvəlcə qaralamaya qaytarın",
+        )
+
+    previous_status = submission.status
+    if "content" in changes:
+        submission.content = changes["content"]
+
+    if changes.get("submit") is False:
+        submission.status = "draft"
+        submission.submitted_at = None
+    elif changes.get("submit") is True and submission.status == "draft":
         submission.status = "submitted"
         submission.submitted_at = datetime.now(timezone.utc)
-    elif payload.submit is False and submission.status != "reviewed":
-        submission.status = "draft"
 
     db.add(submission)
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="submission.update",
+        target_type="submission",
+        target_id=submission.id,
+        organization_id=classroom.organization_id,
+        details={
+            "assignment_id": str(assignment.id),
+            "status_before": previous_status,
+            "status_after": submission.status,
+            "content_changed": "content" in changes,
+        },
+    )
     db.commit()
     db.refresh(submission)
     return submission
@@ -162,7 +214,11 @@ def grade_submission(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Submission:
-    submission = db.get(Submission, submission_id)
+    submission = db.scalar(
+        select(Submission)
+        .where(Submission.id == submission_id)
+        .with_for_update()
+    )
     if submission is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Təhvil işi tapılmadı")
     assignment = db.get(Assignment, submission.assignment_id)
@@ -175,6 +231,11 @@ def grade_submission(
         )
 
     classroom = require_class_teacher(assignment.class_id, current_user, db)
+    if submission.status != "submitted":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Yalnız göndərilmiş təhvil işi qiymətləndirilə bilər",
+        )
     now = datetime.now(timezone.utc)
     submission.score = payload.score
     submission.feedback = payload.feedback
