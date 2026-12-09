@@ -336,3 +336,19 @@ def test_profile_name_cannot_be_replaced_with_whitespace(role_client):
     )
 
     assert response.status_code == 422
+
+
+def test_registration_rejects_whitespace_only_display_name(role_client):
+    client, _, _, _ = role_client
+
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "blank-name@rahat.test",
+            "password": "StrongPass123!",
+            "display_name": "   ",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Ad boş ola bilməz"
