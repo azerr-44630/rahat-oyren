@@ -233,6 +233,13 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     )
     assert empty_patch.status_code == 422
 
+    null_publish_state = client.patch(
+        f"/api/v1/assignments/{asg_id}",
+        headers=_auth_header(teacher_token),
+        json={"is_published": None},
+    )
+    assert null_publish_state.status_code == 422
+
     clear_nullable_fields = client.patch(
         f"/api/v1/assignments/{asg_id}",
         headers=_auth_header(teacher_token),
