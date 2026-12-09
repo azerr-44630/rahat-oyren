@@ -128,7 +128,11 @@ def login(
 ) -> TokenResponse:
     normalized_email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == normalized_email))
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if (
+        user is None
+        or not verify_password(payload.password, user.password_hash)
+        or not user.is_active
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-poçt və ya şifrə yanlışdır",
