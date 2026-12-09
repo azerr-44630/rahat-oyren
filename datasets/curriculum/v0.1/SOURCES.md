@@ -4,21 +4,31 @@ Tarix: 2026-12-09
 
 ## Portal kataloqu
 - https://www.e-derslik.edu.az/portal/
-- Fənn filtri və 1–11-ci sinif, AZE/RUS filtrləri portalın kataloq səhifəsində görünür.
+- Portalın qlobal fənn filtri 26 fənn etiketini, sinif filtri 1–11-ci sinifləri və bölmə filtri AZE/RUS seçimlərini göstərir.
 - Portal FAQ: https://www.e-derslik.edu.az/site/faq.php
-- FAQ dərsliklərin portalda onlayn oxuna və oflayn istifadə üçün endirilə bildiyini izah edir. Bu, materialların təkrar yayılması və model təlimi üçün açıq lisenziya kimi şərh edilmir.
+- FAQ dərsliklərin portalda onlayn oxuna və oflayn istifadə üçün endirilə bildiyini izah edir. Bu, yenidən yayım və model təlimi üçün açıq lisenziya kimi qəbul edilmir.
 
-## İlk təsdiqlənmiş kitab səhifələri
-- 1-ci sinif Riyaziyyat I hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=419
-- 1-ci sinif Riyaziyyat II hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=420
-- 1-ci sinif Riyaziyyat alternativ variant: https://www.e-derslik.edu.az/player/index3.php?book_id=50
-- 2-ci sinif Riyaziyyat: https://www.e-derslik.edu.az/player/index3.php?book_id=321
-- 2-ci sinif Riyaziyyat alternativ variant: https://e-derslik.edu.az/player/index3.php?book_id=28
-- 3-cü sinif Riyaziyyat I hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=680
-- 3-cü sinif Riyaziyyat alternativ variant: https://e-derslik.edu.az/player/index3.php?book_id=336
-- 4-cü sinif Riyaziyyat variant: https://www.e-derslik.edu.az/player/index3.php?book_id=76
-- 4-cü sinif Riyaziyyat I hissə: https://e-derslik.edu.az/player/index3.php?book_id=774
-- 4-cü sinif Riyaziyyat II hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=775
+## Riyaziyyat kitablarının ilk mənbə səhifələri
+- G1 I hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=419
+- G1 II hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=420
+- G1 başqa portal variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=50
+- G2 variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=321
+- G2 başqa variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=28
+- G3 I hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=680
+- G3 başqa variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=336
+- G4 variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=76
+- G4 I hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=774
+- G4 II hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=775
+- G5 portal variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=187
+- G5 portal variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=454
+- G5 I hissə: https://www.e-derslik.edu.az/player/index3.php?book_id=840
+- G6 portal variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=9
+- G6 portal variantı: https://www.e-derslik.edu.az/player/index3.php?book_id=555
+- G7: https://www.e-derslik.edu.az/player/index3.php?book_id=714
+- G8: https://www.e-derslik.edu.az/player/index3.php?book_id=91
+- G9: https://www.e-derslik.edu.az/player/index3.php?book_id=507
+- G10: https://www.e-derslik.edu.az/player/index3.php?book_id=408
+- G11: https://www.e-derslik.edu.az/player/index3.php?book_id=817
 
 ## Əhatə məhdudiyyəti
-Bu mənbə siyahısı tam kataloq deyil. Kitab ID-ləri eyni sinif və fənn üçün müxtəlif versiya/nəşrlər ola bilər. Nəşr ili və müəlliflər bu ilkin çıxarışda tam təsdiqlənmədiyi üçün əlavə edilməyib. Mündəricatın yalnız əsas bölmə başlıqları saxlanılıb; alt başlıqlar və dərslik mətnləri çıxarılmayıb.
+Bu mənbə siyahısı tam kataloq deyil. Kitab ID-ləri eyni sinif/fənn üçün müxtəlif nəşrlər və ya variantlar ola bilər. Nəşr ili və müəllif məlumatı burada tam təsdiqlənmədiyi üçün əlavə edilməyib. Yalnız əsas bölmə başlıqları saxlanılır; alt başlıqlar, dərslik mətni və kitabın öz çalışmalarının köçürülməsi bu versiyanın əhatəsinə daxil deyil.
