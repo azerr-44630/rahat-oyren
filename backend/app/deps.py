@@ -10,7 +10,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app import db as db_module
@@ -192,11 +192,23 @@ def get_active_org_roles(
     db: Session,
 ) -> set[str]:
     rows = db.scalars(
-        select(OrganizationMembership.role).where(
+        select(OrganizationMembership.role)
+        .join(User, User.id == OrganizationMembership.user_id)
+        .where(
             OrganizationMembership.organization_id == organization_id,
             OrganizationMembership.user_id == user_id,
             OrganizationMembership.is_active.is_(True),
             OrganizationMembership.ended_at.is_(None),
+            or_(
+                and_(
+                    User.role == "teacher",
+                    OrganizationMembership.role.in_(("director", "deputy", "teacher")),
+                ),
+                and_(
+                    User.role == "student",
+                    OrganizationMembership.role == "student",
+                ),
+            ),
         )
     ).all()
     return set(rows)
@@ -231,6 +243,9 @@ def require_org_role(
 
 
 def is_class_teacher(classroom: Classroom, current_user: User, db: Session) -> bool:
+    if current_user.role != "teacher":
+        return False
+
     if classroom.organization_id is not None:
         org_roles = get_active_org_roles(current_user.id, classroom.organization_id, db)
         if "teacher" not in org_roles:
