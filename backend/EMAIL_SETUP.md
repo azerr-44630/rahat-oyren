@@ -32,4 +32,5 @@ Provayderin SMTP hostu, istifadəçi adı və göndərən ünvanı həmin provay
 2. Render-də dəyişənlər əlavə olunmalıdır.
 3. Alembic miqrasiyası tətbiq olunmalıdır.
 4. Real e-poçt ünvanı ilə qeydiyyat, təsdiq, şifrə bərpası və vaxtı bitmiş link sınaqları aparılmalıdır.
-5. İctimai buraxılışdan əvvəl bu endpointlərə IP və e-poçt əsaslı rate limit əlavə edilməlidir.
+5. Auth endpointləri üçün DB-də atomik limitlər tətbiq olunur: qeydiyyat 30/1 saat qlobal və 4/15 dəqiqə e-poçt üzrə; giriş 12/15 dəqiqə normallaşdırılmış e-poçt üzrə; təsdiq/şifrə məktubları 60/10 dəqiqə qlobal və 3/15 dəqiqə e-poçt üzrə; token yoxlamaları 300/10 dəqiqə qlobal və 10/15 dəqiqə token üzrə.
+6. IP əsaslı limit hələ tətbiq edilmir: Render reverse-proxy IP diapazonları təsdiqlənmədən X-Forwarded-For başlığına etibar etmək təhlükəsiz deyil. Bu limitlər serverdə paylaşılmış PostgreSQL sayğaclarından istifadə edir.
