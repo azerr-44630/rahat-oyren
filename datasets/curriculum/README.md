@@ -1,36 +1,40 @@
 # Rahat Öyrən curriculum dataset
 
-Bu qovluq e-Dərslik portalına istinad edən kurikulum kataloqunu və Rahat Öyrən üçün orijinal təlim nümunələrini saxlayır.
+Bu qovluq e-Dərslik portalının kitab kataloquna istinad edən kurikulum inventarını və Rahat Öyrən üçün orijinal təlim nümunələrini saxlayır.
 
-## Format
-- Kataloq və manifest: JSON / JSONL.
-- Təlim nümunələri: hər sətirdə bir JSON obyekti olan JSONL.
-- Hər kitab üçün portal ID-si, sinif, fənn, dil, görünən mündəricat başlıqları, mənbə URL-i və tamlıq statusu saxlanılır.
+## Dataset formatı
+- **Kataloq/kitab inventarı:** JSONL — hər kitab bir JSON sətri.
+- **Təlim nümunələri:** JSONL — modeldən asılı olmayan `messages` formatı.
+- **Manifest və sxem:** JSON.
+- Mənbə izlənməsi üçün portal kitab ID-si, detail URL, reader URL və TOC statusu saxlanılır.
 
-## Cari əhatə
+## Kataloq əhatəsi
+- **327** standart elektron dərslik kartı 1–11-ci siniflər üzrə sinif filtrlərindən inventarlaşdırılıb.
+- **314** standart kitabın `Mövzular` panelindən bölmə və dərs başlıqları çıxarılıb.
+- **12** standart kitabın oxuyucusu 0 səhifə göstərib; mündəricat görünmür.
+- **1** standart kitabın oxuyucusuna çıxış alınmayıb; kitab kartı inventarda saxlanılır.
+- İstifadəçinin verdiyi `enriched=1` filtri ayrıca yoxlanıb: **1 zəngin dərslik** (Riyaziyyat - 8, ID 393) tapılıb və ayrıca `enriched_textbooks` kolleksiyasında saxlanılır.
+- 11-ci sinif siyahısında görünən peşə təhsili resursları ümumtəhsil dərsliklərinin 327-lik sayına daxil edilməyib.
 
-Portalın sinif filtrlərindən standart elektron dərslik kolleksiyası üzrə **327 kitab kartı** inventarlaşdırılıb. 1–11-ci siniflər daxildir; 11-ci sinif siyahısındakı ayrıca peşə təhsili materialları ümumtəhsil kataloqundan ayrılıb. Hər kart üçün unikal portal ID-si, kitab adı, sinif, təxmin edilən fənn/dil, kart səhifəsi və oxuyucu URL-i saxlanılır.
+Əsas kataloq faylı: `catalog/book_inventory.jsonl`.
+Əvvəlki TOC seed faylı: `catalog/books.jsonl` — ilkin seçilmiş və alternativ nəşrlər üzrə daha əvvəl toplanmış rekordlar. Bu fayl master portal-card inventory ilə eyni şey deyil.
 
-Bu inventar kitabların hamısının mündəricatının çıxarıldığı anlamına gəlmir. `catalog/books.jsonl` mündəricatı oxuna bilən kitablardakı TOC məlumatlarını saxlayır; `catalog/book_inventory.jsonl` isə kataloq kartlarının tam siyahısını saxlayır. Sonrakı iş hər inventar kitabının oxuyucusundan mündəricatı çıxarmaq və statusu yeniləməkdir.
+## Təlim nümunələri
+`training/learning_examples.jsonl` faylında 18 sıfırdan yaradılmış nümunə var. Bunların hamısı `draft` statusundadır və müəllim təsdiqi olmadan real model təlimi üçün qəbul edilməməlidir.
 
-Portalın ümumi filtrində 26 fənn etiketi görünür. Bu siyahı `catalog/subjects.json` faylındadır. Fənn filtrinin mövcudluğu həmin fənnin hər sinifdə kitabı olduğunu sübut etmir.
+## Hüquqi sərhəd
+Portalın onlayn/offlayn oxu imkanı tam dərslik mətninin GitHub-a köçürülməsi və ya model təliminə verilməsi icazəsi kimi qəbul edilmir.
+- Dərsliklərin tam mətni və şəkilləri köçürülmür.
+- Kitabdakı orijinal çalışmalar dataset-ə köçürülmür.
+- Kataloqda mənbə bağlantısı və mündəricat metadata-sı saxlanılır.
+- Təlim üçün yazılmış suallar orijinaldır; dərslikdən köçürülməyib.
+- Tam mətn/RAG materialı və model təlimi üçün müəllif hüquqları/lisenziya ayrıca yoxlanmalıdır.
 
-## Müəllif hüquqları
-Portalda onlayn oxu və oflayn istifadə imkanının olması tam dərslik mətninin yenidən yayılması və ya model təliminə köçürülməsi üçün açıq lisenziya kimi qəbul edilmir.
-- Dərslik mətni, şəkilləri və orijinal çalışmalar köçürülmür.
-- Kataloqda mənbəyə istinad və mündəricat başlıqları saxlanılır.
-- Təlim nümunələri orijinaldır və dərslikdən köçürülməyib.
-- Geniş mətn çıxarışı və full-text təlimdən əvvəl hüquqi icazə yoxlanmalıdır.
-
-## Kilidli dataset
-`RO-DATA-001 v1.0` dəyişdirilmir. Bu ayrıca `RO-CURRICULUM-001 v0.1.0` datasetidir. Bütün təlim nümunələri müəllim təsdiqinə qədər `draft` statusundadır.
-
-## Model qeydi
-Layihə sahibi “Qwen 2.7B” model etiketini qeyd edib. Dəqiq rəsmi checkpoint identifikatoru və parametr sayı ayrıca təsdiqlənməlidir. Dataset modeldən asılı deyil; API konfiqurasiyası dəyişdirilməyib.
+## Model və API
+Layihə sahibi “Qwen 2.7B” etiketini seçib. Dəqiq rəsmi checkpoint adı və parametr ölçüsü hələ təsdiqlənməyib; model seçimi sonrakı mərhələdə yoxlanacaq. API inteqrasiyası, API açarı və deployment parametrləri bu PR-də dəyişdirilməyib.
 
 ## Yoxlama
-Repo kökündən:
 ```bash
 python datasets/curriculum/v0.1/validate.py
 ```
-Validator sintaksis, unikal ID-lər, mənbə əlaqələri və əsas struktur sahələrini yoxlayır; müəllim təsdiqini əvəz etmir.
+Validator sintaksisi, unikal ID-ləri, mənbə URL-lərini, TOC statuslarını, manifest saylarını və təlim nümunələrinin draft gate-lərini yoxlayır.
