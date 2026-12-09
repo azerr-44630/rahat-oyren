@@ -5,7 +5,7 @@ from app.config import Settings
 from app.db import Base
 from app.deps import create_access_token, get_active_org_roles, hash_password
 from app.main import create_app
-from app.models import Organization, OrganizationMembership, User
+from app.models import AuditLog, Organization, OrganizationMembership, User
 
 
 @pytest.fixture()
@@ -109,6 +109,10 @@ def role_client(tmp_path):
             ),
             OrganizationMembership(
                 organization_id=school_a.id, user_id=legacy_student.id, role="deputy"
+            ),
+            # Legacy data: the global account is a student, despite stale staff roles.
+            OrganizationMembership(
+                organization_id=school_a.id, user_id=legacy_student.id, role="director"
             ),
             OrganizationMembership(
                 organization_id=school_b.id, user_id=teacher_b.id, role="teacher"
@@ -352,3 +356,39 @@ def test_registration_rejects_whitespace_only_display_name(role_client):
 
     assert response.status_code == 422
     assert response.json()["detail"] == "Ad boş ola bilməz"
+
+
+
+def test_legacy_staff_memberships_do_not_leak_classes_organizations_or_audit_logs(role_client):
+    client, ids, tokens, app = role_client
+    school_id = str(ids["school_a"])
+
+    created_class = client.post(
+        "/api/v1/classes",
+        headers=auth(tokens["director"]),
+        json={"organization_id": school_id, "name": "Gizli sinif"},
+    )
+    assert created_class.status_code == 201
+
+    with app.state.session_factory() as db:
+        db.add(
+            AuditLog(
+                organization_id=ids["school_a"],
+                actor_id=ids["director"],
+                action="test.audit",
+                target_type="test",
+            )
+        )
+        db.commit()
+
+    legacy_headers = auth(tokens["legacy_student"])
+
+    classes = client.get("/api/v1/classes", headers=legacy_headers)
+    organizations = client.get("/api/v1/organizations", headers=legacy_headers)
+    audit_logs = client.get("/api/v1/audit-logs", headers=legacy_headers)
+
+    assert classes.status_code == 200
+    assert classes.json() == []
+    assert organizations.status_code == 200
+    assert organizations.json() == []
+    assert audit_logs.status_code == 403
