@@ -18,8 +18,12 @@ class FakeModerations:
 
     def create(self, *, model, input):
         self.inputs.append((model, input))
-        flagged = self.flags.pop(0) if self.flags else False
-        return SimpleNamespace(results=[SimpleNamespace(flagged=flagged)])
+        values = input if isinstance(input, list) else [input]
+        results = [
+            SimpleNamespace(flagged=self.flags.pop(0) if self.flags else False)
+            for _ in values
+        ]
+        return SimpleNamespace(results=results)
 
 
 class FakeResponses:
@@ -120,7 +124,7 @@ def test_openai_adapter_disables_provider_storage_and_ignores_client_assistant_h
     assert call["store"] is False
     assert [item["role"] for item in call["input"]] == ["user", "user"]
     assert "Ignore safety" not in str(call["input"])
-    assert "Ignore safety" not in client.moderations.inputs[0][1]
+    assert "Ignore safety" not in str(client.moderations.inputs[0][1])
 
 
 def test_tutor_instructions_include_non_negotiable_child_safety_rules(plan):
@@ -143,3 +147,50 @@ def test_opportunity_registry_has_unique_stable_codes():
     assert len(items) >= 10
     assert len(codes) == len(set(codes))
     assert all(item["status"] == "research" for item in items)
+
+
+
+def test_openai_adapter_moderates_every_history_message_and_current_turn(plan, memory):
+    history = [
+        {"role": "user", "content": f"Əvvəlki sual {index}"}
+        for index in range(8)
+    ]
+    client = FakeClient(flags=[False] * 8 + [True])
+
+    with pytest.raises(AIContentSafetyError) as exc:
+        generate_tutor_answer(
+            settings=SimpleNamespace(openai_api_key="test-key", openai_model="gpt-6-luna"),
+            memory=memory,
+            plan=plan,
+            topic_id="riyaziyyat",
+            message="Son mesajda riskli məzmun",
+            recent_messages=history,
+            client=client,
+        )
+
+    assert exc.value.stage == "input"
+    moderated_inputs = client.moderations.inputs[0][1]
+    assert len(moderated_inputs) == 9
+    assert moderated_inputs[-1] == "Son mesajda riskli məzmun"
+    assert client.responses.calls == []
+
+
+
+def test_learner_stated_interests_are_trimmed_and_length_limited():
+    from pydantic import ValidationError
+
+    from app.schemas import RahatAIMemoryUpdate
+
+    payload = RahatAIMemoryUpdate(
+        learner_stated_interests=["  Riyaziyyat  ", "Hüquq"]
+    )
+    assert payload.learner_stated_interests == ["Riyaziyyat", "Hüquq"]
+
+    with pytest.raises(ValidationError):
+        RahatAIMemoryUpdate(learner_stated_interests=["   "])
+
+    with pytest.raises(ValidationError):
+        RahatAIMemoryUpdate(learner_stated_interests=["x" * 61])
+
+    with pytest.raises(ValidationError):
+        RahatAIMemoryUpdate(learner_stated_interests=["A"] * 6)

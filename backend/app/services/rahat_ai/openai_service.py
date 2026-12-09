@@ -27,15 +27,28 @@ class AIContentSafetyError(RuntimeError):
         self.stage = stage
 
 
-def _is_flagged(client: Any, text: str) -> bool:
+def _is_flagged(client: Any, text: str | list[str]) -> bool:
+    """Moderate every supplied text independently; never truncate away a later turn."""
+    values = [text] if isinstance(text, str) else text
+    bounded_values = [
+        value[:4000]
+        for value in values
+        if isinstance(value, str) and value.strip()
+    ]
+    if not bounded_values:
+        raise AIProviderError("Moderasiya üçün mətn təqdim edilməyib")
+
+    moderation_input: str | list[str] = (
+        bounded_values[0] if len(bounded_values) == 1 else bounded_values
+    )
     result = client.moderations.create(
         model="omni-moderation-latest",
-        input=text[:4000],
+        input=moderation_input,
     )
     results = getattr(result, "results", None)
-    if not results:
-        raise AIProviderError("Moderasiya xidməti nəticə qaytarmadı")
-    return bool(getattr(results[0], "flagged", False))
+    if not results or len(results) != len(bounded_values):
+        raise AIProviderError("Moderasiya xidməti bütün mətnlər üçün nəticə qaytarmadı")
+    return any(bool(getattr(item, "flagged", False)) for item in results)
 
 
 def generate_tutor_answer(
@@ -77,10 +90,12 @@ def generate_tutor_answer(
         and isinstance(item.get("content"), str)
         and item.get("content", "").strip()
     ]
-    moderated_context = "\n".join(prior_user_messages + [clean_message])
+    # The moderation API accepts multiple strings; each forwarded learner turn is
+    # checked independently so a long history cannot hide the newest message.
+    moderated_inputs = prior_user_messages + [clean_message]
 
     try:
-        if _is_flagged(client, moderated_context):
+        if _is_flagged(client, moderated_inputs):
             raise AIContentSafetyError("Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi", stage="input")
 
         input_messages = [

@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 import uuid
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class UserRegister(BaseModel):
@@ -283,8 +283,17 @@ class RahatAILearningSignalCreate(BaseModel):
     ]
 
 
+LearnerStatedInterest = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+]
+
+
 class RahatAIMemoryUpdate(BaseModel):
-    learner_stated_interests: list[str] | None = Field(default=None, max_length=5)
+    learner_stated_interests: list[LearnerStatedInterest] | None = Field(
+        default=None,
+        max_length=5,
+    )
     humor_preference: Literal["unknown", "welcome", "avoid"] | None = None
 
 
