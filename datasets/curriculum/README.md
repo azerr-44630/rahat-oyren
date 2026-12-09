@@ -8,7 +8,10 @@ Bu qovluq e-Dərslik portalına istinad edən kurikulum kataloqunu və Rahat Öy
 - Hər kitab üçün portal ID-si, sinif, fənn, dil, görünən mündəricat başlıqları, mənbə URL-i və tamlıq statusu saxlanılır.
 
 ## Cari əhatə
-Hazırda dataset-də **54 portal kitab/variant qeydi** var. Riyaziyyat 1–11-ci siniflər üzrə daxil edilib. Əlavə seçilmiş dərsliklər Azərbaycan dili, Azərbaycan tarixi, Ümumi tarix, Coğrafiya, Biologiya, Fizika, Ədəbiyyat, İnformatika, Kimya və Alman dili fənlərini əhatə edir. Bu hələ bütün 1–11 sinif dərsliklərinin yekun kataloqu deyil. Bir neçə qeyd yalnız qismən görünən mündəricata əsaslanır və statusu belə işarələnib.
+
+Portalın sinif filtrlərindən standart elektron dərslik kolleksiyası üzrə **327 kitab kartı** inventarlaşdırılıb. 1–11-ci siniflər daxildir; 11-ci sinif siyahısındakı ayrıca peşə təhsili materialları ümumtəhsil kataloqundan ayrılıb. Hər kart üçün unikal portal ID-si, kitab adı, sinif, təxmin edilən fənn/dil, kart səhifəsi və oxuyucu URL-i saxlanılır.
+
+Bu inventar kitabların hamısının mündəricatının çıxarıldığı anlamına gəlmir. `catalog/books.jsonl` mündəricatı oxuna bilən kitablardakı TOC məlumatlarını saxlayır; `catalog/book_inventory.jsonl` isə kataloq kartlarının tam siyahısını saxlayır. Sonrakı iş hər inventar kitabının oxuyucusundan mündəricatı çıxarmaq və statusu yeniləməkdir.
 
 Portalın ümumi filtrində 26 fənn etiketi görünür. Bu siyahı `catalog/subjects.json` faylındadır. Fənn filtrinin mövcudluğu həmin fənnin hər sinifdə kitabı olduğunu sübut etmir.
 
