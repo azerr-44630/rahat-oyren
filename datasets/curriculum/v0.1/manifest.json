@@ -69,7 +69,12 @@
       "Ümumi tarix",
       "İnformatika",
       "Ədəbiyyat"
-    ]
+    ],
+    "toc_seed_records": 54,
+    "standard_inventory_book_cards": 327,
+    "enriched_inventory_book_cards": 1,
+    "total_inventory_records": 327,
+    "standard_books_with_toc": 314
   },
   "data_layers": {
     "catalog": "Book metadata and section-level topic headings with source URLs.",
@@ -90,11 +95,12 @@
     "note": "The portal FAQ permits online and offline reading, but that is not treated as permission to redistribute textbook content or use full-text material for model training."
   },
   "limitations": [
-    "This is not a complete inventory of every available textbook in grades 1-11.",
-    "Book records cover mathematics across grades 1-11 and selected titles from Azerbaijani language, Azerbaijani history, world history, geography, biology, physics, literature, informatics, chemistry and German.",
-    "Some search/player pages expose only part of the contents list; those records are explicitly marked partial_source_verified.",
-    "Russian-language books, alternative editions and remaining subjects still require inventory.",
-    "Textbook body text, illustrations and original textbook exercises are excluded. All original learning examples remain drafts requiring teacher review."
+    "The 327 standard card inventory is complete for the default grade-filtered listing pages captured during this run, but does not include vocational education catalog entries.",
+    "The enriched-textbook filter returned one book card (Riyaziyyat - 8, portal book ID 393), stored in a separate collection.",
+    "12 standard books have reader pages reporting zero pages; one reader could not be fetched. They are retained with explicit status and do not have invented TOCs.",
+    "The dataset stores TOC metadata and original draft examples, not textbook body text, images or copied exercise content.",
+    "All 18 original learning examples remain drafts until subject-teacher review.",
+    "Portal listing completeness may change; a future refresh should repeat class and enriched filters."
   ],
   "model_intent": {
     "user_requested_label": "Qwen 2.7B",
@@ -120,6 +126,21 @@
     "excluded_grade_11_vocational_cards": true,
     "excluded_vocational_card_id_range": "593-761",
     "toc_extraction_status": "pending",
-    "note": "This inventory is card-level metadata; it is separate from books.jsonl, which stores TOC-extracted records."
+    "note": "The standard inventory and enriched textbook collection are kept distinct. 12 standard reader pages report zero pages; one book reader remained inaccessible. These remain catalogue records and are not silently dropped.",
+    "standard_toc_status_counts": {
+      "extracted": 314,
+      "reader_zero_pages": 12,
+      "reader_fetch_failed": 1
+    },
+    "enriched_book_cards": 1,
+    "enriched_toc_status_counts": {
+      "extracted": 1
+    },
+    "total_inventory_records": 327,
+    "standard_collection": "standard_electronic_textbooks",
+    "enriched_collection": "enriched_textbooks",
+    "vocational_catalog_excluded_from_general_school_count": true,
+    "vocational_note": "Class 11 listing included vocational training cards; they are excluded from the standard 327 school textbook count.",
+    "last_toc_inventory_update": "2026-12-09"
   }
 }
