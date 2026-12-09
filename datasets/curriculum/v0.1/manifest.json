@@ -1,0 +1,61 @@
+{
+  "dataset_id": "RO-CURRICULUM-001",
+  "version": "0.1.0",
+  "status": "partial_seed",
+  "created_at": "2026-12-09",
+  "source_portal": "https://www.e-derslik.edu.az/portal/",
+  "scope": {
+    "grades": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "languages": [
+      "az",
+      "ru"
+    ],
+    "subjects_filter_verified": true
+  },
+  "counts": {
+    "book_records": 10,
+    "original_training_examples": 6,
+    "grades_with_verified_book_records": [
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "data_layers": {
+    "catalog": "Book metadata and section-level topic headings with source URLs.",
+    "retrieval": "To be added only after rights review and source-quality checks; textbook body text is not included.",
+    "training": "Original Rahat Öyrən examples, aligned to source topic labels; draft until teacher review."
+  },
+  "compatibility": {
+    "locked_dataset": "RO-DATA-001 v1.0 is not modified by this dataset.",
+    "model": "Model-agnostic chat-message JSONL. Any Qwen-specific export is a later transformation after the model ID and hardware are confirmed.",
+    "api": "No API integration or API secrets are included."
+  },
+  "rights_and_safety": {
+    "textbook_full_text_copied": false,
+    "textbook_exercises_copied": false,
+    "textbook_images_copied": false,
+    "original_examples_only": true,
+    "legal_review_required_before_expanding_textbook_content": true,
+    "note": "The portal FAQ permits online and offline reading, but that is not treated as permission to redistribute textbook content or use full-text material for model training."
+  },
+  "limitations": [
+    "This is a partial seed, not the complete grade 1-11 textbook inventory.",
+    "Multiple portal book IDs may represent separate editions or versions; identity is not fully resolved.",
+    "Only section-level headings are stored in this initial catalog. Full textbook text is excluded.",
+    "Training examples are original drafts and require teacher review before being treated as validated curriculum data."
+  ]
+}
