@@ -38,6 +38,7 @@ TOKEN_TTL_MINUTES = {
 AUTH_RATE_LIMITS = {
     "register_global": (30, 60 * 60),
     "register_email": (4, 15 * 60),
+    "login_global": (600, 10 * 60),
     "login_email": (12, 15 * 60),
     "email_global": (60, 10 * 60),
     "email_address": (3, 15 * 60),
@@ -199,6 +200,12 @@ def login(
     db: Session = Depends(get_db),
 ) -> TokenResponse:
     normalized_email = payload.email.strip().lower()
+    _consume_or_raise(
+        db,
+        scope="login:global",
+        identity="all",
+        limit_key="login_global",
+    )
     _consume_or_raise(
         db,
         scope="login:email",
