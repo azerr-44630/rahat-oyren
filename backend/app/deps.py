@@ -74,10 +74,12 @@ def create_access_token(
     user_id: uuid.UUID,
     role: str,
     settings: Settings,
+    token_version: int = 0,
 ) -> str:
     payload = {
         "sub": str(user_id),
         "role": role,
+        "ver": token_version,
         "exp": int(time.time()) + settings.access_token_expire_minutes * 60,
     }
     raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -164,6 +166,17 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="İstifadəçi tapılmadı və ya aktiv deyil",
+        )
+
+    token_version = payload.get("ver", 0)
+    if (
+        isinstance(token_version, bool)
+        or not isinstance(token_version, int)
+        or token_version != user.auth_version
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessiya etibarsızdır. Yenidən daxil olun.",
         )
     return user
 
