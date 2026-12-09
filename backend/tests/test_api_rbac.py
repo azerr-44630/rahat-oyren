@@ -226,6 +226,30 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     )
     assert pub_res.status_code == 200
 
+    empty_patch = client.patch(
+        f"/api/v1/assignments/{asg_id}",
+        headers=_auth_header(teacher_token),
+        json={},
+    )
+    assert empty_patch.status_code == 422
+
+    clear_nullable_fields = client.patch(
+        f"/api/v1/assignments/{asg_id}",
+        headers=_auth_header(teacher_token),
+        json={"instructions": None, "max_score": None, "due_at": None},
+    )
+    assert clear_nullable_fields.status_code == 200
+    assert clear_nullable_fields.json()["instructions"] is None
+    assert clear_nullable_fields.json()["max_score"] is None
+    assert clear_nullable_fields.json()["due_at"] is None
+
+    teacher_submission_attempt = client.post(
+        f"/api/v1/assignments/{asg_id}/submissions",
+        headers=_auth_header(teacher_token),
+        json={"content": "Müəllim şagird kimi təhvil yarada bilməz", "submit": True},
+    )
+    assert teacher_submission_attempt.status_code == 403
+
     sub_res = client.post(
         f"/api/v1/assignments/{asg_id}/submissions",
         headers=_auth_header(student_token),
@@ -252,6 +276,21 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     assert grade_res.status_code == 200
     assert grade_res.json()["score"] == 95
     assert grade_res.json()["status"] == "reviewed"
+
+    reviewed_edit = client.patch(
+        f"/api/v1/submissions/{sub_id}",
+        headers=_auth_header(student_token),
+        json={"content": "Qiymətləndirmədən sonra cavabı dəyişmək cəhdi"},
+    )
+    assert reviewed_edit.status_code == 409
+
+    reviewed_read = client.get(
+        f"/api/v1/assignments/{asg_id}/submissions/me",
+        headers=_auth_header(student_token),
+    )
+    assert reviewed_read.status_code == 200
+    assert reviewed_read.json()["content"] == "for i in range(5): print(i)"
+    assert reviewed_read.json()["score"] == 95
 
 
 def test_legacy_password_is_upgraded_after_successful_login(
