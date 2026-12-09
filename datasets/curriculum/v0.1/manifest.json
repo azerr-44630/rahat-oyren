@@ -25,7 +25,7 @@
     "subjects_filter_verified": true
   },
   "counts": {
-    "book_records": 31,
+    "book_records": 44,
     "original_training_examples": 18,
     "grades_with_verified_book_records": [
       1,
@@ -58,13 +58,15 @@
     ],
     "subject_labels_in_portal_filter": 26,
     "subjects_with_verified_book_records": [
-      "Riyaziyyat",
       "Azərbaycan dili",
       "Azərbaycan tarixi",
-      "Ümumi tarix",
-      "Coğrafiya",
       "Biologiya",
+      "Coğrafiya",
       "Fizika",
+      "Kimya",
+      "Riyaziyyat",
+      "Ümumi tarix",
+      "İnformatika",
       "Ədəbiyyat"
     ]
   },
@@ -87,11 +89,11 @@
     "note": "The portal FAQ permits online and offline reading, but that is not treated as permission to redistribute textbook content or use full-text material for model training."
   },
   "limitations": [
-    "This is not a complete inventory of all textbooks in grades 1-11.",
-    "Records cover mathematics across grades 1-11, and selected Azerbaijani language, Azerbaijani history, world history, geography, biology, physics and literature books; other subjects, Russian-language versions and additional editions remain to be inventoried.",
-    "Multiple portal book IDs may represent distinct editions or reorganized versions; publisher/edition identity is not fully established.",
-    "TOC headings are metadata only. Full textbook text, illustrations and original textbook exercises are not included.",
-    "All original training examples remain drafts and require subject-teacher review before training use."
+    "This is not a complete inventory of every available textbook in grades 1-11.",
+    "Book records cover mathematics in grades 1-11 and selected additional books in Azerbaijani language, Azerbaijani history, world history, geography, biology, physics, literature, informatics and chemistry.",
+    "Several records contain only partially visible topic headings and are marked partial_source_verified.",
+    "Russian-language books, alternative editions and remaining subjects still require inventory.",
+    "Textbook body text, images and original textbook exercises are excluded. Original learning examples remain drafts and require teacher review."
   ],
   "model_intent": {
     "user_requested_label": "Qwen 2.7B",
