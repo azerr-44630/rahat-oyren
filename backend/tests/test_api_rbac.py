@@ -265,6 +265,56 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     assert sub_res.status_code == 201
     sub_id = sub_res.json()["id"]
     assert sub_res.json()["status"] == "submitted"
+    first_submitted_at = sub_res.json()["submitted_at"]
+
+    silent_edit = client.patch(
+        f"/api/v1/submissions/{sub_id}",
+        headers=_auth_header(student_token),
+        json={"content": "Göndərilmiş cavabı səssiz dəyiş"},
+    )
+    assert silent_edit.status_code == 409
+
+    empty_submission_patch = client.patch(
+        f"/api/v1/submissions/{sub_id}",
+        headers=_auth_header(student_token),
+        json={},
+    )
+    assert empty_submission_patch.status_code == 422
+
+    null_submit_patch = client.patch(
+        f"/api/v1/submissions/{sub_id}",
+        headers=_auth_header(student_token),
+        json={"submit": None},
+    )
+    assert null_submit_patch.status_code == 422
+
+    return_to_draft = client.patch(
+        f"/api/v1/submissions/{sub_id}",
+        headers=_auth_header(student_token),
+        json={"submit": False, "content": "Yenilənmiş cavab"},
+    )
+    assert return_to_draft.status_code == 200
+    assert return_to_draft.json()["status"] == "draft"
+    assert return_to_draft.json()["submitted_at"] is None
+    assert return_to_draft.json()["content"] == "Yenilənmiş cavab"
+
+    clear_draft_content = client.patch(
+        f"/api/v1/submissions/{sub_id}",
+        headers=_auth_header(student_token),
+        json={"content": None},
+    )
+    assert clear_draft_content.status_code == 200
+    assert clear_draft_content.json()["content"] is None
+
+    resubmit = client.patch(
+        f"/api/v1/submissions/{sub_id}",
+        headers=_auth_header(student_token),
+        json={"content": "for i in range(5): print(i)", "submit": True},
+    )
+    assert resubmit.status_code == 200
+    assert resubmit.json()["status"] == "submitted"
+    assert resubmit.json()["submitted_at"] is not None
+    assert resubmit.json()["submitted_at"] != first_submitted_at
 
     # 8. Şagird öz işini qiymətləndirə bilməməlidir (403)
     student_grade_attempt = client.post(
@@ -298,6 +348,13 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     assert reviewed_read.status_code == 200
     assert reviewed_read.json()["content"] == "for i in range(5): print(i)"
     assert reviewed_read.json()["score"] == 95
+
+    draft_grade_attempt = client.post(
+        f"/api/v1/submissions/{sub_id}/grade",
+        headers=_auth_header(teacher_token),
+        json={"score": 100, "feedback": "Draft qiymətləndirmə olmaz"},
+    )
+    assert draft_grade_attempt.status_code == 409
 
 
 def test_legacy_password_is_upgraded_after_successful_login(
