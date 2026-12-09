@@ -95,16 +95,29 @@ def update_assignment(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
     classroom = require_class_teacher(assignment.class_id, current_user, db)
 
-    if payload.title is not None:
-        assignment.title = payload.title.strip()
-    if payload.instructions is not None:
-        assignment.instructions = payload.instructions
-    if payload.max_score is not None:
-        assignment.max_score = payload.max_score
-    if payload.due_at is not None:
-        assignment.due_at = payload.due_at
-    if payload.is_published is not None:
-        assignment.is_published = payload.is_published
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="PATCH sorğusunda ən azı bir sahə göstərilməlidir",
+        )
+
+    if "title" in changes:
+        title = changes["title"]
+        if title is None or not title.strip():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Tapşırıq başlığı boş ola bilməz",
+            )
+        assignment.title = title.strip()
+    if "instructions" in changes:
+        assignment.instructions = changes["instructions"]
+    if "max_score" in changes:
+        assignment.max_score = changes["max_score"]
+    if "due_at" in changes:
+        assignment.due_at = changes["due_at"]
+    if "is_published" in changes:
+        assignment.is_published = changes["is_published"]
 
     db.add(assignment)
     record_audit_log(
