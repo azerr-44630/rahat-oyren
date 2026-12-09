@@ -43,3 +43,10 @@ https://www.e-derslik.edu.az/portal/index.php?class_id=10
 https://www.e-derslik.edu.az/portal/index.php?class_id=11
 Kataloqda kart ID-si kitab oxuyucusundakı book_id ilə eynidir; nümunə: book.php?id=413 → player/index3.php?book_id=413.
 Toplam ümumtəhsil kitab kartı: 327. 11-ci sinifdəki peşə təhsili resursları bu ümumtəhsil sayından çıxarılıb.
+
+
+## Tam sinif kataloqu və TOC çıxarışı
+Standart sinif kataloqları: https://www.e-derslik.edu.az/portal/index.php?class_id={1..11}
+Zəngin dərslik filteri: https://www.e-derslik.edu.az/portal/index.php?book_type_id=&enriched=1&class_id=&section_id=&course_id=
+Zəngin dərslik Riyaziyyat - 8 (ID 393): https://www.e-derslik.edu.az/player/index3.php?book_id=393
+Bu PR-də standart kataloq üçün 327 kitab kartı, enriched kataloq üçün 1 kart saxlanılır.
