@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.audit import record_audit_log
 from app.deps import (
     create_access_token,
     get_db,
@@ -389,6 +390,15 @@ def accept_teacher_invitation(
             AuthToken.used_at.is_(None),
         )
         .values(used_at=now)
+    )
+    record_audit_log(
+        db,
+        actor_id=user.id,
+        action="organization.teacher_invitation.accept",
+        target_type="organization_membership",
+        target_id=membership.id,
+        organization_id=membership.organization_id,
+        details={"user_id": str(user.id)},
     )
     db.commit()
     return {"message": "Müəllim hesabı aktivləşdirildi. İndi daxil ola bilərsiniz."}
