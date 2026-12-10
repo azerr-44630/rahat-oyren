@@ -3,7 +3,7 @@
 **Son yenilənmə:** 2026-12-10  
 **Əsas branch:** main  
 **Main CI:** Python 3.11/3.12/3.13 backend və Node 22 frontend — uğurlu  
-**Production deploy:** aparılmayıb
+**Render vəziyyəti:** mövcud API/frontend/DB resursları var; son görünən live deploy 2026-12-08 commit `f4fdf043`-dür və hazırkı `main`-dən geri qalır. Bu iş paketində yeni production deploy edilməyib.
 
 ## Hazır olan və main-ə birləşdirilənlər
 
@@ -22,6 +22,16 @@
 - [x] Məktəb üzvlüyünü gözləyən şagirdin autentifikasiya olunmuş AI chat route-una çatmasını yoxlayan provider-stub inteqrasiya testi
 - [x] Rahat AI v0.2 yaddaş, siqnal, qərar xəritəsi və keyfiyyət təməli
 - [x] Uşaq məlumatı və sirrlərin açıqlanmaması, prompt injection kontekstinin etibarsız sayılması üçün əlavə prompt qaydaları və provider-siz testlər
+
+## Render mühitinin faktiki auditi — 2026-12-10
+
+- API və frontend Render-də `main` branch-ə bağlıdır; `autoDeploy=checksPass` aktivdir. Son görünən live deploy hər iki servisdə 2026-12-08 tarixli `f4fdf043` commit-idir.
+- Render Postgres free plan-dadır, `expiresAt=2027-01-06T12:28:59Z`; bu, uzunmüddətli pilot üçün dayanıqlı deyil.
+- DB IP allowlist `0.0.0.0/0` göstərir. Bu, DB şəbəkə girişinin bütün IP-lərdən mümkün olması deməkdir; pilotdan əvvəl məhdudlaşdırılmalıdır.
+- Render layihəsində iki environment ID var, lakin mövcud API, frontend və DB resurslarının hamısı eyni environment ID-dədir; ayrıca staging resursları aşkarlanmayıb.
+- API service-də SMTP dəyişənlərinin adları mövcuddur, lakin dəyərləri oxunmayıb və real mailbox sınağı aparılmayıb.
+- API service-in environment variable siyahısında `OPENAI_API_KEY` yoxdur; mövcud kod bu halda live AI chat üçün 503 qaytarır. Bu iş paketində API açarı əlavə edilmir.
+- Production health endpoint bu audit alətləri ilə müstəqil yoxlanmayıb; Render deploy statusu `live` olsa da, bu, tətbiqin bütün funksiyalarının işlədiyini sübut etmir.
 
 ## Pilotdan əvvəl açıq qalan texniki işlər
 
