@@ -166,8 +166,11 @@ Aşağıdakı texniki dəyişikliklər ayrı PR-lərdə yoxlanılıb və main br
 | #15 | Direktor/admin müəllim dəvəti, birdəfəlik dəvət tokeni, e-poçt axını, frontend qəbul ekranı və audit testləri | merged; CI success |
 | #16 | Məktəb üzvlüyünü gözləyən şagirdin AI yaddaşı və provider-siz gündəlik plan funksiyalarına çıxışının regresiya testi | merged; CI success |
 | #17 | Müəllim üçün sinif scope-lu, audit olunan, formula injection-dan qorunan CSV gradebook ixracı və frontend düyməsi | merged; CI success |
+| #19 | Uşaq məxfiliyi, sirrlərin açıqlanmaması və prompt-injection kontekstinin etibarsız sayılması üzrə prompt qaydaları və testlər | merged; CI success |
+| #20 | 5 müəllim / 2 həftəlik pilot üçün ölçülə bilən ilkin uğur hədləri | merged; hədlər hələ insan təsdiqini gözləyir |
+| #22 | Məktəb üzvlüyünü gözləyən şagirdin autentifikasiya olunmuş AI chat route-una çıxışı üçün provider-stub inteqrasiya testi | merged; CI success |
 
-Əlavə hazırlıq sənədləri bu PR-a daxildir:
+Əlavə hazırlıq sənədləri PR #13 ilə main-ə daxil edilib:
 - RO-DATA-LIFECYCLE-001 — məlumat xəritəsi və retention boşluqları;
 - RO-INCIDENT-RESPONSE-001 — uşaq təhlükəsizliyi və məlumat insidentlərinə cavab;
 - RO-PILOT-EVALUATION-001 — 5 müəllim / 2 həftəlik pilot ölçmə protokolu;
@@ -176,13 +179,18 @@ Aşağıdakı texniki dəyişikliklər ayrı PR-lərdə yoxlanılıb və main br
 - RO-TEACHER-QUICKSTART-001 — müəllim onboarding və əsas workflow təlimatı;
 - RO-SUPPORT-PLAYBOOK-001 — məxfilik qoruyan dəstək və geribildirim proseduru.
 
-- PR #15-də müəllim dəvəti üçün Alembic miqrasiyası mövcud əsas migration head-in davamı kimi qurulub; CI migration upgrade/downgrade dövrəsini yoxlayıb.
-- PR #16 yalnız yaddaş və gündəlik plan endpoint-lərini yoxlayır; OpenAI API chat inteqrasiyasına toxunmur.
+- PR #15-də müəllim dəvəti üçün Alembic miqrasiyası mövcud migration graph-a əlavə edildi; CI migration upgrade/downgrade dövrəsini yoxladı.
+- PR #16 yalnız yaddaş və gündəlik plan endpoint-lərini yoxlayır; OpenAI API adapterinə toxunmur.
 - PR #17 xam şagird cavabını, e-poçtu və hesab ID-sini CSV-yə daxil etmir; yalnız müəllim səlahiyyəti ilə işləyir və ixracı audit edir.
-- PR #18 production CORS və API response security headers dəyişikliklərini ehtiva edir. CI uğurludur, lakin təhlükəsizlik siyasəti dəyişikliyi olduğu üçün Draft saxlanılıb və layihə sahibinin açıq təsdiqini gözləyir.
-- PR #19 uşaq məxfiliyi və prompt injection qaydalarını gücləndirdi; provider-siz testlər CI-dən keçdi və dəyişiklik main-ə birləşdirildi. Bu, canlı model davranışının təhlükəsizlik sübutu deyil.
-- PR #20 pilotun ilkin ölçülə bilən uğur hədlərini sənədləşdirdi; rəqəmlər canlı pilotdan əvvəl layihə sahibi və məktəb tərəfindən təsdiqlənməlidir.
-- Açıq Draft PR #11 (`datasets/curriculum/`) və PR #12 (`data/curriculum_catalog/`) eyni e-Dərslik kataloqu mövzusunda fərqli data strukturları və TOC əhatəsi saxlayır. PR #11: 327 kart, 314 TOC çıxarışı, 18 orijinal draft nümunə; PR #12: 327 kart, 25 TOC qeydi, 626 başlıq. Hər ikisində rights status review_required qalır. Kanonik struktur seçimi və hüquqi icazə olmadan heç biri merge edilməyəcək; tam mətn və kütləvi TOC extraction bloklanır.
-- Main branch-in birləşdirilmiş dəyişikliklərdən sonrakı CI nəticəsi: Python 3.11/3.12/3.13 backend və Node 22 frontend build — hamısı success (commit 82323a6). Production deploy, production migration, real SMTP secret dəyişikliyi və real şagird məlumatı əməliyyatı aparılmayıb.
+- PR #19 prompt qaydalarını dəyişdi, lakin OpenAI client, model, API key, provider request shape və moderation adapter kodu dəyişdirilmədi. Prompt testləri model davranışının tam təhlükəsizlik sübutu deyil.
+- PR #22 chat route-u provider stub ilə yoxlayır; canlı OpenAI API çağırışı və real şagird hesabı istifadə olunmayıb.
+- PR #23–#27 yalnız pilot statusu, Render infrastrukturu, məlumat riski və miqrasiya qapılarını sənədləşdirir.
+- PR #18 production CORS və API response security headers dəyişikliklərini ehtiva edir. CI uğurludur, lakin security policy dəyişikliyi olduğu üçün Draft saxlanılıb və layihə sahibinin açıq təsdiqini gözləyir.
+- Açıq Draft PR #11 (`datasets/curriculum/`) və PR #12 (`data/curriculum_catalog/`) eyni e-Dərslik kataloqu mövzusunda fərqli data strukturları və TOC əhatəsi saxlayır. PR #11: 327 kart, 314 TOC çıxarışı, 18 orijinal draft nümunə; PR #12: 327 kart, 25 TOC qeydi, 626 başlıq. Hər ikisində rights status `review_required` qalır. Kanonik struktur seçimi və hüquqi icazə olmadan heç biri merge edilməyəcək.
+- Son tam CI sübutu kod dəyişikliklərindən sonra main commit `ec88f3f` üçün Python 3.11/3.12/3.13 backend və Node 22 frontend üzrə uğurludur. Sonrakı main commit-lər bu ledger yenilənənədək sənədləşmə-only dəyişikliklərdir.
+- Render-də son görünən live API/frontend deploy commit-i `f4fdf043` (2026-12-08) olub; bu, hazırkı main-dən geri qalır. Production DB Alembic version `b2c3d4e5f6a7`, main head `c8d9e0f1a2b3`-dür. Production deploy/migration aparılmayıb.
+- Render DB free plan-dadır və 2027-01-06 expiry göstərir; IP allowlist `0.0.0.0/0`-dır. Staging resursları aşkarlanmayıb. Bu infrastruktur məsələləri insan təsdiqi tələb edir.
+- Render service-level environment variable siyahısında `OPENAI_API_KEY` görünmür, lakin linked environment group dəyişənləri bu auditdə görünmədiyindən canlı AI statusu təsdiqlənməyib.
+- Real SMTP mailbox sınağı, backup/restore məşqi, production migration/deploy, secret dəyəri oxunması və real şagird məlumatı əməliyyatı aparılmayıb.
 
 CI uğuru təhlükəsizlik/hüquqi pilot təsdiqi demək deyil.
