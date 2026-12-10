@@ -42,7 +42,7 @@ Secret-lər repozitoriyaya, issue/PR mətninə, ekran görüntüsünə, terminal
 4. Miqrasiya əvvəl staging DB backup-dan sonra staging-də sınaqdan keçirilib.
 5. API health endpoint cavab verir.
 6. CORS yalnız gözlənilən frontend origin-ə icazə verir.
-7. SMTP verification, password reset və teacher invitation (əgər merge edilibsə) yalnız test mailbox-larında yoxlanıb.
+7. SMTP verification, password reset və teacher invitation axınları yalnız test mailbox-larında yoxlanıb.
 8. Admin bootstrap yalnız ilkin quraşdırma üçün və bir dəfə icra olunub.
 9. RBAC və cross-tenant mənfi testlər uğurludur.
 10. Audit, log redaksiyası, rate limit və rollback planı yoxlanıb.
