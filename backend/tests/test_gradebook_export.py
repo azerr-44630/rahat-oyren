@@ -16,6 +16,7 @@ from app.models import (
     ClassMember,
     Classroom,
     Organization,
+    OrganizationMembership,
     Submission,
     User,
 )
@@ -56,6 +57,14 @@ def test_teacher_gradebook_export_is_scoped_minimal_audited_and_csv_safe(tmp_pat
         )
         db.add_all([org, teacher, student])
         db.flush()
+        db.add(
+            OrganizationMembership(
+                organization_id=org.id,
+                user_id=teacher.id,
+                role="teacher",
+                is_active=True,
+            )
+        )
 
         classroom = Classroom(
             organization_id=org.id,
