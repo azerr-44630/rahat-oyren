@@ -1,27 +1,33 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
+import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import and_, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit_log
 from app.deps import (
     get_active_org_roles,
+    hash_password,
     get_active_organization,
     get_current_user,
     get_db,
     require_admin,
     require_org_role,
 )
-from app.models import AuditLog, Organization, OrganizationMembership, User
+from app.email_service import send_auth_email
+from app.models import AuthToken, AuditLog, Organization, OrganizationMembership, User
+from app.rate_limit import consume_rate_limit
 from app.schemas import (
     AuditLogRead,
     OrganizationCreate,
     OrganizationMembershipCreate,
     OrganizationMembershipRead,
     OrganizationRead,
+    TeacherInvitationCreate,
 )
 
 router = APIRouter(prefix="/api/v1/organizations", tags=["organizations"])
@@ -114,6 +120,202 @@ def get_organization(
             detail="Bu təşkilata giriş icazəniz yoxdur",
         )
     return org
+
+
+def _issue_teacher_invitation_token(db: Session, user: User) -> str:
+    now = datetime.now(timezone.utc)
+    db.execute(
+        update(AuthToken)
+        .where(
+            AuthToken.user_id == user.id,
+            AuthToken.purpose == "password_reset",
+            AuthToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    raw_token = secrets.token_urlsafe(32)
+    db.add(
+        AuthToken(
+            user_id=user.id,
+            purpose="password_reset",
+            token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            expires_at=now + timedelta(minutes=60),
+        )
+    )
+    return raw_token
+
+
+@router.post(
+    "/{organization_id}/teacher-invitations",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def invite_teacher(
+    organization_id: uuid.UUID,
+    payload: TeacherInvitationCreate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    require_org_role(organization_id, ("director",), current_user, db)
+    email = payload.email.strip().lower()
+    display_name = payload.display_name.strip()
+    if (
+        not email
+        or "@" not in email
+        or any(character.isspace() for character in email)
+        or not display_name
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Müəllim üçün düzgün e-poçt və ad daxil edin",
+        )
+
+    if not consume_rate_limit(
+        db,
+        scope="teacher_invitation:organization",
+        identity=str(organization_id),
+        limit=10,
+        window_seconds=60 * 60,
+    ) or not consume_rate_limit(
+        db,
+        scope="teacher_invitation:email",
+        identity=f"{organization_id}:{email}",
+        limit=3,
+        window_seconds=60 * 60,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Müəllim dəvəti limiti tamamlandı. Bir saat sonra yenidən cəhd edin.",
+            headers={"Retry-After": "3600"},
+        )
+
+    target_user = db.scalar(select(User).where(User.email == email))
+    if target_user is not None and (not target_user.is_active or target_user.role != "teacher"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu e-poçt artıq başqa tip və ya deaktiv hesabda istifadə olunur",
+        )
+
+    if target_user is not None:
+        active_membership = db.scalar(
+            select(OrganizationMembership).where(
+                OrganizationMembership.organization_id == organization_id,
+                OrganizationMembership.user_id == target_user.id,
+                OrganizationMembership.role == "teacher",
+                OrganizationMembership.is_active.is_(True),
+                OrganizationMembership.ended_at.is_(None),
+            )
+        )
+        if active_membership is not None:
+            pending_token = db.scalar(
+                select(AuthToken)
+                .where(
+                    AuthToken.user_id == target_user.id,
+                    AuthToken.purpose == "password_reset",
+                    AuthToken.used_at.is_(None),
+                )
+                .order_by(AuthToken.created_at.desc())
+                .limit(1)
+            )
+            if pending_token is None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Bu müəllim artıq təşkilatın aktiv üzvüdür",
+                )
+            raw_token = _issue_teacher_invitation_token(db, target_user)
+            record_audit_log(
+                db,
+                actor_id=current_user.id,
+                action="organization.teacher_invitation.resend",
+                target_type="organization_membership",
+                target_id=active_membership.id,
+                organization_id=organization_id,
+                details={"user_id": str(target_user.id)},
+            )
+            db.commit()
+            sender = getattr(request.app.state, "email_sender", send_auth_email)
+            try:
+                sender("teacher_invitation", target_user.email, target_user.display_name, raw_token)
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Dəvət məktubu göndərilmədi. E-poçt xidməti yoxlandıqdan sonra yenidən cəhd edin.",
+                ) from exc
+            return {"status": "invitation_resent", "message": "Müəllim dəvəti yenidən göndərildi."}
+
+        if target_user.email_verified:
+            membership = OrganizationMembership(
+                organization_id=organization_id,
+                user_id=target_user.id,
+                role="teacher",
+                is_active=True,
+            )
+            db.add(membership)
+            db.flush()
+            record_audit_log(
+                db,
+                actor_id=current_user.id,
+                action="organization_member.add",
+                target_type="organization_membership",
+                target_id=membership.id,
+                organization_id=organization_id,
+                details={"user_id": str(target_user.id), "role": "teacher"},
+            )
+            db.commit()
+            return {"status": "member_added", "message": "Mövcud müəllim təşkilata əlavə edildi."}
+    else:
+        target_user = User(
+            email=email,
+            display_name=display_name,
+            role="teacher",
+            password_hash=hash_password(secrets.token_urlsafe(48)),
+            email_verified=True,
+            is_active=True,
+        )
+        db.add(target_user)
+        db.flush()
+
+    # The invitation link is the email-ownership proof. The random initial
+    # password is unknown to the invitee; only the single-use reset token can
+    # establish the teacher's personal password.
+    target_user.email_verified = True
+    membership = OrganizationMembership(
+        organization_id=organization_id,
+        user_id=target_user.id,
+        role="teacher",
+        is_active=True,
+    )
+    db.add(membership)
+    db.flush()
+    raw_token = _issue_teacher_invitation_token(db, target_user)
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="organization.teacher_invitation.create",
+        target_type="organization_membership",
+        target_id=membership.id,
+        organization_id=organization_id,
+        details={"user_id": str(target_user.id)},
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Müəllim üzvlüyü artıq mövcuddur və ya paralel yaradılıb",
+        ) from exc
+
+    sender = getattr(request.app.state, "email_sender", send_auth_email)
+    try:
+        sender("teacher_invitation", target_user.email, target_user.display_name, raw_token)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Müəllim hesabı yaradıldı, lakin dəvət məktubu göndərilmədi. E-poçt xidməti yoxlandıqdan sonra dəvəti yenidən göndərin.",
+        ) from exc
+
+    return {"status": "invitation_sent", "message": "Müəllim dəvəti göndərildi."}
 
 
 @router.get("/{organization_id}/members", response_model=list[OrganizationMembershipRead])
