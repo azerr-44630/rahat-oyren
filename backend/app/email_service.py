@@ -28,7 +28,7 @@ def send_auth_email(kind: str, recipient: str, display_name: str, raw_token: str
         explanation = "Şifrəni yeniləmək üçün aşağıdakı keçiddən istifadə et."
     elif kind == "teacher_invitation":
         subject = "Rahat Öyrən — müəllim dəvəti"
-        query = urlencode({"reset_token": raw_token})
+        query = urlencode({"teacher_invite_token": raw_token})
         action = "Müəllim hesabını aktivləşdir"
         explanation = (
             "Məktəb rəhbərliyi səni Rahat Öyrənə müəllim kimi dəvət edib. "
