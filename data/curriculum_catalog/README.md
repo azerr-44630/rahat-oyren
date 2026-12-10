@@ -12,6 +12,7 @@ Dərslik kartlarını və mündəricat strukturunu vahid, mənbəyə bağlı for
 ## Fayllar
 
 - `inventory.az-ru.jsonl`: 1–11-ci siniflər üzrə AZE/RUS standart dərslik kartlarının inventarı.
+- `catalog.az-ru.jsonl`: sinif, dərslik adı və mündəricatı birləşdirən 327 sətirlik əsas JSONL görünüşü.
 - `catalog.az.jsonl`: ilkin, mənbədən çıxarılmış mündəricat nümunələri.
 - `coverage.az.json`: yoxlanmış portal filtr əhatəsi və hələ yoxlanmalı kateqoriyalar.
 - `schema/book_toc.schema.json`: hər kitab/mündəricat qeydi üçün JSON Schema.
