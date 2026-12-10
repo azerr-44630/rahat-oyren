@@ -445,7 +445,7 @@ class AuthToken(Base):
     __tablename__ = "auth_tokens"
     __table_args__ = (
         CheckConstraint(
-            "purpose IN ('email_verification', 'password_reset')",
+            "purpose IN ('email_verification', 'password_reset', 'teacher_invitation')",
             name="ck_auth_tokens_purpose",
         ),
     )
