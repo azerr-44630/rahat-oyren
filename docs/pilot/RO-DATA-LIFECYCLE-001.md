@@ -35,7 +35,7 @@ Pilotdan əvvəl hansı məlumatın toplandığını, niyə lazım olduğunu, ha
 - Şagird yaddaşı üçün GET/PATCH/DELETE endpoint-ləri mövcuddur; DELETE yaddaşı, öyrənmə hadisələrini, keyfiyyət qeydlərini və gündəlik sayğacları silir.
 - OpenAI Responses çağırışında store=false istifadə olunur. Bu, provayderin bütün abuse-monitoring retention mexanizmlərinin söndürüldüyünə dair zəmanət deyil.
 - OpenAI API inteqrasiyası bu iş paketinin əhatəsindən kənardadır və dəyişdirilmir.
-- Main branch-də SMTP vasitəsilə hesab təsdiqi və şifrə bərpası məktubları göndərilir. Müəllim dəvəti axını ayrıca Draft PR #15-də hazırlanır və hələ main-ə birləşdirilməyib. Məktubda tədris cavabı və şagird məlumatı daşınmamalıdır.
+- Main branch-də SMTP vasitəsilə hesab təsdiqi, şifrə bərpası və müəllim dəvəti məktubları göndərilə bilər (PR #15 birləşdirilib). Müəllim dəvəti tokeni yalnız e-poçt linki qəbul ediləndə hesabı təsdiqləyir. Məktubda tədris cavabı və şagird məlumatı daşınmamalıdır.
 
 ## 4. Mövcud çatışmazlıqlar
 
@@ -54,7 +54,7 @@ Pilotdan əvvəl hansı məlumatın toplandığını, niyə lazım olduğunu, ha
 - Şagirdlər üçün ictimai reytinq, davranış profili və psixoloji diaqnoz yaradılmır.
 - Analitika yalnız tədris məqsədi üçün zəruri, mümkün olduqda ümumiləşdirilmiş göstəricilərlə aparılır.
 - Audit qeydlərinə şifrə, token, tam cavab mətni və lazımsız şəxsi məlumat daxil edilmir.
-- CSV ixracı tətbiq olunarsa, yalnız səlahiyyətli müəllimə, sinif scope-u daxilində, minimal qiymət kitabçası sahələrini verməli; raw cavab mətni, e-poçt və hesab ID-si ixrac edilməməlidir.
+- Mövcud CSV gradebook ixracı yalnız sinif müəlliminə, sinif scope-u daxilində, minimal qiymət kitabçası sahələrini verir; raw cavab mətni, e-poçt və hesab ID-si ixrac edilmir. İxrac audit olunur və no-store qaydası ilə qaytarılır.
 
 ## 6. Retention qərarı — insan/hüquqi qapı
 
