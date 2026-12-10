@@ -28,7 +28,8 @@ def main() -> int:
         required = {"record_id","grade","language","book_title","portal_book_id","book_card_url","source_catalog_url","catalog_type","enrichment_filter","inventory_status","toc_status"}
         if not isinstance(row, dict) or required - row.keys():
             fail(f"line {line_no}: record missing required fields")
-        if not re.fullmatch(r"edarslik\\.portal\\.g(?:[1-9]|1[01])\\.(?:aze|rus)\\.\\d+", row["record_id"]):
+        parts = row["record_id"].split(".")
+        if len(parts) != 5 or parts[0] != "edarslik" or parts[1] != "portal" or not parts[2].startswith("g") or not parts[2][1:].isdigit() or not 1 <= int(parts[2][1:]) <= 11 or parts[3] not in {"aze", "rus"} or not parts[4].isdigit():
             fail(f"line {line_no}: invalid record_id")
         if row["record_id"] in seen:
             fail(f"line {line_no}: duplicate record_id {row['record_id']}")
