@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,6 +26,29 @@ def _extract_cors_origins(resolved_settings: Any) -> list[str]:
     if isinstance(raw_origins, str):
         return [item.strip() for item in raw_origins.split(",") if item.strip()]
     return [str(item).strip() for item in raw_origins if str(item).strip()]
+
+
+def _validate_cors_origins(settings: Any, origins: list[str]) -> list[str]:
+    environment = str(
+        getattr(settings, "app_env", getattr(settings, "environment", "development"))
+    ).strip().lower()
+    if environment in {"production", "prod"}:
+        if not origins:
+            raise RuntimeError("Production mühitində CORS_ORIGINS açıq şəkildə təyin edilməlidir")
+        for origin in origins:
+            parsed = urlsplit(origin)
+            if (
+                parsed.scheme != "https"
+                or not parsed.netloc
+                or parsed.path
+                or parsed.query
+                or parsed.fragment
+                or origin != f"https://{parsed.netloc}"
+            ):
+                raise RuntimeError(
+                    "Production CORS_ORIGINS yalnız dəqiq HTTPS origin-lərindən ibarət olmalıdır"
+                )
+    return origins
 
 
 def create_app(settings: Any | None = None) -> FastAPI:
@@ -56,14 +80,32 @@ def create_app(settings: Any | None = None) -> FastAPI:
     application.state.db_engine = db_engine
     application.state.session_factory = session_factory
 
-    origins = _extract_cors_origins(resolved_settings)
+    origins = _validate_cors_origins(
+        resolved_settings,
+        _extract_cors_origins(resolved_settings),
+    )
+
+    @application.middleware("http")
+    async def add_security_headers(request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=()",
+        )
+        if request.url.path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     if origins:
         application.add_middleware(
             CORSMiddleware,
             allow_origins=origins,
-            allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Accept", "Authorization", "Content-Type"],
         )
 
     @application.get("/")
