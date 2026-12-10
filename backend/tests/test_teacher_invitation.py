@@ -8,7 +8,7 @@ from app.config import Settings
 from app.db import Base
 from app.deps import create_access_token, hash_password
 from app.main import create_app
-from app.models import Organization, OrganizationMembership, User
+from app.models import AuditLog, Organization, OrganizationMembership, User
 import app.models  # noqa: F401
 
 
@@ -137,6 +137,13 @@ def test_director_can_invite_teacher_and_teacher_can_activate_account(invitation
         },
     )
     assert reused.status_code == 400
+    with client.app.state.session_factory() as db:
+        accepted_audit = db.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "organization.teacher_invitation.accept"
+            )
+        )
+        assert accepted_audit is not None
 
     login = client.post(
         "/api/v1/auth/login",
