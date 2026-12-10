@@ -31,6 +31,7 @@
 - Render layihəsində iki environment ID var, lakin mövcud API, frontend və DB resurslarının hamısı eyni environment ID-dədir; ayrıca staging resursları aşkarlanmayıb.
 - API service-də SMTP dəyişənlərinin adları mövcuddur, lakin dəyərləri oxunmayıb və real mailbox sınağı aparılmayıb.
 - API service-in environment variable siyahısında `OPENAI_API_KEY` yoxdur; mövcud kod bu halda live AI chat üçün 503 qaytarır. Bu iş paketində API açarı əlavə edilmir.
+- Production DB-də `alembic_version=b2c3d4e5f6a7`, main migration head isə `c8d9e0f1a2b3`-dür; DB `a8b9c0d1e2f3` və `c8d9e0f1a2b3` miqrasiyalarından geri qalır. Production deploy/migration backup və staging yoxlaması olmadan aparılmamalıdır.
 - Production health endpoint bu audit alətləri ilə müstəqil yoxlanmayıb; Render deploy statusu `live` olsa da, bu, tətbiqin bütün funksiyalarının işlədiyini sübut etmir.
 
 ## Pilotdan əvvəl açıq qalan texniki işlər
