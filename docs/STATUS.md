@@ -47,7 +47,7 @@
 - [ ] Frontend bearer token-in localStorage-də saxlanması üçün XSS threat-model baxışı; CSP və HttpOnly cookie alternativinin qərarlaşdırılması
 - [ ] Rahat AI üçün kurikulum-grounded qızıl test dəsti və müəllim review/eskalasiya workflow-u
 - [ ] Sintetik təhlükəsizlik test matrisinin tam icrası və model davranışının ayrıca qiymətləndirilməsi (prompt composition testləri təkbaşına davranış sübutu deyil)
-- [ ] 20 müəllim müsahibəsi və vaxt ölçməsi
+- [ ] 20 müəllim müsahibəsi və vaxt ölçməsi (RO-TEACHER-INTERVIEW-001 aləti hazırdır; müsahibələr hələ keçirilməyib)
 - [ ] 5 müəllim / 2 həftəlik pilot protokolunun icrası
 
 ## İnsan və hüquqi təsdiq tələb edən qapılar
