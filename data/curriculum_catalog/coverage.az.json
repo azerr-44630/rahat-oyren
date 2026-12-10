@@ -169,5 +169,23 @@
       "count": 47,
       "scope": "Peşə təhsili üzrə dərsliklər; separate vocational category, not assumed to be grades 1-11"
     }
+  },
+  "toc_extraction_progress": {
+    "source_records": 25,
+    "sections": 93,
+    "topic_headings": 626,
+    "matched_inventory_records": 15,
+    "inventory_records_pending": 312,
+    "status": "partial_only_not_training_data"
+  },
+  "reader_link_checks": {
+    "verified_sample_book_ids": [
+      "413",
+      "539",
+      "276",
+      "283"
+    ],
+    "status": "sample_verified_not_all_327",
+    "note": "Book card to online reader links were checked for representative grade/language samples; individual verification for all inventory cards remains pending."
   }
 }
