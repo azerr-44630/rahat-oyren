@@ -90,7 +90,7 @@ Rahat Öyrəni məhdud, könüllü, müəllim nəzarətli və ölçülə bilən 
 ### WP-5 — Kurikulum və tədris məlumatlarının idarə edilməsi
 - RO-DATA-001 v1.0 kilidini, schema, provenance, versiya və keyfiyyət yoxlamasını qoruyaraq audit et.
 - e-Dərslik metadata kataloqunu dərslik mətnindən ayır; hüquq statusu review_required olduqda bulk extraction və training istifadəsini blokla.
-- 1–4-cü sinif Azərbaycan dili və riyaziyyat üzrə pilot kontentinin dəqiq sərhədini təsdiqlə; hazırkı təsdiqlənmiş dataset yalnız Azərbaycan dili riyaziyyatı 1–4-cü sinif kimi qeyd edilibsə, Azərbaycan dili fənnini təsdiqlənmiş kimi təqdim etmə.
+- RO-DATA-001 v1.0 üzrə təsdiqlənmiş pilot əhatəsi 1–4-cü sinif riyaziyyatıdır və material Azərbaycan dilindədir; başqa fənn və sinifləri təsdiqlənmiş kimi təqdim etmə.
 - Orijinal müəllim materialları üçün mənbə, müəllif, icazə, sinif, fənn, mövzu, yoxlayan müəllim və versiya sahələri müəyyən et.
 - Qızıl test dəsti və müəllim təsdiq meyarları hazırla.
 
