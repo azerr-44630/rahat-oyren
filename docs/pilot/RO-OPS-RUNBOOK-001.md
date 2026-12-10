@@ -107,6 +107,7 @@ Loglarda şifrə, token, tam şagird cavabı və lazımsız şəxsi məlumat olm
 ## 9. Render auditindən aşkarlanan konkret qapılar
 
 1. Production DB IP allowlist `0.0.0.0/0`-dan yalnız backend üçün tələb olunan etibarlı mənbələrə daraldılmalıdır; bu, hosting şəbəkə təhlükəsizliyi dəyişikliyidir və səlahiyyətli operator təsdiqi tələb edir.
+2. Production DB `alembic_version` dəyəri `b2c3d4e5f6a7`, main head isə `c8d9e0f1a2b3`-dür. Tətbiq start command-i `alembic upgrade head` icra etdiyindən növbəti deploy bu iki migration-u tətbiq edəcək. Əvvəl backup və ayrıca staging migration/restore məşqi aparılmalı, sonra production migration ayrıca təsdiqlənməlidir.
 2. Free Postgres `expiresAt=2027-01-06T12:28:59Z` göstərir. Davamlı pilot üçün DB planı və xərc təsdiqi verilməlidir.
 3. Ayrı staging API, frontend və DB yaradılmalıdır; staging yalnız sintetik məlumatla işləməlidir.
 4. Main branch-in hazırkı kodu ilə Render-də son live deploy arasındakı fərq nəzərdən keçirilməli, production deploy ayrıca təsdiqlənməlidir.
