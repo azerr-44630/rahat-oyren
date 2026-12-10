@@ -1,0 +1,55 @@
+# RO-CURRICULUM-DATASET-PLAN-001
+
+- Versiya: 0.1
+- Tarix: 2026-12-10
+- Status: icra olunur
+- Rəhbər qərarı: əvvəlcə dataset və keyfiyyət infrastrukturu; API məsələsi ən sonda.
+- Hədəf model ailəsi: istifadəçi tərəfindən seçilmiş Qwen 2.7B; dəqiq checkpoint və uyğunluq ayrıca təsdiqlənəcək.
+
+## Məqsəd
+
+e-Dərslik portalında 1–11-ci siniflər üçün mövcud dərsliklərin mənbəyə bağlı inventarını yaratmaq, mündəricatları hüquqi cəhətdən icazəli həcmdə strukturlaşdırmaq və Rahat Öyrən üçün gələcək RAG/təlim materialı hazırlığına zəmin qurmaq.
+
+## İş ardıcıllığı və qərar qapıları
+
+1. **Repo və mövcud qərarların qorunması** — RO-DATA-001 v1.0 dəyişdirilmir; bu iş ayrıca RO-CURRICULUM-CATALOG xəttidir. Tamamlandı.
+2. **Portalın filtr xəritəsi** — sinif 1–11, AZE/RUS, dərslik növləri, zəngin/digər filtrlər və fənlər qeydə alınır. Standart dərslik filtrləri təsdiqləndi; digər növlər və zəngin filtrlər açıqdır.
+3. **Standart dərslik inventarı** — book_type_id=1, AZE/RUS, sinif 1–11, fənn filtri boş saxlanılmaqla portal kitab kartları toplanır. Hazırkı nəticə: 327 kart (195 AZE, 132 RUS).
+4. **Kart/oxuyucu əlaqəsinin yoxlanması** — kitab kartından oxuyucu URL-si müəyyənləşdirilir; nümunə kitablar üzrə əlaqə təsdiqlənib. Hər kart üçün fərdi yoxlama davam etməlidir.
+5. **Mündəricat çıxarılması** — kitab, nəşr və hissə ayrı qeyd olunur; natamam məlumat `partial`, açılmayan məlumat `reader_unavailable` kimi saxlanılır. Hazırda 22 nümunə TOC qeydi var, onlardan 12-si hazırkı inventar ID-ləri ilə uyğun gəlir.
+6. **Hüquq qapısı** — portalda oxuma/yükləmə imkanı GitHub-da yenidən yayım və model təlimi icazəsi demək deyil. Tam mündəricatların və dərslik mətnlərinin saxlanması/model təlimi üçün hüquqi əsas təsdiqlənmədən geniş mətn korpusu yayımlanmır.
+7. **Dataset bölünməsi** — katalog metadata/TOC JSONL və sonradan müəllim tərəfindən yoxlanmış təlim nümunələri ayrıca saxlanılır. Kataloq qeydləri öz-özlüyündə Qwen təlim nümunəsi deyil.
+8. **Keyfiyyət yoxlaması** — schema, unikal ID, grade, language, source URL, kitab ID-si, təkrar və completeness statusları CI-da yoxlanılır. Hazırda inventar və TOC JSONL validatorları CI-da uğurla keçir.
+9. **Mövzu üzrə təlim materialı** — hüquqi icazə və mənbə yoxlamasından sonra hər mövzu üçün izah, nümunə, asan/orta/çətin çalışma, transfer və səhv-anlama tapşırıqları ayrıca hazırlanır.
+10. **Qwen hazırlığı** — dataset hazır olduqdan sonra dəqiq Qwen 2.7B checkpoint, tokenizer, lisenziya, VRAM/RAM, quantization və təlim mühiti yoxlanılır; train/validation/test bölünməsi və müəllim təsdiqi aparılır.
+11. **API mərhələsi** — yalnız dataset, keyfiyyət, model uyğunluğu və təhlükəsizlik hazır olduqdan sonra API/servis inteqrasiyası müzakirə edilir.
+
+## Cari ölçülər
+
+- Standart Dərslik kartları: 327.
+- AZE: 195.
+- RUS: 132.
+- Əhatə olunan siniflər: 1–11.
+- Mündəricat nümunə qeydləri: 22.
+- Mündəricat qeydləri ilə eyni portal ID-si olan inventar kartları: 12.
+- Hüquq statusu: review_required.
+- API inteqrasiyası: başlanmayıb.
+
+## Qadağalar və keyfiyyət qaydaları
+
+- Portalda görünməyən kitab, mövzu və ya nəşr uydurulmur.
+- Eyni fənn/sinif üzrə fərqli ID və hissələr birləşdirilmir.
+- Natamam mündəricat tam kimi işarələnmir.
+- Uşaq şəxsi məlumatı dataset-ə daxil edilmir.
+- RO-DATA-001 v1.0 səssizcə dəyişdirilmir.
+- Mündəricat kataloqu model təlim dataset-i kimi təqdim edilmir.
+- API inteqrasiyası bu mərhələdə edilmir.
+
+## Növbəti addımlar
+
+1. Portalın Metodik, Sinifdənxaric oxu və Peşə təhsili üzrə dərslik növlərini, həmçinin Zəngin/Digər filtrlərini ayrıca inventarlaşdırmaq.
+2. 327 standart dərslik kartının hər birini reader URL-si ilə tutuşdurmaq.
+3. Mündəricatları hüquqi çərçivədə toplamaq və bütün 327 qeydin TOC statusunu yeniləmək.
+4. 1–11 siniflər üzrə fənn/nəşr/hissə boşluqlarını bağlamaq.
+5. Müəllim yoxlaması və dataset split planını hazırlamaq.
+6. Qwen 2.7B checkpoint və mühit uyğunluğunu API-dən əvvəl yoxlamaq.
