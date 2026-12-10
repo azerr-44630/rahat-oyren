@@ -11,7 +11,10 @@
 - Backend start əmri Alembic miqrasiyasını tətbiq etdikdən sonra Uvicorn-u başladır.
 - Health check: /health.
 - GitHub Actions: Python 3.11/3.12/3.13 backend testləri PostgreSQL 16 ilə; Node 22 frontend build.
-- Hazırda staging mühiti ayrıca təsdiqlənməyib; production deployment bu hazırlıq işi çərçivəsində aparılmayıb.
+- Render-də API, frontend və PostgreSQL resursları mövcuddur. Son görünən live deploy 2026-12-08 tarixli `f4fdf043` commit-idir; hazırkı `main` daha yenidir. Bu hazırlıq işi çərçivəsində production deploy aparılmayıb.
+- Mövcud resursların hamısı eyni Render environment ID-dədir; ayrıca staging API/frontend/DB aşkarlanmayıb.
+- Render Postgres free plan-dadır və 2027-01-06 tarixində bitmə/expiry göstərir. DB IP allowlist `0.0.0.0/0`-dır; real pilotdan əvvəl məhdudlaşdırılmalı və plan/expiry qərarı verilməlidir.
+- API environment variable adları arasında SMTP konfiqurasiya sahələri mövcuddur, lakin onların dəyərləri və real e-poçt göndərişi yoxlanılmayıb. `OPENAI_API_KEY` adı görünmür; live AI chat aktiv deyil.
 
 ## 2. Mühitlərin ayrılması
 
@@ -101,7 +104,16 @@ Minimum monitorinq:
 
 Loglarda şifrə, token, tam şagird cavabı və lazımsız şəxsi məlumat olmamalıdır.
 
-## 9. Açıq qərarlar
+## 9. Render auditindən aşkarlanan konkret qapılar
+
+1. Production DB IP allowlist `0.0.0.0/0`-dan yalnız backend üçün tələb olunan etibarlı mənbələrə daraldılmalıdır; bu, hosting şəbəkə təhlükəsizliyi dəyişikliyidir və səlahiyyətli operator təsdiqi tələb edir.
+2. Free Postgres `expiresAt=2027-01-06T12:28:59Z` göstərir. Davamlı pilot üçün DB planı və xərc təsdiqi verilməlidir.
+3. Ayrı staging API, frontend və DB yaradılmalıdır; staging yalnız sintetik məlumatla işləməlidir.
+4. Main branch-in hazırkı kodu ilə Render-də son live deploy arasındakı fərq nəzərdən keçirilməli, production deploy ayrıca təsdiqlənməlidir.
+5. SMTP secret dəyərləri dashboard-da yoxlanmalı və yalnız test mailbox-ları ilə sınaqdan keçirilməlidir.
+6. `OPENAI_API_KEY` yoxdur; bu, mövcud inteqrasiya sərhədinə görə bu iş paketində dəyişdirilmir.
+
+## 10. Açıq qərarlar
 
 - Staging host və DB yaradılması;
 - backup schedule və retention müddəti;
