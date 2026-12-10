@@ -29,6 +29,8 @@ The repository includes a staged pilot plan and operational/safeguarding documen
 - docs/pilot/RO-PILOT-EVALUATION-001.md
 - docs/pilot/RO-OPS-RUNBOOK-001.md
 - docs/pilot/RO-AI-SAFETY-EVAL-001.md
+- docs/pilot/RO-TEACHER-QUICKSTART-001.md
+- docs/pilot/RO-SUPPORT-PLAYBOOK-001.md
 
 A synthetic technical dry run is possible. A real child pilot is **not approved** until legal review, school and parent/guardian consent, data-retention controls, provider data-transfer review, curriculum validation, teacher review workflow, and incident response are complete. See docs/STATUS.md for current blockers.
 
