@@ -27,6 +27,8 @@
 
 - API və frontend Render-də `main` branch-ə bağlıdır; `autoDeploy=checksPass` aktivdir. Son görünən live deploy hər iki servisdə 2026-12-08 tarixli `f4fdf043` commit-idir.
 - Render Postgres free plan-dadır, `expiresAt=2027-01-06T12:28:59Z`; bu, uzunmüddətli pilot üçün dayanıqlı deyil.
+- Workspace-də artıq bir Free Postgres DB var; Render hər workspace üçün yalnız bir aktiv Free Postgres DB icazə verir. Free web service SMTP portları 25/465/587-yə çıxış edə bilmir. Buna görə teacher invitation/verification e-poçt sınağı və ayrıca staging DB üçün paid API + paid Postgres planı lazımdır.
+- Paid staging Blueprint PR #30-da hazırlanıb, lakin Render `need_payment_info` qaytardığı üçün planlaşdırma dayanıb; payment/billing məlumatı və xərc təsdiqi olmadan resurs yaradılmayıb. PR #29-dakı free variant hazırkı workspace üçün tətbiq edilə bilən deyil.
 - DB IP allowlist `0.0.0.0/0` göstərir. Bu, DB şəbəkə girişinin bütün IP-lərdən mümkün olması deməkdir; pilotdan əvvəl məhdudlaşdırılmalıdır.
 - Render layihəsində iki environment ID var, lakin mövcud API, frontend və DB resurslarının hamısı eyni environment ID-dədir; ayrıca staging resursları aşkarlanmayıb.
 - API service-də SMTP dəyişənlərinin adları mövcuddur, lakin dəyərləri oxunmayıb və real mailbox sınağı aparılmayıb.
@@ -37,7 +39,7 @@
 ## Pilotdan əvvəl açıq qalan texniki işlər
 
 - [ ] Real SMTP mailbox sınaqları: verification, password reset və teacher invitation
-- [ ] Staging mühiti və ayrıca staging DB
+- [ ] Staging mühiti və ayrıca staging DB (Render free-tier məhdudiyyətlərinə görə paid staging tələb olunur)
 - [ ] Backup/restore məşqi və təsdiqlənmiş retention müddəti
 - [ ] Məlumat ixracı, hesab silinməsi və istifadəçi/valideyn sorğularının tam lifecycle prosesi
 - [ ] Log redaksiyası, monitorinq və real dayandırma/rollback məşqi
