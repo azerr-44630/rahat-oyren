@@ -26,6 +26,7 @@
 ## Render mühitinin faktiki auditi — 2026-12-10
 
 - API və frontend Render-də `main` branch-ə bağlıdır; `autoDeploy=checksPass` aktivdir. Son görünən live deploy hər iki servisdə 2026-12-08 tarixli `f4fdf043` commit-idir.
+- Mövcud API web service `free` plandadır; Render free web service 15 dəqiqə boş qaldıqda spin-down edir və növbəti sorğuda təxminən 1 dəqiqə cold-start ola bilər. Free service SMTP portları 25/465/587-yə çıxış edə bilmir; faktiki SMTP_PORT dəyəri bu auditdə oxunmayıb.
 - Render Postgres free plan-dadır, `expiresAt=2027-01-06T12:28:59Z`; bu, uzunmüddətli pilot üçün dayanıqlı deyil.
 - Workspace-də artıq bir Free Postgres DB var; Render hər workspace üçün yalnız bir aktiv Free Postgres DB icazə verir. Free web service SMTP portları 25/465/587-yə çıxış edə bilmir. Buna görə teacher invitation/verification e-poçt sınağı və ayrıca staging DB üçün paid API + paid Postgres planı lazımdır.
 - Paid staging Blueprint PR #30-da hazırlanıb, lakin Render `need_payment_info` qaytardığı üçün planlaşdırma dayanıb; payment/billing məlumatı və xərc təsdiqi olmadan resurs yaradılmayıb. PR #29-dakı free variant hazırkı workspace üçün tətbiq edilə bilən deyil.
