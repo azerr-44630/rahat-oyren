@@ -125,7 +125,7 @@
       "status": "catalog_cards_captured"
     }
   },
-  "note": "These counts are exact card counts parsed from the portal HTML for the listed filter combinations on 2026-12-10. They are not the total of all possible portal categories because other book types and enriched filters remain to be enumerated.",
+  "note": "These counts are exact card counts parsed from the portal HTML for the listed filter combinations on 2026-12-10. They are not the total of all possible portal categories because other book types and enriched filters remain to be enumerated. Book type 2 and 3 returned no cards in the unfiltered public query; book type 4 returned 47 vocational titles and is tracked separately from grades 1–11 general-school textbooks.",
   "inventory_scope": "book_type_id=1 (Dərslik), enriched filter left blank/unfiltered, section_id=1 (AZE) and section_id=2 (RUS), course_id left blank/unfiltered, grades 1-11.",
   "inventory_total": {
     "AZE": 195,
@@ -150,6 +150,24 @@
     "enriched=2": {
       "card_count": 327,
       "note": "The result set matches the 327 standard AZE/RUS inventory cards."
+    }
+  },
+  "book_type_checks": {
+    "book_type_id=1": {
+      "count": 327,
+      "scope": "grades 1-11; AZE/RUS; standard textbook filter"
+    },
+    "book_type_id=2": {
+      "count": 0,
+      "scope": "Metodik; no cards returned by unfiltered public query"
+    },
+    "book_type_id=3": {
+      "count": 0,
+      "scope": "Sinifdənxaric oxu; no cards returned by unfiltered public query"
+    },
+    "book_type_id=4": {
+      "count": 47,
+      "scope": "Peşə təhsili üzrə dərsliklər; separate vocational category, not assumed to be grades 1-11"
     }
   }
 }
