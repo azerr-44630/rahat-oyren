@@ -14,6 +14,10 @@
 - Render-də API, frontend və PostgreSQL resursları mövcuddur. Son görünən live deploy 2026-12-08 tarixli `f4fdf043` commit-idir; hazırkı `main` daha yenidir. Bu hazırlıq işi çərçivəsində production deploy aparılmayıb.
 - Mövcud resursların hamısı eyni Render environment ID-dədir; ayrıca staging API/frontend/DB aşkarlanmayıb.
 - Render Postgres free plan-dadır və 2027-01-06 tarixində bitmə/expiry göstərir. DB IP allowlist `0.0.0.0/0`-dır; real pilotdan əvvəl məhdudlaşdırılmalı və plan/expiry qərarı verilməlidir.
+- Render workspace-də artıq bir Free Postgres DB var; Render bir workspace üçün yalnız bir aktiv Free Postgres DB-yə icazə verir. Free web service-lər SMTP portları 25, 465 və 587-yə outbound bağlantı qura bilmir; Free Postgres 30 gündən sonra expire olur və managed backup dəstəyi yoxdur. Buna görə teacher mail workflow-u və restore sınağı üçün free staging uyğun deyil.
+- PR #29-da private-only DB və auto-deploy-off ilə free staging blueprint planlaşdırılıb, lakin workspace DB limiti və SMTP məhdudiyyəti səbəbindən tətbiq edilməməlidir. Blueprint autoSync=false-dir; heç bir resurs yaradılmayıb.
+- PR #30-da paid API (`0.5c-512mb`) və paid Postgres (`0.1c-256mb`), private-only DB və auto-deploy-off ilə staging blueprint hazırlanıb. Render planı hər iki paid resurs üçün `need_payment_info` qaytardı; heç bir resurs yaradılmayıb. Payment method/billing və xərclər üçün layihə sahibinin təsdiqi tələb olunur.
+- Rəsmi Render məhdudiyyətləri: https://render.com/docs/free
 - API environment variable adları arasında SMTP konfiqurasiya sahələri mövcuddur, lakin onların dəyərləri və real e-poçt göndərişi yoxlanılmayıb. Birbaşa service variable siyahısında `OPENAI_API_KEY` görünmür; linked environment group dəyişənləri bu auditdə görünmədiyindən canlı AI statusu təsdiqlənməyib.
 
 ## 2. Mühitlərin ayrılması
