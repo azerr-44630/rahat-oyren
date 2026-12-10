@@ -36,3 +36,7 @@ Bu ilkin versiyada yalnız axtarış indeksində görünən və mənbə URL-i m�
 ## Mövcud RO-DATA-001 ilə sərhəd
 
 Bu katalog RO-DATA-001 v1.0-ı dəyişmir. RO-DATA-001-in 1–4-cü sinif Azərbaycan dili riyaziyyat təlim nümunələri ayrıca, kilidli dataset olaraq qalır. Kataloqdan sonradan seçiləcək materiallar ayrıca hüquqi və pedaqoji yoxlamadan keçmədən model təliminə daxil edilməməlidir.
+
+## İcra planı
+
+Ümumi mərhələlər, hüquq qapısı, Qwen 2.7B hazırlığı və API-nin son mərhələyə saxlanması `docs/ai/RO-CURRICULUM-DATASET-PLAN-001.md` sənədində izlənir.
