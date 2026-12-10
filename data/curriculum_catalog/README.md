@@ -1,6 +1,6 @@
 # RO-CURRICULUM-CATALOG-001 — e-Dərslik kataloqu
 
-- Versiya: 0.1.1
+- Versiya: 0.1.2
 - Status: ilkin mənbə indeksidir; tam mündəricat kataloqu və təlim dataset-i deyil.
 - Əhatə hədəfi: e-Dərslik portalında mövcud olan 1–11-ci sinif dərslikləri, dillər, fənlər, nəşrlər və hissələr.
 - Mənbə: https://www.e-derslik.edu.az/portal/
@@ -32,11 +32,11 @@ Dərslik kartlarını və mənbədən yoxlanmış mündəricat strukturunu vahid
 
 ### Mündəricat
 
-- Mənbə qeydləri: **22**.
-- Bölmə başlıqları: **74**.
-- Mövzu başlıqları: **459**.
-- Cari 327 kartdan mündəricat nümunələri ilə eyni portal kitab ID-si olanlar: **12**.
-- Birləşdirilmiş görünüşdə statuslar: **12 `extracted_partial`**, **315 `not_yet_extracted`**.
+- Mənbə qeydləri: **25**.
+- Bölmə başlıqları: **93**.
+- Mövzu başlıqları: **626**.
+- Cari 327 kartdan mündəricat nümunələri ilə eyni portal kitab ID-si olanlar: **15**.
+- Birləşdirilmiş görünüşdə statuslar: **15 `extracted_partial`**, **312 `not_yet_extracted`**.
 - Mündəricat qeydlərinin bir qismi inventardakı hazırkı kitab ID-ləri ilə uyğun gəlməyən köhnə/nəşr variantlarıdır; onlar ayrıca saxlanılır və səssizcə cari nəşrə bağlanmır.
 - Hazırda heç bir qeyd `extracted_complete` kimi təqdim edilmir.
 
@@ -58,7 +58,7 @@ Portalın FAQ səhifəsi dərsliklərin portalda onlayn oxunmasını və fərdi 
 
 327 kart yalnız göstərilən standart dərslik filtri üçün ilkin inventardır. Metodik və sinifdənxaric oxu filtrləri açıq sorğuda nəticə qaytarmayıb; peşə təhsili kateqoriyasında 47 ayrıca başlıq müşahidə olunub və onlar ümumi 1–11 sinif inventarına qatılmayıb. Zəngin/Digər filtrləri ayrıca yoxlanıb; onların nəticələri `coverage.az.json` faylında qeyd olunur.
 
-Bu rəqəmlər tam mündəricat əhatəsi demək deyil. 327 kartın 315-də mündəricat hələ çıxarılmayıb. Kitab kartı–oxuyucu əlaqəsi, nəşr uyğunluğu və mündəricatın tamlığı hər kitab üçün ayrıca yoxlanmalıdır.
+Bu rəqəmlər tam mündəricat əhatəsi demək deyil. 327 kartın 312-də mündəricat hələ çıxarılmayıb. Kitab kartı–oxuyucu əlaqəsi bu mərhələdə 413, 539, 276 və 283 ID-li nümunələrdə yoxlanıb; bütün 327 kart üçün fərdi yoxlama hələ tamamlanmayıb. Nəşr uyğunluğu və mündəricatın tamlığı hər kitab üçün ayrıca yoxlanmalıdır.
 
 ## Mövcud RO-DATA-001 ilə sərhəd
 
