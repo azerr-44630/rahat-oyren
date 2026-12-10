@@ -4,14 +4,19 @@ import { apiRequest, setToken } from './api';
 export default function AuthView({ onAuthenticated }) {
   const initialParams = new URLSearchParams(window.location.hash.slice(1));
   const [mode, setMode] = useState(
-    initialParams.get('reset_token')
-      ? 'reset'
-      : initialParams.get('verify_token')
-        ? 'verify'
-        : 'login'
+    initialParams.get('teacher_invite_token')
+      ? 'invite'
+      : initialParams.get('reset_token')
+        ? 'reset'
+        : initialParams.get('verify_token')
+          ? 'verify'
+          : 'login'
   );
   const [verificationToken] = useState(initialParams.get('verify_token') || '');
   const [resetToken, setResetToken] = useState(initialParams.get('reset_token') || '');
+  const [teacherInviteToken, setTeacherInviteToken] = useState(
+    initialParams.get('teacher_invite_token') || ''
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -77,6 +82,19 @@ export default function AuthView({ onAuthenticated }) {
         return;
       }
 
+      if (mode === 'invite') {
+        const result = await apiRequest('/api/v1/auth/accept-teacher-invitation', {
+          method: 'POST',
+          body: { token: teacherInviteToken, new_password: password },
+        });
+        setMessage(result.message);
+        setPassword('');
+        setTeacherInviteToken('');
+        setMode('login');
+        window.history.replaceState({}, '', window.location.pathname);
+        return;
+      }
+
       if (mode === 'reset') {
         const result = await apiRequest('/api/v1/auth/reset-password', {
           method: 'POST',
@@ -127,7 +145,7 @@ export default function AuthView({ onAuthenticated }) {
       <p className="muted">API statusu: {health}</p>
 
       <section className="card">
-        {mode !== 'reset' && mode !== 'verify' && (
+        {mode !== 'reset' && mode !== 'verify' && mode !== 'invite' && (
           <div className="tabs">
             <button
               type="button"
@@ -178,9 +196,9 @@ export default function AuthView({ onAuthenticated }) {
               </label>
             )}
 
-            {(mode === 'login' || mode === 'register' || mode === 'reset') && (
+            {(mode === 'login' || mode === 'register' || mode === 'reset' || mode === 'invite') && (
               <label className="field">
-                <span>{mode === 'reset' ? 'Yeni şifrə' : 'Şifrə'}</span>
+                <span>{mode === 'reset' || mode === 'invite' ? 'Yeni şifrə' : 'Şifrə'}</span>
                 <input
                   type="password"
                   required
@@ -201,7 +219,9 @@ export default function AuthView({ onAuthenticated }) {
                     ? 'Bərpa linki göndər'
                     : mode === 'reset'
                       ? 'Şifrəni yenilə'
-                      : 'Daxil ol'}
+                      : mode === 'invite'
+                        ? 'Dəvəti qəbul et'
+                        : 'Daxil ol'}
             </button>
           </form>
         )}
@@ -222,8 +242,13 @@ export default function AuthView({ onAuthenticated }) {
           </div>
         )}
 
-        {(mode === 'forgot' || mode === 'reset') && (
-          <button type="button" className="btn-ghost" onClick={() => { setMode('login'); setResetToken(''); }}>
+        {(mode === 'forgot' || mode === 'reset' || mode === 'invite') && (
+          <button type="button" className="btn-ghost" onClick={() => {
+            setMode('login');
+            setResetToken('');
+            setTeacherInviteToken('');
+            window.history.replaceState({}, '', window.location.pathname);
+          }}>
             Girişə qayıt
           </button>
         )}

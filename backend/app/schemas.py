@@ -67,6 +67,11 @@ class OrganizationMembershipCreate(BaseModel):
     role: Literal["director", "deputy", "teacher", "student"]
 
 
+class TeacherInvitationCreate(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    display_name: str = Field(min_length=1, max_length=120)
+
+
 class OrganizationMembershipRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -252,6 +257,11 @@ class AuthTokenRequest(BaseModel):
 
 
 class PasswordResetRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class TeacherInvitationAccept(BaseModel):
     token: str = Field(min_length=20, max_length=256)
     new_password: str = Field(min_length=8, max_length=128)
 

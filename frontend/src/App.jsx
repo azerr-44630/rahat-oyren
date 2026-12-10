@@ -106,6 +106,8 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
   const [members, setMembers] = useState([]);
   const [memberUserId, setMemberUserId] = useState('');
   const [memberRole, setMemberRole] = useState('teacher');
+  const [teacherInviteName, setTeacherInviteName] = useState('');
+  const [teacherInviteEmail, setTeacherInviteEmail] = useState('');
   const [canManageMembers, setCanManageMembers] = useState(false);
 
   const loadMembers = useCallback(async () => {
@@ -154,6 +156,29 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
       });
       setMemberUserId('');
       notify('Üzvlük əlavə edildi', 'ok');
+      await loadMembers();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleInviteTeacher(e) {
+    e.preventDefault();
+    if (!activeOrgId) return;
+    try {
+      const result = await apiRequest(
+        `/api/v1/organizations/${activeOrgId}/teacher-invitations`,
+        {
+          method: 'POST',
+          body: {
+            email: teacherInviteEmail.trim(),
+            display_name: teacherInviteName.trim(),
+          },
+        },
+      );
+      setTeacherInviteName('');
+      setTeacherInviteEmail('');
+      notify(result.message || 'Müəllim dəvəti göndərildi', 'ok');
       await loadMembers();
     } catch (err) {
       notify(err.message, 'error');
@@ -223,6 +248,27 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
       {activeOrgId && canManageMembers && (
         <section className="card">
           <h3>Təşkilat Üzvləri</h3>
+          {(user.role === 'admin' || members.some((m) => m.user_id === user.id && m.role === 'director')) && (
+            <form onSubmit={handleInviteTeacher} className="stack">
+              <strong>Müəllim dəvət et</strong>
+              <p className="muted small">Müəllimə təhlükəsiz dəvət linki göndəriləcək. O, link vasitəsilə öz şifrəsini təyin edəcək.</p>
+              <input
+                required
+                type="text"
+                value={teacherInviteName}
+                onChange={(e) => setTeacherInviteName(e.target.value)}
+                placeholder="Müəllimin adı və soyadı"
+              />
+              <input
+                required
+                type="email"
+                value={teacherInviteEmail}
+                onChange={(e) => setTeacherInviteEmail(e.target.value)}
+                placeholder="Müəllimin e-poçtu"
+              />
+              <button type="submit" className="btn-primary">Dəvət göndər</button>
+            </form>
+          )}
           <form onSubmit={handleAddMember} className="inline-form">
             <UserPicker
               value={memberUserId}

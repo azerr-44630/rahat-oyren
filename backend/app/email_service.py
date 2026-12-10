@@ -26,6 +26,14 @@ def send_auth_email(kind: str, recipient: str, display_name: str, raw_token: str
         query = urlencode({"reset_token": raw_token})
         action = "Şifrəni yenilə"
         explanation = "Şifrəni yeniləmək üçün aşağıdakı keçiddən istifadə et."
+    elif kind == "teacher_invitation":
+        subject = "Rahat Öyrən — müəllim dəvəti"
+        query = urlencode({"teacher_invite_token": raw_token})
+        action = "Müəllim hesabını aktivləşdir"
+        explanation = (
+            "Məktəb rəhbərliyi səni Rahat Öyrənə müəllim kimi dəvət edib. "
+            "Hesabını aktivləşdirmək üçün təhlükəsiz keçiddə şəxsi şifrəni təyin et."
+        )
     else:
         raise ValueError("Naməlum e-poçt əməliyyatı")
 

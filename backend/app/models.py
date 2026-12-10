@@ -440,12 +440,12 @@ class OrganizationDocument(Base):
 
 
 class AuthToken(Base):
-    """Hashed, single-use email verification and password reset tokens."""
+    """Hashed, single-use email verification, password reset and teacher invitation tokens."""
 
     __tablename__ = "auth_tokens"
     __table_args__ = (
         CheckConstraint(
-            "purpose IN ('email_verification', 'password_reset')",
+            "purpose IN ('email_verification', 'password_reset', 'teacher_invitation')",
             name="ck_auth_tokens_purpose",
         ),
     )
