@@ -48,6 +48,67 @@ def test_resend_provider_sends_auth_email_over_https(monkeypatch):
     assert "verify_token=token-value" in captured["payload"]["html"]
 
 
+def test_resend_provider_uses_its_own_sender_fallback(monkeypatch):
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        return _FakeResponse()
+
+    monkeypatch.setenv("EMAIL_PROVIDER", "resend")
+    monkeypatch.setenv("RESEND_API_KEY", "test-resend-key")
+    monkeypatch.delenv("EMAIL_FROM_ADDRESS", raising=False)
+    monkeypatch.setenv("RESEND_FROM_EMAIL", "resend@example.com")
+    monkeypatch.setenv("SMTP_FROM_EMAIL", "smtp@example.com")
+    monkeypatch.setenv("FRONTEND_BASE_URL", "https://staging.example.com")
+    monkeypatch.setattr(email_service, "urlopen", fake_urlopen)
+
+    email_service.send_auth_email(
+        "password_reset",
+        "student@example.com",
+        "Şagird",
+        "reset-token",
+    )
+
+    assert captured["payload"]["from"] == "resend@example.com"
+
+
+def test_smtp_provider_does_not_use_resend_sender_fallback(monkeypatch):
+    captured = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            captured["connection"] = (host, port, timeout)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def send_message(self, message):
+            captured["from"] = message["From"]
+
+    monkeypatch.setenv("EMAIL_PROVIDER", "smtp")
+    monkeypatch.delenv("EMAIL_FROM_ADDRESS", raising=False)
+    monkeypatch.setenv("SMTP_FROM_EMAIL", "smtp@example.com")
+    monkeypatch.setenv("RESEND_FROM_EMAIL", "resend@example.com")
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_STARTTLS", "false")
+    monkeypatch.setenv("FRONTEND_BASE_URL", "https://staging.example.com")
+    monkeypatch.setattr(email_service.smtplib, "SMTP", FakeSMTP)
+
+    email_service.send_auth_email(
+        "teacher_invitation",
+        "teacher@example.com",
+        "Müəllim",
+        "invite-token",
+    )
+
+    assert captured["from"] == "smtp@example.com"
+    assert captured["connection"] == ("smtp.example.com", 587, 15)
+
+
 def test_resend_provider_requires_api_key(monkeypatch):
     monkeypatch.setenv("EMAIL_PROVIDER", "resend")
     monkeypatch.delenv("RESEND_API_KEY", raising=False)
@@ -65,8 +126,6 @@ def test_resend_provider_requires_api_key(monkeypatch):
 
 def test_unknown_email_provider_is_rejected(monkeypatch):
     monkeypatch.setenv("EMAIL_PROVIDER", "unsupported")
-    monkeypatch.setenv("EMAIL_FROM_ADDRESS", "noreply@example.com")
-    monkeypatch.setenv("FRONTEND_BASE_URL", "https://staging.example.com")
 
     with pytest.raises(ValueError, match="EMAIL_PROVIDER"):
         email_service.send_auth_email(
