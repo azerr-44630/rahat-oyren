@@ -47,7 +47,7 @@ Bu nəzarətlər tam təhlükəsizlik sübutu deyil. Model davranışı ayrıca 
 
 ## 5. Açıq pedaqoji boşluqlar
 
-1. Təsdiqlənmiş dataset hazırda yalnız 1–4-cü sinif riyaziyyatı və Azərbaycan dili materialıdır; digər fənn/sinif təsdiqlənməyib.
+1. Təsdiqlənmiş dataset hazırda yalnız Azərbaycan dilində 1–4-cü sinif riyaziyyatını əhatə edir; digər fənn/sinif təsdiqlənməyib.
 2. Bütün cavablar üçün kurikulum-grounded doğrulama mexanizmi və qızıl cavab dəsti tamamlanmayıb.
 3. Müəllimin AI cavabını nəzərdən keçirməsi/eskalasiya etməsi üçün ayrıca workflow tamamlanmayıb.
 4. Real uşaq pilotundan əvvəl müəllim nəzarəti, yaşa uyğun istifadə qaydası və valideyn razılığı prosesi təsdiqlənməlidir.
