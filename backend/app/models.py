@@ -440,7 +440,7 @@ class OrganizationDocument(Base):
 
 
 class AuthToken(Base):
-    """Hashed, single-use email verification and password reset tokens."""
+    """Hashed, single-use email verification, password reset and teacher invitation tokens."""
 
     __tablename__ = "auth_tokens"
     __table_args__ = (
