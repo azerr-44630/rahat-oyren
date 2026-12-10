@@ -14,7 +14,7 @@
 - Render-də API, frontend və PostgreSQL resursları mövcuddur. Son görünən live deploy 2026-12-08 tarixli `f4fdf043` commit-idir; hazırkı `main` daha yenidir. Bu hazırlıq işi çərçivəsində production deploy aparılmayıb.
 - Mövcud resursların hamısı eyni Render environment ID-dədir; ayrıca staging API/frontend/DB aşkarlanmayıb.
 - Render Postgres free plan-dadır və 2027-01-06 tarixində bitmə/expiry göstərir. DB IP allowlist `0.0.0.0/0`-dır; real pilotdan əvvəl məhdudlaşdırılmalı və plan/expiry qərarı verilməlidir.
-- API environment variable adları arasında SMTP konfiqurasiya sahələri mövcuddur, lakin onların dəyərləri və real e-poçt göndərişi yoxlanılmayıb. `OPENAI_API_KEY` adı görünmür; live AI chat aktiv deyil.
+- API environment variable adları arasında SMTP konfiqurasiya sahələri mövcuddur, lakin onların dəyərləri və real e-poçt göndərişi yoxlanılmayıb. Birbaşa service variable siyahısında `OPENAI_API_KEY` görünmür; linked environment group dəyişənləri bu auditdə görünmədiyindən canlı AI statusu təsdiqlənməyib.
 
 ## 2. Mühitlərin ayrılması
 
