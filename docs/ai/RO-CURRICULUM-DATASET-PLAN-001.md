@@ -53,3 +53,14 @@ e-Dərslik portalında 1–11-ci siniflər üçün mövcud dərsliklərin mənb�
 4. 1–11 siniflər üzrə fənn/nəşr/hissə boşluqlarını bağlamaq.
 5. Müəllim yoxlaması və dataset split planını hazırlamaq.
 6. Qwen 2.7B checkpoint və mühit uyğunluğunu API-dən əvvəl yoxlamaq.
+
+
+## İcra jurnalı — 2026-12-10
+
+- GitHub Actions CI run #132 (commit `b91859d`): bütün dörd job uğurlu oldu — backend Python 3.11/3.12/3.13 və frontend Node 22.
+- Kataloq README-si 0.1.2-yə yeniləndi; inventar və mündəricat rəqəmləri faktiki JSONL fayllarından hesablandı.
+- Reader əlaqəsi nümunə olaraq book_id 413, 539, 276 və 283 üçün yoxlanıb. Bu, 327 kartın hamısının fərdi yoxlanması demək deyil.
+- Üç yeni mənbə mündəricatı əlavə edildi: book_id 539 (6-cı sinif, RUS, Biologiya), 276 (11-ci sinif, AZE, Biologiya), 283 (11-ci sinif, RUS, Fizika).
+- Yeni yekun saylar: 25 TOC mənbə qeydi, 93 bölmə, 626 mövzu başlığı; 15 inventar ID-si ilə uyğunlaşır; 312 inventar kartında mündəricat hələ yoxdur.
+- Bütün yeni qeydlər `partial` və `rights_status: review_required` saxlanılıb. Heç biri model təliminə təsdiqlənməyib.
+- Bu dəyişikliklərdən sonra CI yenidən işləyir; nəticə tamamlanmadan uğurlu kimi qeyd edilmir.
