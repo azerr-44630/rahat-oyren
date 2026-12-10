@@ -55,17 +55,22 @@ def _send_with_resend(
 def send_auth_email(kind: str, recipient: str, display_name: str, raw_token: str) -> None:
     """Send an authentication link through SMTP or the Resend HTTPS API."""
     provider = (os.getenv("EMAIL_PROVIDER") or "smtp").strip().lower()
-    from_email = (
-        os.getenv("EMAIL_FROM_ADDRESS")
-        or os.getenv("RESEND_FROM_EMAIL")
-        or os.getenv("SMTP_FROM_EMAIL")
-        or ""
-    ).strip()
+    if provider not in {"smtp", "resend"}:
+        raise ValueError("EMAIL_PROVIDER yalnız 'smtp' və ya 'resend' ola bilər")
+
+    if provider == "resend":
+        from_email = (
+            os.getenv("EMAIL_FROM_ADDRESS") or os.getenv("RESEND_FROM_EMAIL") or ""
+        ).strip()
+    else:
+        from_email = (
+            os.getenv("EMAIL_FROM_ADDRESS") or os.getenv("SMTP_FROM_EMAIL") or ""
+        ).strip()
+
     frontend_url = (os.getenv("FRONTEND_BASE_URL") or "").strip().rstrip("/")
     if not from_email or not frontend_url:
         raise RuntimeError(
-            "EMAIL_FROM_ADDRESS (və ya SMTP_FROM_EMAIL) və FRONTEND_BASE_URL "
-            "konfiqurasiya edilməyib"
+            "Göndərən ünvanı və FRONTEND_BASE_URL konfiqurasiya edilməyib"
         )
 
     if kind == "email_verification":
@@ -109,9 +114,6 @@ def send_auth_email(kind: str, recipient: str, display_name: str, raw_token: str
             api_key, from_email, recipient, subject, text_body, html_body
         )
         return
-
-    if provider != "smtp":
-        raise ValueError("EMAIL_PROVIDER yalnız 'smtp' və ya 'resend' ola bilər")
 
     smtp_host = (os.getenv("SMTP_HOST") or "").strip()
     if not smtp_host:
