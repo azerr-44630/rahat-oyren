@@ -110,7 +110,7 @@ def test_director_can_invite_teacher_and_teacher_can_activate_account(invitation
         teacher = db.scalar(select(User).where(User.email == "new.teacher@rahat.test"))
         assert teacher is not None
         assert teacher.role == "teacher"
-        assert teacher.email_verified is True
+        assert teacher.email_verified is False
         membership = db.scalar(
             select(OrganizationMembership).where(
                 OrganizationMembership.organization_id == uuid.UUID(org_id),
@@ -122,7 +122,7 @@ def test_director_can_invite_teacher_and_teacher_can_activate_account(invitation
         assert membership is not None
 
     accepted = client.post(
-        "/api/v1/auth/reset-password",
+        "/api/v1/auth/accept-teacher-invitation",
         json={
             "token": sent_emails[0][3],
             "new_password": "TeacherOwnPassword123!",
