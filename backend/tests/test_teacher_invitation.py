@@ -129,6 +129,14 @@ def test_director_can_invite_teacher_and_teacher_can_activate_account(invitation
         },
     )
     assert accepted.status_code == 200
+    reused = client.post(
+        "/api/v1/auth/accept-teacher-invitation",
+        json={
+            "token": sent_emails[0][3],
+            "new_password": "AnotherTeacherPassword456!",
+        },
+    )
+    assert reused.status_code == 400
 
     login = client.post(
         "/api/v1/auth/login",
