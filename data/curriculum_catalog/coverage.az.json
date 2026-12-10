@@ -58,17 +58,87 @@
     "Ərəb dili"
   ],
   "inventory_status_by_grade": {
-    "1": "not_inventoried",
-    "2": "not_inventoried",
-    "3": "not_inventoried",
-    "4": "not_inventoried",
-    "5": "not_inventoried",
-    "6": "not_inventoried",
-    "7": "not_inventoried",
-    "8": "not_inventoried",
-    "9": "not_inventoried",
-    "10": "not_inventoried",
-    "11": "not_inventoried"
+    "1": {
+      "AZE": 12,
+      "RUS": 8,
+      "total": 20,
+      "status": "catalog_cards_captured"
+    },
+    "2": {
+      "AZE": 13,
+      "RUS": 8,
+      "total": 21,
+      "status": "catalog_cards_captured"
+    },
+    "3": {
+      "AZE": 13,
+      "RUS": 9,
+      "total": 22,
+      "status": "catalog_cards_captured"
+    },
+    "4": {
+      "AZE": 12,
+      "RUS": 8,
+      "total": 20,
+      "status": "catalog_cards_captured"
+    },
+    "5": {
+      "AZE": 20,
+      "RUS": 11,
+      "total": 31,
+      "status": "catalog_cards_captured"
+    },
+    "6": {
+      "AZE": 24,
+      "RUS": 17,
+      "total": 41,
+      "status": "catalog_cards_captured"
+    },
+    "7": {
+      "AZE": 25,
+      "RUS": 21,
+      "total": 46,
+      "status": "catalog_cards_captured"
+    },
+    "8": {
+      "AZE": 26,
+      "RUS": 17,
+      "total": 43,
+      "status": "catalog_cards_captured"
+    },
+    "9": {
+      "AZE": 22,
+      "RUS": 15,
+      "total": 37,
+      "status": "catalog_cards_captured"
+    },
+    "10": {
+      "AZE": 13,
+      "RUS": 8,
+      "total": 21,
+      "status": "catalog_cards_captured"
+    },
+    "11": {
+      "AZE": 15,
+      "RUS": 10,
+      "total": 25,
+      "status": "catalog_cards_captured"
+    }
   },
-  "note": "Portalda filterlərin görünməsi həmin fənnin hər sinifdə kitabı olduğunu təsdiq etmir. Hər sinif/fənn/dil/nəşr kombinasiyası ayrıca portal nəticəsi ilə yoxlanmalıdır."
+  "note": "These counts are exact card counts parsed from the portal HTML for the listed filter combinations on 2026-12-10. They are not the total of all possible portal categories because other book types and enriched filters remain to be enumerated.",
+  "inventory_scope": "book_type_id=1 (Dərslik), enriched filter left blank/unfiltered, section_id=1 (AZE) and section_id=2 (RUS), course_id left blank/unfiltered, grades 1-11.",
+  "inventory_total": {
+    "AZE": 195,
+    "RUS": 132,
+    "total": 327
+  },
+  "pending_scopes": [
+    "book_type_id=2 (Metodik)",
+    "book_type_id=3 (Sinifdənxaric oxu)",
+    "book_type_id=4 (Peşə təhsili üzrə dərsliklər)",
+    "enriched=1 (Zəngin dərsliklər)",
+    "enriched=2 (Digər dərsliklər)",
+    "Reader/TOC extraction for every inventory record",
+    "Any catalog result that requires authentication or is not visible in public filter output"
+  ]
 }
