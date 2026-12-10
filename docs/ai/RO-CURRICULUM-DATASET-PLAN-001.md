@@ -16,7 +16,7 @@ e-Dərslik portalında 1–11-ci siniflər üçün mövcud dərsliklərin mənb�
 2. **Portalın filtr xəritəsi** — sinif 1–11, AZE/RUS, dərslik növləri, zəngin/digər filtrlər və fənlər qeydə alınır. Standart dərslik filtrləri təsdiqləndi; digər növlər və zəngin filtrlər açıqdır.
 3. **Standart dərslik inventarı** — book_type_id=1, AZE/RUS, sinif 1–11, fənn filtri boş saxlanılmaqla portal kitab kartları toplanır. Hazırkı nəticə: 327 kart (195 AZE, 132 RUS).
 4. **Kart/oxuyucu əlaqəsinin yoxlanması** — kitab kartından oxuyucu URL-si müəyyənləşdirilir; nümunə kitablar üzrə əlaqə təsdiqlənib. Hər kart üçün fərdi yoxlama davam etməlidir.
-5. **Mündəricat çıxarılması** — kitab, nəşr və hissə ayrı qeyd olunur; natamam məlumat `partial`, açılmayan məlumat `reader_unavailable` kimi saxlanılır. Hazırda 22 nümunə TOC qeydi var, onlardan 12-si hazırkı inventar ID-ləri ilə uyğun gəlir.
+5. **Mündəricat çıxarılması** — kitab, nəşr və hissə ayrı qeyd olunur; natamam məlumat `partial`, açılmayan məlumat `reader_unavailable` kimi saxlanılır. Hazırda 25 TOC qeydi var (93 bölmə, 626 mövzu başlığı); onlardan 15-i hazırkı inventar ID-ləri ilə uyğun gəlir.
 6. **Hüquq qapısı** — portalda oxuma/yükləmə imkanı GitHub-da yenidən yayım və model təlimi icazəsi demək deyil. Tam mündəricatların və dərslik mətnlərinin saxlanması/model təlimi üçün hüquqi əsas təsdiqlənmədən geniş mətn korpusu yayımlanmır.
 7. **Dataset bölünməsi** — katalog metadata/TOC JSONL və sonradan müəllim tərəfindən yoxlanmış təlim nümunələri ayrıca saxlanılır. Kataloq qeydləri öz-özlüyündə Qwen təlim nümunəsi deyil.
 8. **Keyfiyyət yoxlaması** — schema, unikal ID, grade, language, source URL, kitab ID-si, təkrar və completeness statusları CI-da yoxlanılır. Hazırda inventar və TOC JSONL validatorları CI-da uğurla keçir.
@@ -30,9 +30,9 @@ e-Dərslik portalında 1–11-ci siniflər üçün mövcud dərsliklərin mənb�
 - AZE: 195.
 - RUS: 132.
 - Əhatə olunan siniflər: 1–11.
-- Mündəricat nümunə qeydləri: 22.
-- Mündəricat qeydləri ilə eyni portal ID-si olan inventar kartları: 12.
-- Hüquq statusu: review_required.
+- Mündəricat nümunə qeydləri: 25.
+- Mündəricat qeydləri ilə eyni portal ID-si olan inventar kartları: 15.
+- Birləşdirilmiş kataloqda mündəricat gözləyən inventar kartları: 312.\n- Reader URL nümunə yoxlaması: book_id 413, 539, 276, 283. Bütün 327 kart yoxlanmayıb.\n- Hüquq statusu: review_required.
 - API inteqrasiyası: başlanmayıb.
 
 ## Qadağalar və keyfiyyət qaydaları
