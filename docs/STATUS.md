@@ -48,7 +48,9 @@
 
 ## Açıq PR və kontent hüquqları
 
-- PR #12 — e-Dərslik metadata kataloqu: Draft, rights status review_required; mətnlərin kütləvi çıxarılması və training istifadəsi bloklanıb.
+- PR #11 — `datasets/curriculum/`: 327 kitab kartı, 314 TOC çıxarışı və 18 orijinal draft nümunə; Draft, rights status review_required. Kütləvi TOC/mətn istifadəsi və training təsdiqlənməyib.
+- PR #12 — `data/curriculum_catalog/`: 327 kitab kartı, 25 TOC qeydi, 626 başlıq; Draft, rights status review_required. Kütləvi TOC/mətn istifadəsi və training təsdiqlənməyib.
+- PR #11 və #12 eyni e-Dərslik kataloqu mövzusunda iki fərqli data strukturu və TOC əhatəsi təqdim edir. Kanonik kataloq yolu və hüquq qərarı seçilmədən heç biri main-ə birləşdirilməməlidir.
 - PR #18 — production CORS və API response security headers: CI success; security policy dəyişikliyi olduğu üçün Draft saxlanılıb və layihə sahibinin açıq təsdiqini gözləyir.
 - PR #19 — uşaq məxfiliyi və prompt-injection qaydalarının gücləndirilməsi: merged; CI success. Bu, prompt səviyyəli nəzarətdir, model davranışının tam təhlükəsizlik sübutu deyil.
 - PR #20 — 5 müəllim / 2 həftəlik pilot üçün ölçülə bilən ilkin uğur hədləri: merged; hədlər canlı pilotdan əvvəl layihə sahibi və məktəb tərəfindən təsdiqlənməlidir.

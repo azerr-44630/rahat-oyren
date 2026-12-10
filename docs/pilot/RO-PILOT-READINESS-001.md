@@ -182,7 +182,7 @@ Aşağıdakı texniki dəyişikliklər ayrı PR-lərdə yoxlanılıb və main br
 - PR #18 production CORS və API response security headers dəyişikliklərini ehtiva edir. CI uğurludur, lakin təhlükəsizlik siyasəti dəyişikliyi olduğu üçün Draft saxlanılıb və layihə sahibinin açıq təsdiqini gözləyir.
 - PR #19 uşaq məxfiliyi və prompt injection qaydalarını gücləndirdi; provider-siz testlər CI-dən keçdi və dəyişiklik main-ə birləşdirildi. Bu, canlı model davranışının təhlükəsizlik sübutu deyil.
 - PR #20 pilotun ilkin ölçülə bilən uğur hədlərini sənədləşdirdi; rəqəmlər canlı pilotdan əvvəl layihə sahibi və məktəb tərəfindən təsdiqlənməlidir.
-- Mövcud açıq Draft PR #12 (e-Dərslik kataloqu) dəyişdirilməyib və onun hüquq qapısı açıq qalır.
+- Açıq Draft PR #11 (`datasets/curriculum/`) və PR #12 (`data/curriculum_catalog/`) eyni e-Dərslik kataloqu mövzusunda fərqli data strukturları və TOC əhatəsi saxlayır. PR #11: 327 kart, 314 TOC çıxarışı, 18 orijinal draft nümunə; PR #12: 327 kart, 25 TOC qeydi, 626 başlıq. Hər ikisində rights status review_required qalır. Kanonik struktur seçimi və hüquqi icazə olmadan heç biri merge edilməyəcək; tam mətn və kütləvi TOC extraction bloklanır.
 - Main branch-in birləşdirilmiş dəyişikliklərdən sonrakı CI nəticəsi: Python 3.11/3.12/3.13 backend və Node 22 frontend build — hamısı success (commit 82323a6). Production deploy, production migration, real SMTP secret dəyişikliyi və real şagird məlumatı əməliyyatı aparılmayıb.
 
 CI uğuru təhlükəsizlik/hüquqi pilot təsdiqi demək deyil.
