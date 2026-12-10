@@ -20,6 +20,7 @@
 - [x] Müəllim üçün sinif scope-lu, audit olunan CSV gradebook ixracı
 - [x] Məktəb üzvlüyünü gözləyən şagird üçün AI yaddaşı və provider-siz gündəlik plan funksiyalarına çıxışın regresiya testi
 - [x] Rahat AI v0.2 yaddaş, siqnal, qərar xəritəsi və keyfiyyət təməli
+- [x] Uşaq məlumatı və sirrlərin açıqlanmaması, prompt injection kontekstinin etibarsız sayılması üçün əlavə prompt qaydaları və provider-siz testlər
 
 ## Pilotdan əvvəl açıq qalan texniki işlər
 
@@ -29,7 +30,7 @@
 - [ ] Məlumat ixracı, hesab silinməsi və istifadəçi/valideyn sorğularının tam lifecycle prosesi
 - [ ] Log redaksiyası, monitorinq və real dayandırma/rollback məşqi
 - [ ] Rahat AI üçün kurikulum-grounded qızıl test dəsti və müəllim review/eskalasiya workflow-u
-- [ ] Sintetik təhlükəsizlik test matrisinin tam icrası
+- [ ] Sintetik təhlükəsizlik test matrisinin tam icrası və model davranışının ayrıca qiymətləndirilməsi (prompt composition testləri təkbaşına davranış sübutu deyil)
 - [ ] 20 müəllim müsahibəsi və vaxt ölçməsi
 - [ ] 5 müəllim / 2 həftəlik pilot protokolunun icrası
 
@@ -46,7 +47,9 @@
 ## Açıq PR və kontent hüquqları
 
 - PR #12 — e-Dərslik metadata kataloqu: Draft, rights status review_required; mətnlərin kütləvi çıxarılması və training istifadəsi bloklanıb.
-- PR #18 — production CORS və API response security headers: CI success; security policy dəyişikliyi olduğu üçün layihə sahibinin açıq təsdiqini gözləyir.
+- PR #18 — production CORS və API response security headers: CI success; security policy dəyişikliyi olduğu üçün Draft saxlanılıb və layihə sahibinin açıq təsdiqini gözləyir.
+- PR #19 — uşaq məxfiliyi və prompt-injection qaydalarının gücləndirilməsi: merged; CI success. Bu, prompt səviyyəli nəzarətdir, model davranışının tam təhlükəsizlik sübutu deyil.
+- PR #20 — 5 müəllim / 2 həftəlik pilot üçün ölçülə bilən ilkin uğur hədləri: merged; hədlər canlı pilotdan əvvəl layihə sahibi və məktəb tərəfindən təsdiqlənməlidir.
 
 ## Pilot statusu
 
