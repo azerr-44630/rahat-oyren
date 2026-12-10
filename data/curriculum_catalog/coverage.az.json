@@ -1,0 +1,74 @@
+{
+  "source": "https://www.e-derslik.edu.az/portal/",
+  "observed_on": "2026-12-10",
+  "status": "discovery_matrix_only_not_inventory",
+  "grade_levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "languages": [
+    "AZE",
+    "RUS"
+  ],
+  "book_types": [
+    "Dərslik",
+    "Metodik",
+    "Sinifdənxaric oxu",
+    "Peşə təhsili üzrə dərsliklər"
+  ],
+  "enrichment_filters": [
+    "Zəngin dərsliklər",
+    "Digər dərsliklər"
+  ],
+  "portal_subject_filters": [
+    "Biologiya",
+    "Azərbaycan dili",
+    "Fizika",
+    "Coğrafiya",
+    "İnformatika",
+    "Təsviri incəsənət",
+    "Azərbaycan tarixi",
+    "Ümumi tarix",
+    "Kimya",
+    "Ədəbiyyat",
+    "Musiqi",
+    "Həyat bilgisi",
+    "Riyaziyyat",
+    "Əlifba",
+    "English",
+    "Texnologiya",
+    "Rus dili",
+    "Qarabağ tarixi",
+    "Alman dili",
+    "Fransız dili",
+    "Çağırışaqədərki hazırlıq",
+    "Peşə təhsili",
+    "Təbiət",
+    "Türk tarixi",
+    "Fars dili",
+    "Ərəb dili"
+  ],
+  "inventory_status_by_grade": {
+    "1": "not_inventoried",
+    "2": "not_inventoried",
+    "3": "not_inventoried",
+    "4": "not_inventoried",
+    "5": "not_inventoried",
+    "6": "not_inventoried",
+    "7": "not_inventoried",
+    "8": "not_inventoried",
+    "9": "not_inventoried",
+    "10": "not_inventoried",
+    "11": "not_inventoried"
+  },
+  "note": "Portalda filterlərin görünməsi həmin fənnin hər sinifdə kitabı olduğunu təsdiq etmir. Hər sinif/fənn/dil/nəşr kombinasiyası ayrıca portal nəticəsi ilə yoxlanmalıdır."
+}
