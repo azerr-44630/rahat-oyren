@@ -128,7 +128,7 @@ def _issue_teacher_invitation_token(db: Session, user: User) -> str:
         update(AuthToken)
         .where(
             AuthToken.user_id == user.id,
-            AuthToken.purpose == "password_reset",
+            AuthToken.purpose == "teacher_invitation",
             AuthToken.used_at.is_(None),
         )
         .values(used_at=now)
@@ -137,7 +137,7 @@ def _issue_teacher_invitation_token(db: Session, user: User) -> str:
     db.add(
         AuthToken(
             user_id=user.id,
-            purpose="password_reset",
+            purpose="teacher_invitation",
             token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
             expires_at=now + timedelta(minutes=60),
         )
@@ -195,12 +195,6 @@ def invite_teacher(
             status_code=status.HTTP_409_CONFLICT,
             detail="Bu e-poçt artıq başqa tip və ya deaktiv hesabda istifadə olunur",
         )
-    if target_user is not None and not target_user.email_verified:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Bu müəllim hesabının e-poçtu hələ təsdiqlənməyib; hesab ayrıca yoxlanmalıdır",
-        )
-
     if target_user is not None:
         active_membership = db.scalar(
             select(OrganizationMembership).where(
@@ -216,7 +210,7 @@ def invite_teacher(
                 select(AuthToken)
                 .where(
                     AuthToken.user_id == target_user.id,
-                    AuthToken.purpose == "password_reset",
+                    AuthToken.purpose == "teacher_invitation",
                     AuthToken.used_at.is_(None),
                 )
                 .order_by(AuthToken.created_at.desc())
@@ -274,15 +268,14 @@ def invite_teacher(
             display_name=display_name,
             role="teacher",
             password_hash=hash_password(secrets.token_urlsafe(48)),
-            email_verified=True,
+            email_verified=False,
             is_active=True,
         )
         db.add(target_user)
         db.flush()
 
-    # The invitation link is the email-ownership proof. The random initial
-    # password is unknown to the invitee; only the single-use reset token can
-    # establish the teacher's personal password.
+    # The invitation token proves email control and sets the teacher's
+    # personal password; the account remains unverified until acceptance.
     membership = OrganizationMembership(
         organization_id=organization_id,
         user_id=target_user.id,
