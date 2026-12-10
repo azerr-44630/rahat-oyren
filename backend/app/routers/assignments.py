@@ -1,4 +1,5 @@
 import csv
+import csv
 import io
 import uuid
 
@@ -170,7 +171,7 @@ def delete_assignment(
 def _safe_csv_cell(value) -> str:
     text_value = "" if value is None else str(value)
     # Prevent spreadsheet formula execution when exported cells are opened.
-    if text_value.lstrip(" \\t\\r\\n")[:1] in {"=", "+", "-", "@", "\\t", "\\r"}:
+    if text_value.lstrip(" \t\r\n")[:1] in {"=", "+", "-", "@", "\t", "\r"}:
         return "'" + text_value
     return text_value
 
@@ -213,7 +214,7 @@ def export_class_gradebook(
     rows = db.execute(statement).all()
 
     output = io.StringIO(newline="")
-    writer = csv.writer(output, lineterminator="\\r\\n")
+    writer = csv.writer(output, lineterminator="\r\n")
     writer.writerow(
         [
             "Tapşırıq",
@@ -251,7 +252,7 @@ def export_class_gradebook(
     )
     db.commit()
 
-    content = "\\ufeff" + output.getvalue()
+    content = "\ufeff" + output.getvalue()
     return Response(
         content=content,
         media_type="text/csv; charset=utf-8",
