@@ -52,9 +52,9 @@ def test_student_without_school_membership_can_use_non_provider_learning_feature
         plan = client.post(
             "/api/v1/ai/me/plan",
             headers=headers,
-            json={"topic_id": "vurma-c cedveli"},
+            json={"topic_id": "vurma cədvəli"},
         )
         assert plan.status_code == 200
-        assert plan.json()["topic_id"] == "vurma-c cedveli"
+        assert plan.json()["topic_id"] == "vurma cədvəli"
 
     app.state.db_engine.dispose()
