@@ -11,7 +11,9 @@ Dərslik kartlarını və mündəricat strukturunu vahid, mənbəyə bağlı for
 
 ## Fayllar
 
-- `catalog.az.jsonl`: ilkin, mənbədən çıxarılmış Azərbaycan dili nümunələri.
+- `inventory.az-ru.jsonl`: 1–11-ci siniflər üzrə AZE/RUS standart dərslik kartlarının inventarı.
+- `catalog.az.jsonl`: ilkin, mənbədən çıxarılmış mündəricat nümunələri.
+- `coverage.az.json`: yoxlanmış portal filtr əhatəsi və hələ yoxlanmalı kateqoriyalar.
 - `schema/book_toc.schema.json`: hər kitab/mündəricat qeydi üçün JSON Schema.
 - `tools/validate_curriculum_catalog.py`: JSONL strukturunu və əsas invariantları yoxlayan standart kitabxanalı validator.
 
