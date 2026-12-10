@@ -19,6 +19,7 @@
 - [x] Sinif, üzvlük, tapşırıq, təhvil və müəllim qiymətləndirməsi
 - [x] Müəllim üçün sinif scope-lu, audit olunan CSV gradebook ixracı
 - [x] Məktəb üzvlüyünü gözləyən şagird üçün AI yaddaşı və provider-siz gündəlik plan funksiyalarına çıxışın regresiya testi
+- [x] Məktəb üzvlüyünü gözləyən şagirdin autentifikasiya olunmuş AI chat route-una çatmasını yoxlayan provider-stub inteqrasiya testi
 - [x] Rahat AI v0.2 yaddaş, siqnal, qərar xəritəsi və keyfiyyət təməli
 - [x] Uşaq məlumatı və sirrlərin açıqlanmaması, prompt injection kontekstinin etibarsız sayılması üçün əlavə prompt qaydaları və provider-siz testlər
 
@@ -29,6 +30,7 @@
 - [ ] Backup/restore məşqi və təsdiqlənmiş retention müddəti
 - [ ] Məlumat ixracı, hesab silinməsi və istifadəçi/valideyn sorğularının tam lifecycle prosesi
 - [ ] Log redaksiyası, monitorinq və real dayandırma/rollback məşqi
+- [ ] Frontend bearer token-in localStorage-də saxlanması üçün XSS threat-model baxışı; CSP və HttpOnly cookie alternativinin qərarlaşdırılması
 - [ ] Rahat AI üçün kurikulum-grounded qızıl test dəsti və müəllim review/eskalasiya workflow-u
 - [ ] Sintetik təhlükəsizlik test matrisinin tam icrası və model davranışının ayrıca qiymətləndirilməsi (prompt composition testləri təkbaşına davranış sübutu deyil)
 - [ ] 20 müəllim müsahibəsi və vaxt ölçməsi
