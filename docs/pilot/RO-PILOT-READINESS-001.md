@@ -154,3 +154,24 @@ Rahat Öyrəni məhdud, könüllü, müəllim nəzarətli və ölçülə bilən 
 - not_applicable: pilot əhatəsinə daxil deyil və səbəbi qeyd olunub.
 
 Pilot yalnız bütün kritik WP-lər verified olduqda və blocked_human_gate statusunda real şagird istifadəsinə aid heç bir açıq məsələ qalmadıqda başlaya bilər.
+
+
+## 8. İcra izləmə qeydi — 2026-12-10
+
+Aşağıdakı işlər ayrıca Draft PR-lərdə hazırlanıb və GitHub Actions CI nəticəsi uğurludur. Heç biri main branch-ə birləşdirilməyib:
+
+| PR | İş | CI |
+|---|---|---|
+| #13 | Bu pilot hazırlıq planı | success |
+| #14 | Birdəfəlik ilkin admin bootstrap CLI, testlər və operator sənədi | success |
+| #15 | Direktor/admin müəllim dəvəti, birdəfəlik dəvət tokeni, e-poçt axını, frontend qəbul ekranı və testlər | success |
+| #16 | Məktəb üzvlüyünü gözləyən şagirdin AI yaddaşı və provider-siz gündəlik plan funksiyalarına çıxışının regresiya testi | success |
+| #17 | Müəllim üçün sinif scope-lu, audit olunan, formula injection-dan qorunan CSV gradebook ixracı və testlər | success |
+
+- PR #15-də müəllim dəvəti üçün Alembic miqrasiyası mövcud əsas migration head-in davamı kimi qurulub; CI migration upgrade/downgrade dövrəsini yoxlayır.
+- PR #16 yalnız yaddaş və gündəlik plan endpoint-lərini yoxlayır; OpenAI API chat inteqrasiyasına toxunmur.
+- PR #17 xam şagird cavabını, e-poçtu və hesab ID-sini CSV-yə daxil etmir; yalnız müəllim səlahiyyəti ilə işləyir və ixracı audit edir.
+- Mövcud açıq Draft PR #12 (e-Dərslik kataloqu) dəyişdirilməyib və onun hüquq qapısı açıq qalır.
+- Main branch-ə kod birləşdirilməyib; production deploy, production migration, real SMTP secret dəyişikliyi və real şagird məlumatı əməliyyatı aparılmayıb.
+
+Bu PR-lər layihə sahibinin review və merge qərarını gözləyir. CI uğuru təhlükəsizlik/hüquqi pilot təsdiqi demək deyil.
