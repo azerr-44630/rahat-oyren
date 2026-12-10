@@ -47,7 +47,8 @@ def test_student_without_school_membership_can_use_non_provider_learning_feature
 
         memory = client.get("/api/v1/ai/me/memory", headers=headers)
         assert memory.status_code == 200
-        assert memory.json()["learner_id"] is not None
+        assert memory.json()["topics"] == []
+        assert memory.json()["humor_preference"] == "unknown"
 
         plan = client.post(
             "/api/v1/ai/me/plan",
