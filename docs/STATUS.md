@@ -1,13 +1,58 @@
-# İş vəziyyəti
+# Rahat Öyrən — cari iş vəziyyəti
 
-- [x] Təmiz backend/frontend/infra skeleti yaradıldı
-- [x] FastAPI health endpoint əlavə edildi
-- [x] React başlanğıc səhifəsi əlavə edildi
-- [x] Lokal PostgreSQL Compose nümunəsi əlavə edildi
-- [ ] Avtomatik testlər
-- [ ] Məlumat modeli və miqrasiyalar
-- [ ] Autentifikasiya və rol icazələri
-- [ ] Tapşırıq və cavab yoxlama axını
-- [ ] GitHub və Render deployment
+**Son yenilənmə:** 2026-12-10  
+**Əsas branch:** main  
+**Main CI:** Python 3.11/3.12/3.13 backend və Node 22 frontend — uğurlu  
+**Production deploy:** aparılmayıb
 
-Bu mərhələdə heç bir xarici serverə qoşulma və deploy edilməyib.
+## Hazır olan və main-ə birləşdirilənlər
+
+- [x] FastAPI backend, React/Vite frontend və PostgreSQL infrastrukturu
+- [x] SQLAlchemy modelləri və Alembic miqrasiyaları
+- [x] GitHub Actions CI
+- [x] Argon2id şifrə hash-i və HMAC bearer token autentifikasiyası
+- [x] Şagird-only public registration və e-poçt təsdiqi
+- [x] Şifrə bərpası və rate limit
+- [x] İlk platform admini üçün birdəfəlik server-side bootstrap CLI
+- [x] Təşkilat-scoped RBAC və audit logları
+- [x] Direktor/admin tərəfindən müəllim dəvəti; birdəfəlik token və müəllimin öz şifrəsini təyin etməsi
+- [x] Sinif, üzvlük, tapşırıq, təhvil və müəllim qiymətləndirməsi
+- [x] Müəllim üçün sinif scope-lu, audit olunan CSV gradebook ixracı
+- [x] Məktəb üzvlüyünü gözləyən şagird üçün AI yaddaşı və provider-siz gündəlik plan funksiyalarına çıxışın regresiya testi
+- [x] Rahat AI v0.2 yaddaş, siqnal, qərar xəritəsi və keyfiyyət təməli
+
+## Pilotdan əvvəl açıq qalan texniki işlər
+
+- [ ] Real SMTP mailbox sınaqları: verification, password reset və teacher invitation
+- [ ] Staging mühiti və ayrıca staging DB
+- [ ] Backup/restore məşqi və təsdiqlənmiş retention müddəti
+- [ ] Məlumat ixracı, hesab silinməsi və istifadəçi/valideyn sorğularının tam lifecycle prosesi
+- [ ] Log redaksiyası, monitorinq və real dayandırma/rollback məşqi
+- [ ] Rahat AI üçün kurikulum-grounded qızıl test dəsti və müəllim review/eskalasiya workflow-u
+- [ ] Sintetik təhlükəsizlik test matrisinin tam icrası
+- [ ] 20 müəllim müsahibəsi və vaxt ölçməsi
+- [ ] 5 müəllim / 2 həftəlik pilot protokolunun icrası
+
+## İnsan və hüquqi təsdiq tələb edən qapılar
+
+- [ ] Hüquqi baxış və məlumat emalı əsasının təsdiqi
+- [ ] Məktəb rəhbərliyinin yazılı icazəsi
+- [ ] Valideyn/qanuni nümayəndə razılığı və şagirdə yaşa uyğun məlumatlandırma
+- [ ] OpenAI və digər provayderlərə məlumat ötürülməsi, retention və müqavilə baxışı
+- [ ] Məlumat retention cədvəli və backup retention müddəti
+- [ ] Pilot məsulları, uşaq təhlükəsizliyi əlaqələndiricisi və insident eskalasiya kontaktları
+- [ ] Production deploy, production migration və secret konfiqurasiyası üçün açıq təsdiq
+
+## Açıq PR və kontent hüquqları
+
+- PR #12 — e-Dərslik metadata kataloqu: Draft, rights status review_required; mətnlərin kütləvi çıxarılması və training istifadəsi bloklanıb.
+- PR #18 — production CORS və API response security headers: CI success; security policy dəyişikliyi olduğu üçün layihə sahibinin açıq təsdiqini gözləyir.
+
+## Pilot statusu
+
+**Sintetik texniki sınaq:** mümkündür.  
+**Müəllim-only dry run:** SMTP və staging yoxlamalarından sonra mümkündür.  
+**Real şagird məlumatı ilə pilot:** hazır deyil; yuxarıdakı hüquqi, məxfilik və safeguarding qapıları bağlanmalıdır.  
+**Live Rahat AI child pilot:** hazır deyil; kurikulum doğrulaması, müəllim review və provayder məlumat ötürülməsi ayrıca təsdiqlənməlidir.
+
+Əsas prinsip: əvvəl sübut, sonra miqyas. AI inteqrasiyasına bu iş paketində toxunulmur.
