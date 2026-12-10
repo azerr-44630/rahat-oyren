@@ -172,7 +172,9 @@ Aşağıdakı texniki dəyişikliklər ayrı PR-lərdə yoxlanılıb və main br
 - RO-INCIDENT-RESPONSE-001 — uşaq təhlükəsizliyi və məlumat insidentlərinə cavab;
 - RO-PILOT-EVALUATION-001 — 5 müəllim / 2 həftəlik pilot ölçmə protokolu;
 - RO-OPS-RUNBOOK-001 — staging, backup, restore və release runbook;
-- RO-AI-SAFETY-EVAL-001 — sintetik AI təhlükəsizlik və pedaqoji yoxlama planı.
+- RO-AI-SAFETY-EVAL-001 — sintetik AI təhlükəsizlik və pedaqoji yoxlama planı;
+- RO-TEACHER-QUICKSTART-001 — müəllim onboarding və əsas workflow təlimatı;
+- RO-SUPPORT-PLAYBOOK-001 — məxfilik qoruyan dəstək və geribildirim proseduru.
 
 - PR #15-də müəllim dəvəti üçün Alembic miqrasiyası mövcud əsas migration head-in davamı kimi qurulub; CI migration upgrade/downgrade dövrəsini yoxlayıb.
 - PR #16 yalnız yaddaş və gündəlik plan endpoint-lərini yoxlayır; OpenAI API chat inteqrasiyasına toxunmur.
