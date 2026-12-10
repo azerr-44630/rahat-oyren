@@ -1,0 +1,113 @@
+# RO-OPS-RUNBOOK-001 — Pilot mühiti, buraxılış və bərpa
+
+**Versiya:** 0.1  
+**Status:** Əməliyyat hazırlığı; staging və production əməliyyatları icra edilməyib
+
+## 1. Hazırkı infrastruktur vəziyyəti
+
+- Backend: FastAPI, PostgreSQL, SQLAlchemy, Alembic.
+- Frontend: React + Vite.
+- Render Blueprint production web service, static frontend və PostgreSQL bazasını təsvir edir.
+- Backend start əmri Alembic miqrasiyasını tətbiq etdikdən sonra Uvicorn-u başladır.
+- Health check: /health.
+- GitHub Actions: Python 3.11/3.12/3.13 backend testləri PostgreSQL 16 ilə; Node 22 frontend build.
+- Hazırda staging mühiti ayrıca təsdiqlənməyib; production deployment bu hazırlıq işi çərçivəsində aparılmayıb.
+
+## 2. Mühitlərin ayrılması
+
+Pilot üçün ən azı aşağıdakı ayrılıq olmalıdır:
+- **Local/test:** sintetik hesablar və test bazası.
+- **Staging:** ayrıca xidmət, ayrıca DB, ayrıca secrets; yalnız sintetik məlumat.
+- **Production/pilot:** yalnız insan təsdiqi, hüquqi qapılar və qəbul testlərindən sonra.
+
+Staging və production eyni verilənlər bazasını və ya eyni API secret-lərini paylaşmamalıdır.
+
+## 3. Secret və konfiqurasiya checklist
+
+Secret-lər yalnız hosting platformasının secret manager/environment settings bölməsində saxlanmalıdır:
+- JWT_SECRET_KEY — güclü, unikal, yalnız serverdə.
+- DATABASE_URL — hədəf mühitin DB bağlantısı.
+- CORS_ORIGINS — yalnız konkret HTTPS frontend origin-ləri.
+- SMTP_HOST, SMTP_PORT, SMTP_FROM_EMAIL, SMTP_USERNAME, SMTP_PASSWORD, SMTP_STARTTLS.
+- FRONTEND_BASE_URL — həmin mühitin dəqiq frontend URL-i.
+- OPENAI_API_KEY — mövcud inteqrasiya üçün ayrıca, serverdə saxlanılan secret; bu iş paketi onu dəyişmir.
+
+Secret-lər repozitoriyaya, issue/PR mətninə, ekran görüntüsünə, terminal tarixçəsinə və loglara yazılmamalıdır. Test secret-ləri production-da istifadə edilməməlidir.
+
+## 4. Buraxılış öncəsi yoxlama
+
+1. Dəyişiklik ayrıca branch və PR-dədir.
+2. PR CI bütün Python versiyalarında və frontend build-də uğurludur.
+3. Alembic graph tək head göstərir.
+4. Miqrasiya əvvəl staging DB backup-dan sonra staging-də sınaqdan keçirilib.
+5. API health endpoint cavab verir.
+6. CORS yalnız gözlənilən frontend origin-ə icazə verir.
+7. SMTP verification, password reset və teacher invitation axınları yalnız test mailbox-larında yoxlanıb.
+8. Admin bootstrap yalnız ilkin quraşdırma üçün və bir dəfə icra olunub.
+9. RBAC və cross-tenant mənfi testlər uğurludur.
+10. Audit, log redaksiyası, rate limit və rollback planı yoxlanıb.
+11. Real şagird məlumatı üçün hüquqi və valideyn razılığı qapıları yazılı təsdiqlənib.
+
+## 5. Backup qaydası
+
+Production backup-ı yalnız səlahiyyətli operator aparır. Əvvəlcə DB bağlantısının düzgün mühitə aid olduğunu yoxlayın. Backup faylı şifrəli, giriş məhdudiyyətli və təsdiqlənmiş retention qaydasına uyğun saxlanmalıdır.
+
+Nümunə (secret-i komanda sətrinə yazmadan, əvvəlcədən qorunan mühitdə DATABASE_URL təyin edildikdən sonra):
+
+```sh
+pg_dump --format=custom --no-owner --file=rahat-oyren-backup.dump "$DATABASE_URL"
+```
+
+Backup uğurlu çıxış kodu və fayl ölçüsü ilə yoxlanmalı, checksum hesablanmalı və backup metadata-sı qeyd edilməlidir. Backup-ın özündə şəxsi məlumat ola bilər; onu açıq link və ya adi e-poçtla paylaşmayın.
+
+## 6. Restore məşqi
+
+Restore birbaşa production üzərinə edilməməlidir. Əvvəlcə ayrıca boş test/staging bazasına bərpa edin:
+
+```sh
+createdb rahat_oyren_restore_check
+pg_restore --no-owner --dbname=rahat_oyren_restore_check rahat-oyren-backup.dump
+```
+
+Sonra:
+- cədvəllərin mövcudluğunu yoxlayın;
+- Alembic version-u yoxlayın;
+- sintetik hesabla giriş və əsas tədris dövrəsini yoxlayın;
+- məlumatların tamlığına baxın;
+- nəticəni və restore müddətini qeyd edin.
+
+Bu nümunə əmrlər real mühitdə icra edilməyib. Production restore, overwrite və ya DB silinməsi ayrıca insan təsdiqi tələb edir.
+
+## 7. Miqrasiya və rollback
+
+- Production miqrasiyasından əvvəl backup və staging sınağı məcburidir.
+- Migration graph tək head olmalıdır; çoxsaylı head ilə deployment dayandırılır.
+- Kod rollback-i DB migration rollback-i ilə eyni deyil.
+- Məlumat itirə bilən downgrade avtomatik icra edilməməlidir.
+- Problem olduqda əvvəlcə tətbiq trafiki dayandırılır, səbəb araşdırılır və mümkün olduqda forward-fix seçilir.
+- Backup-dan production restore yalnız layihə sahibinin açıq təsdiqi ilə aparılır.
+
+## 8. Monitorinq və insident
+
+Minimum monitorinq:
+- /health availability;
+- 5xx və 429 nisbəti;
+- login və invitation rate-limit hadisələri;
+- DB connection və storage;
+- miqrasiya nəticəsi;
+- e-poçt göndəriş xətaları;
+- RBAC 403/404 anomaliyaları;
+- AI safety blokları (mövcud API axını üzrə, inteqrasiya dəyişdirilmədən).
+
+Loglarda şifrə, token, tam şagird cavabı və lazımsız şəxsi məlumat olmamalıdır.
+
+## 9. Açıq qərarlar
+
+- Staging host və DB yaradılması;
+- backup schedule və retention müddəti;
+- RPO/RTO hədəfləri;
+- monitorinq xəbərdarlığının ünvanatları;
+- hosting və SMTP provayderinin data-processing şərtləri;
+- production deploy və restore üçün səlahiyyətli şəxslər.
+
+Bu qərarlar təsdiqlənmədən real şagird məlumatı ilə pilot başlamamalıdır.

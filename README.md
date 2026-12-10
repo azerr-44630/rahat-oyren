@@ -6,7 +6,7 @@ Teacher-led, organization-scoped education support platform focused on assessmen
 
 - **Backend:** FastAPI, PostgreSQL (psycopg), SQLAlchemy 2.0, Alembic.
 - **Authentication & Security:** Argon2id password hashing, HMAC-SHA256 bearer tokens, restricted public registration (student role only), organization-scoped RBAC and audit logs.
-- **Organizations & Teaching Workflow:** Schools and education centers, classes, memberships, assignments, submissions, teacher grading, meetings, and organization documents.
+- **Organizations & Teaching Workflow:** Schools and education centers, classes, memberships, school-managed teacher invitations, assignments, submissions, teacher grading, audited class-scoped CSV gradebook export, meetings, and organization documents.
 - **Rahat AI v0.2 foundation:** Student-scoped learning memory, observable learning signals, rule-based daily teaching plans, explainable pedagogical decision map, learner-declared interests and humor preference, internal AI quality score, daily request quota, OpenAI Responses API adapter, and text moderation of input/output.
 - **Frontend:** React + Vite, including student-facing Rahat AI workspace and learner-controlled memory/preferences.
 - **CI:** GitHub Actions runs backend tests against PostgreSQL 16 on Python 3.11–3.13 and frontend builds on Node 22.
@@ -18,6 +18,21 @@ Rahat AI is not yet approved for a real child pilot. Before activation with real
 OPENAI_API_KEY is optional for the platform to start. Without it, the authenticated chat endpoint returns HTTP 503 and no fabricated answer is served. Conversation text is not persisted in the app database; structured learning events and a minimal learning memory are stored. OpenAI Responses calls use store=False; this is not a promise that all provider-side abuse-monitoring retention is disabled.
 
 The initial validated dataset scope remains Azerbaijani mathematics for grades 1–4. Other subjects or grade levels must not be presented as validated Rahat Öyrən curriculum content until separately sourced and evaluated.
+
+
+## Pilot readiness
+
+The repository includes a staged pilot plan and operational/safeguarding documents:
+- docs/pilot/RO-PILOT-READINESS-001.md
+- docs/pilot/RO-DATA-LIFECYCLE-001.md
+- docs/pilot/RO-INCIDENT-RESPONSE-001.md
+- docs/pilot/RO-PILOT-EVALUATION-001.md
+- docs/pilot/RO-OPS-RUNBOOK-001.md
+- docs/pilot/RO-AI-SAFETY-EVAL-001.md
+- docs/pilot/RO-TEACHER-QUICKSTART-001.md
+- docs/pilot/RO-SUPPORT-PLAYBOOK-001.md
+
+A synthetic technical dry run is possible. A real child pilot is **not approved** until legal review, school and parent/guardian consent, data-retention controls, provider data-transfer review, curriculum validation, teacher review workflow, and incident response are complete. See docs/STATUS.md for current blockers.
 
 ## AI environment variables
 
