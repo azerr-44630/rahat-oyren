@@ -64,3 +64,5 @@ e-Dərslik portalında 1–11-ci siniflər üçün mövcud dərsliklərin mənb�
 - Yeni yekun saylar: 25 TOC mənbə qeydi, 93 bölmə, 626 mövzu başlığı; 15 inventar ID-si ilə uyğunlaşır; 312 inventar kartında mündəricat hələ yoxdur.
 - Bütün yeni qeydlər `partial` və `rights_status: review_required` saxlanılıb. Heç biri model təliminə təsdiqlənməyib.
 - Bu dəyişikliklərdən sonra CI yenidən işləyir; nəticə tamamlanmadan uğurlu kimi qeyd edilmir.
+
+- İlkin hüquqi yoxlama: portal FAQ yalnız portalda oxu/oflayn fərdi istifadəni izah edir; müəlliflik hüququ qanununun 17 və 19-cu maddələri məhdud istisnalardır, kütləvi repozitoriya və model təlimi üçün ümumi icazə deyil. Hüquqi icazə təsdiqlənməyənədək yeni kütləvi TOC/mətn köçürülməsi dayandırılır; metadata və orijinal müəllim-yazılı nümunələr üzrə iş davam edə bilər.
