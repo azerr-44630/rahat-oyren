@@ -180,6 +180,8 @@ Aşağıdakı texniki dəyişikliklər ayrı PR-lərdə yoxlanılıb və main br
 - PR #16 yalnız yaddaş və gündəlik plan endpoint-lərini yoxlayır; OpenAI API chat inteqrasiyasına toxunmur.
 - PR #17 xam şagird cavabını, e-poçtu və hesab ID-sini CSV-yə daxil etmir; yalnız müəllim səlahiyyəti ilə işləyir və ixracı audit edir.
 - PR #18 production CORS və API response security headers dəyişikliklərini ehtiva edir. CI uğurludur, lakin təhlükəsizlik siyasəti dəyişikliyi olduğu üçün Draft saxlanılıb və layihə sahibinin açıq təsdiqini gözləyir.
+- PR #19 uşaq məxfiliyi və prompt injection qaydalarını gücləndirdi; provider-siz testlər CI-dən keçdi və dəyişiklik main-ə birləşdirildi. Bu, canlı model davranışının təhlükəsizlik sübutu deyil.
+- PR #20 pilotun ilkin ölçülə bilən uğur hədlərini sənədləşdirdi; rəqəmlər canlı pilotdan əvvəl layihə sahibi və məktəb tərəfindən təsdiqlənməlidir.
 - Mövcud açıq Draft PR #12 (e-Dərslik kataloqu) dəyişdirilməyib və onun hüquq qapısı açıq qalır.
 - Main branch-in birləşdirilmiş dəyişikliklərdən sonrakı CI nəticəsi: Python 3.11/3.12/3.13 backend və Node 22 frontend build — hamısı success (commit 82323a6). Production deploy, production migration, real SMTP secret dəyişikliyi və real şagird məlumatı əməliyyatı aparılmayıb.
 
