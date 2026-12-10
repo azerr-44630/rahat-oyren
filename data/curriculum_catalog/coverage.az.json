@@ -136,9 +136,20 @@
     "book_type_id=2 (Metodik)",
     "book_type_id=3 (Sinifdənxaric oxu)",
     "book_type_id=4 (Peşə təhsili üzrə dərsliklər)",
-    "enriched=1 (Zəngin dərsliklər)",
-    "enriched=2 (Digər dərsliklər)",
     "Reader/TOC extraction for every inventory record",
     "Any catalog result that requires authentication or is not visible in public filter output"
-  ]
+  ],
+  "enriched_filter_checks": {
+    "enriched=1": {
+      "card_count": 1,
+      "book_ids": [
+        "393"
+      ],
+      "note": "Riyaziyyat - 8; this card is already present in the standard inventory."
+    },
+    "enriched=2": {
+      "card_count": 327,
+      "note": "The result set matches the 327 standard AZE/RUS inventory cards."
+    }
+  }
 }
