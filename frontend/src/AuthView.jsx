@@ -243,7 +243,12 @@ export default function AuthView({ onAuthenticated }) {
         )}
 
         {(mode === 'forgot' || mode === 'reset' || mode === 'invite') && (
-          <button type="button" className="btn-ghost" onClick={() => { setMode('login'); setResetToken(''); }}>
+          <button type="button" className="btn-ghost" onClick={() => {
+            setMode('login');
+            setResetToken('');
+            setTeacherInviteToken('');
+            window.history.replaceState({}, '', window.location.pathname);
+          }}>
             Girişə qayıt
           </button>
         )}
