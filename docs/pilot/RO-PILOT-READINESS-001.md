@@ -158,20 +158,27 @@ Pilot yalnız bütün kritik WP-lər verified olduqda və blocked_human_gate sta
 
 ## 8. İcra izləmə qeydi — 2026-12-10
 
-Aşağıdakı işlər ayrıca Draft PR-lərdə hazırlanıb və GitHub Actions CI nəticəsi uğurludur. Heç biri main branch-ə birləşdirilməyib:
+Aşağıdakı texniki dəyişikliklər ayrı PR-lərdə yoxlanılıb və main branch-ə squash merge edilib:
 
-| PR | İş | CI |
+| PR | İş | Nəticə |
 |---|---|---|
-| #13 | Bu pilot hazırlıq planı | success |
-| #14 | Birdəfəlik ilkin admin bootstrap CLI, testlər və operator sənədi | success |
-| #15 | Direktor/admin müəllim dəvəti, birdəfəlik dəvət tokeni, e-poçt axını, frontend qəbul ekranı və testlər | success |
-| #16 | Məktəb üzvlüyünü gözləyən şagirdin AI yaddaşı və provider-siz gündəlik plan funksiyalarına çıxışının regresiya testi | success |
-| #17 | Müəllim üçün sinif scope-lu, audit olunan, formula injection-dan qorunan CSV gradebook ixracı və testlər | success |
+| #14 | Birdəfəlik ilkin admin bootstrap CLI, testlər və operator sənədi | merged; CI success |
+| #15 | Direktor/admin müəllim dəvəti, birdəfəlik dəvət tokeni, e-poçt axını, frontend qəbul ekranı və audit testləri | merged; CI success |
+| #16 | Məktəb üzvlüyünü gözləyən şagirdin AI yaddaşı və provider-siz gündəlik plan funksiyalarına çıxışının regresiya testi | merged; CI success |
+| #17 | Müəllim üçün sinif scope-lu, audit olunan, formula injection-dan qorunan CSV gradebook ixracı və frontend düyməsi | merged; CI success |
 
-- PR #15-də müəllim dəvəti üçün Alembic miqrasiyası mövcud əsas migration head-in davamı kimi qurulub; CI migration upgrade/downgrade dövrəsini yoxlayır.
+Əlavə hazırlıq sənədləri bu PR-a daxildir:
+- RO-DATA-LIFECYCLE-001 — məlumat xəritəsi və retention boşluqları;
+- RO-INCIDENT-RESPONSE-001 — uşaq təhlükəsizliyi və məlumat insidentlərinə cavab;
+- RO-PILOT-EVALUATION-001 — 5 müəllim / 2 həftəlik pilot ölçmə protokolu;
+- RO-OPS-RUNBOOK-001 — staging, backup, restore və release runbook;
+- RO-AI-SAFETY-EVAL-001 — sintetik AI təhlükəsizlik və pedaqoji yoxlama planı.
+
+- PR #15-də müəllim dəvəti üçün Alembic miqrasiyası mövcud əsas migration head-in davamı kimi qurulub; CI migration upgrade/downgrade dövrəsini yoxlayıb.
 - PR #16 yalnız yaddaş və gündəlik plan endpoint-lərini yoxlayır; OpenAI API chat inteqrasiyasına toxunmur.
 - PR #17 xam şagird cavabını, e-poçtu və hesab ID-sini CSV-yə daxil etmir; yalnız müəllim səlahiyyəti ilə işləyir və ixracı audit edir.
+- PR #18 production CORS və API response security headers dəyişikliklərini ehtiva edir. CI uğurludur, lakin təhlükəsizlik siyasəti dəyişikliyi olduğu üçün Draft saxlanılıb və layihə sahibinin açıq təsdiqini gözləyir.
 - Mövcud açıq Draft PR #12 (e-Dərslik kataloqu) dəyişdirilməyib və onun hüquq qapısı açıq qalır.
-- Main branch-ə kod birləşdirilməyib; production deploy, production migration, real SMTP secret dəyişikliyi və real şagird məlumatı əməliyyatı aparılmayıb.
+- Main branch üçün birləşdirilmiş dəyişikliklərdən sonrakı CI hazırda icradadır. Production deploy, production migration, real SMTP secret dəyişikliyi və real şagird məlumatı əməliyyatı aparılmayıb.
 
-Bu PR-lər layihə sahibinin review və merge qərarını gözləyir. CI uğuru təhlükəsizlik/hüquqi pilot təsdiqi demək deyil.
+CI uğuru təhlükəsizlik/hüquqi pilot təsdiqi demək deyil.
