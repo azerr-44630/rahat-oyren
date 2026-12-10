@@ -192,6 +192,9 @@ Aşağıdakı texniki dəyişikliklər ayrı PR-lərdə yoxlanılıb və main br
 - Render-də son görünən live API/frontend deploy commit-i `f4fdf043` (2026-12-08) olub; bu, hazırkı main-dən geri qalır. Production DB Alembic version `b2c3d4e5f6a7`, main head `c8d9e0f1a2b3`-dür. Production deploy/migration aparılmayıb.
 - Render DB free plan-dadır və 2027-01-06 expiry göstərir; IP allowlist `0.0.0.0/0`-dır. Staging resursları aşkarlanmayıb. Bu infrastruktur məsələləri insan təsdiqi tələb edir.
 - Render service-level environment variable siyahısında `OPENAI_API_KEY` görünmür, lakin linked environment group dəyişənləri bu auditdə görünmədiyindən canlı AI statusu təsdiqlənməyib.
+- PR #29-da Render free staging Blueprint planlaşdırıldı, lakin hazırkı workspace-də bir Free Postgres DB artıq mövcuddur; free service SMTP portlarına çıxış edə bilmir və free DB backup/expiry məhdudiyyətlidir. Blueprint private-only DB və auto-deploy-off olsa da, tətbiq üçün uyğun deyil; heç bir resurs yaradılmayıb.
+- PR #30-da paid staging Blueprint hazırlandı: API 0.5 CPU/512 MB ($7/ay), Postgres 0.1 CPU/256 MB ($6/ay), static frontend pulsuz. Təxmini baza xərc $13/ay (storage/bandwidth/workspace xərclərindən əvvəl). Render planı hər iki paid resurs üçün need_payment_info qaytardı; payment method və xərc təsdiqi olmadan resurs yaradılmayıb. Blueprint autoSync=false və service autoDeploy=off-dir.
+- PR #33–#34 ilə 20 müəllim müsahibəsi və vaxt ölçməsi üçün neytral alət hazırlanıb və README-yə bağlanıb; faktiki 20 müsahibə hələ aparılmayıb.
 - Real SMTP mailbox sınağı, backup/restore məşqi, production migration/deploy, secret dəyəri oxunması və real şagird məlumatı əməliyyatı aparılmayıb.
 
 CI uğuru təhlükəsizlik/hüquqi pilot təsdiqi demək deyil.
