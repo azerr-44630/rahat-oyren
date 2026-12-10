@@ -195,6 +195,11 @@ def invite_teacher(
             status_code=status.HTTP_409_CONFLICT,
             detail="Bu e-poçt artıq başqa tip və ya deaktiv hesabda istifadə olunur",
         )
+    if target_user is not None and not target_user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu müəllim hesabının e-poçtu hələ təsdiqlənməyib; hesab ayrıca yoxlanmalıdır",
+        )
 
     if target_user is not None:
         active_membership = db.scalar(
@@ -278,7 +283,6 @@ def invite_teacher(
     # The invitation link is the email-ownership proof. The random initial
     # password is unknown to the invitee; only the single-use reset token can
     # establish the teacher's personal password.
-    target_user.email_verified = True
     membership = OrganizationMembership(
         organization_id=organization_id,
         user_id=target_user.id,
