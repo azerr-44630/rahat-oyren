@@ -177,7 +177,8 @@ Aşağıdakı texniki dəyişikliklər ayrı PR-lərdə yoxlanılıb və main br
 - RO-OPS-RUNBOOK-001 — staging, backup, restore və release runbook;
 - RO-AI-SAFETY-EVAL-001 — sintetik AI təhlükəsizlik və pedaqoji yoxlama planı;
 - RO-TEACHER-QUICKSTART-001 — müəllim onboarding və əsas workflow təlimatı;
-- RO-SUPPORT-PLAYBOOK-001 — məxfilik qoruyan dəstək və geribildirim proseduru.
+- RO-SUPPORT-PLAYBOOK-001 — məxfilik qoruyan dəstək və geribildirim proseduru;
+- RO-TEACHER-INTERVIEW-001 — 20 müəllim müsahibəsi və vaxt ölçməsi üçün hazır alət (müsahibələr hələ aparılmayıb).
 
 - PR #15-də müəllim dəvəti üçün Alembic miqrasiyası mövcud migration graph-a əlavə edildi; CI migration upgrade/downgrade dövrəsini yoxladı.
 - PR #16 yalnız yaddaş və gündəlik plan endpoint-lərini yoxlayır; OpenAI API adapterinə toxunmur.
