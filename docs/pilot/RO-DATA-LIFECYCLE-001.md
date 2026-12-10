@@ -35,7 +35,7 @@ Pilotdan əvvəl hansı məlumatın toplandığını, niyə lazım olduğunu, ha
 - Şagird yaddaşı üçün GET/PATCH/DELETE endpoint-ləri mövcuddur; DELETE yaddaşı, öyrənmə hadisələrini, keyfiyyət qeydlərini və gündəlik sayğacları silir.
 - OpenAI Responses çağırışında store=false istifadə olunur. Bu, provayderin bütün abuse-monitoring retention mexanizmlərinin söndürüldüyünə dair zəmanət deyil.
 - OpenAI API inteqrasiyası bu iş paketinin əhatəsindən kənardadır və dəyişdirilmir.
-- SMTP vasitəsilə hesab təsdiqi, şifrə bərpası və müəllim dəvəti məktubları göndərilir; məktubda tədris cavabı və şagird məlumatı daşınmamalıdır.
+- Main branch-də SMTP vasitəsilə hesab təsdiqi və şifrə bərpası məktubları göndərilir. Müəllim dəvəti axını ayrıca Draft PR #15-də hazırlanır və hələ main-ə birləşdirilməyib. Məktubda tədris cavabı və şagird məlumatı daşınmamalıdır.
 
 ## 4. Mövcud çatışmazlıqlar
 
