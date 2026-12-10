@@ -1,6 +1,6 @@
 # RO-CURRICULUM-CATALOG-001 — e-Dərslik kataloqu
 
-- Versiya: 0.1.2
+- Versiya: 0.1.3
 - Status: ilkin mənbə indeksidir; tam mündəricat kataloqu və təlim dataset-i deyil.
 - Əhatə hədəfi: e-Dərslik portalında mövcud olan 1–11-ci sinif dərslikləri, dillər, fənlər, nəşrlər və hissələr.
 - Mənbə: https://www.e-derslik.edu.az/portal/
@@ -53,6 +53,13 @@ Portalın FAQ səhifəsi dərsliklərin portalda onlayn oxunmasını və fərdi 
 - tam mətn, səhifə şəkilləri, audio/video və uzun dərs parçaları repoya köçürülmür;
 - mündəricatların geniş miqyasda saxlanması və hər hansı məzmunun model təlimində istifadəsi üçün ayrıca hüquqi əsas/icazə yoxlanmalıdır;
 - hüquqi status həll olunana qədər qeydlər `rights_status: review_required` olaraq qalır.
+
+## İlkin hüquqi yoxlama — yekun hüquqi rəy deyil
+
+- [e-Dərslik portalının FAQ səhifəsi](https://www.e-derslik.edu.az/site/faq.php) onlayn oxu və fərdi kompüterdə oflayn istifadə qaydasını izah edir; bu, GitHub-da kütləvi yenidən yayım və ya model təlimi üçün açıq lisenziya vermir.
+- [Azərbaycan Respublikasının “Müəlliflik hüququ və əlaqəli hüquqlar haqqında” Qanunu](https://e-qanun.az/framework/4167) üzrə ilkin baxışda 17-ci maddə şəxsi məqsədlə istifadəyə dair məhdud istisnaları, 19-cu maddə isə müəllif və mənbə göstərilməklə müəyyən tədris/elmi məqsədlər üçün qısa parçalardan istifadə hallarını nəzərdə tutur.
+- Bu müddəalar bütün dərsliklərin, böyük həcmli mündəricat bazasının və ya model təlim korpusunun avtomatik surətlənməsi/yayılması üçün ümumi icazə kimi qəbul edilmir.
+- Buna görə əlavə kütləvi TOC və dərslik mətni köçürülməsi hüquq sahibinin yazılı icazəsi və ya ayrıca hüquqi qiymətləndirmə olmadan davam etdirilmir. Hazırkı qeydlər `review_required` statusunda qalır.
 
 ## Əhatə və keyfiyyət
 
