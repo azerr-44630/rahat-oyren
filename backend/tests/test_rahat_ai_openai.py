@@ -204,7 +204,7 @@ def test_tutor_instructions_explicitly_protect_secrets_and_child_personal_data(p
         "toplama",
     )
     lowered = instructions.casefold()
-    assert "fin" in lowered
+    assert "FİN" in instructions
     assert "parol" in lowered
     assert "api açarlarını" in lowered
     assert "başqa istifadəçilərin məlumatlarını" in lowered
