@@ -15,12 +15,13 @@ from app.deps import (
     verify_password,
 )
 from app.email_service import send_auth_email
-from app.models import AuthToken, User
+from app.models import AuthToken, OrganizationMembership, User
 from app.rate_limit import consume_rate_limit
 from app.schemas import (
     AuthTokenRequest,
     EmailOnly,
     PasswordResetRequest,
+    TeacherInvitationAccept,
     TokenResponse,
     UserLogin,
     UserRead,
@@ -328,6 +329,69 @@ def forgot_password(
         except Exception as exc:
             logger.warning("Password reset email could not be sent: %s", type(exc).__name__)
     return {"message": "Əgər təsdiqlənmiş hesab mövcuddursa, şifrə yeniləmə linki göndəriləcək."}
+
+
+@router.post("/accept-teacher-invitation")
+def accept_teacher_invitation(
+    payload: TeacherInvitationAccept,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    _consume_or_raise(
+        db,
+        scope="teacher-invitation:global",
+        identity="all",
+        limit_key="token_global",
+    )
+    _consume_or_raise(
+        db,
+        scope="teacher-invitation:token",
+        identity=_token_digest(payload.token),
+        limit_key="token_identity",
+    )
+    token = _find_valid_token(db, payload.token, "teacher_invitation")
+    if token is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Müəllim dəvəti yanlışdır, istifadə olunub və ya vaxtı bitib",
+        )
+
+    user = db.get(User, token.user_id)
+    if user is None or not user.is_active or user.role != "teacher" or user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Müəllim dəvəti üçün aktiv gözləyən hesab tapılmadı",
+        )
+
+    membership = db.scalar(
+        select(OrganizationMembership).where(
+            OrganizationMembership.user_id == user.id,
+            OrganizationMembership.role == "teacher",
+            OrganizationMembership.is_active.is_(True),
+            OrganizationMembership.ended_at.is_(None),
+        )
+    )
+    if membership is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Müəllim dəvəti üçün aktiv məktəb üzvlüyü tapılmadı",
+        )
+
+    now = datetime.now(timezone.utc)
+    user.password_hash = hash_password(payload.new_password)
+    user.email_verified = True
+    user.auth_version += 1
+    token.used_at = now
+    db.execute(
+        update(AuthToken)
+        .where(
+            AuthToken.user_id == user.id,
+            AuthToken.purpose == "teacher_invitation",
+            AuthToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    db.commit()
+    return {"message": "Müəllim hesabı aktivləşdirildi. İndi daxil ola bilərsiniz."}
 
 
 @router.post("/reset-password")
