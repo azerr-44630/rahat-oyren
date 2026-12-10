@@ -51,12 +51,19 @@ Rahat Öyrənin müəllimin inzibati/metodiki yükünü azaldıb-azaltmadığın
 
 ## 4. Uğur meyarları
 
-Pilot başlamazdan əvvəl aşağıdakılar rəqəmlə təsdiqlənməlidir:
-- müəllim vaxtında gözlənilən azalma;
-- tapşırıq dövrəsinin tamamlanma həddi;
-- qəbul edilən xəta və dəstək müraciəti həddi;
-- kritik təhlükəsizlik insidentinin sıfır olması;
-- müəllimlərin davam etmək istəyi.
+Pilot başlamazdan əvvəl aşağıdakı ilkin hədlər təklif olunur. Bunlar **layihə sahibi və məktəb tərəfindən təsdiqlənməli qəbul hədləridir**, təsdiq olmadan canlı pilot üçün icazə sayılmır:
+
+| Göstərici | Təklif olunan hədd | Ölçmə qaydası |
+|---|---:|---|
+| Müəllimlərin workflow-u tamamlaya bilməsi | ən azı 4/5 müəllim | dəvət/qeydiyyat, sinif, tapşırıq, təhvil, qiymətləndirmə və ixracın sonadək tamamlanması |
+| Tapşırıq dövrəsinin texniki uğuru | ən azı 95% | sintetik/staging workflow addımlarının uğurlu sayı / ümumi cəhd |
+| Müəllim vaxtına təsir | müqayisə edilən tapşırıq işində median ən azı 20% azalma | eyni və ya müqayisə oluna bilən tapşırıq üzrə əvvəl/sonra dəqiqələr; yalnız ölçülmüş nəticə |
+| Təkrar istifadə niyyəti | ən azı 4/5 müəllim | könüllü “növbəti həftə yenidən istifadə edərdim” cavabı |
+| Kritik təhlükəsizlik və məxfilik hadisəsi | 0 | P0/P1 insident, tenant sızması, icazəsiz giriş və ya uşaq təhlükəsizliyi pozuntusu olmamalıdır |
+| Kritik testlər | 100% keçid | autentifikasiya, RBAC, tenant izolyasiyası, məlumat ixracı və backup/restore testləri |
+
+Nümunə sayı 5 müəllim olduğuna görə nəticələr statistik ümumiləşdirmə kimi təqdim edilmir; yalnız pilot qərarını dəstəkləyən ilkin sübutdur. 20% vaxt azalması əldə olunmasa, səbəb araşdırılmadan miqyas artırılmır. İştirakçı sayı, meyarlar və ölçmə üsulu nəticələr görünməzdən əvvəl dondurulur.
+
 
 Meyarlar nəticələrə baxdıqdan sonra geriyə dönük dəyişdirilmir. Şagirdlərin platformada qalma müddəti, mesaj sayı, xal və reytinq uğur göstəricisi deyil.
 
