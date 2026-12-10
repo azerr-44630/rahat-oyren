@@ -55,7 +55,7 @@ Rahat Öyrəni məhdud, könüllü, müəllim nəzarətli və ölçülə bilən 
 - Real SMTP konfiqurasiyası üçün təhlükəsiz runbook və test checklist.
 - Təsdiqlənməmiş hesabın giriş blokunu, qeyri-mövcud hesab üçün eyni cavabı və rate limit davranışını yoxla.
 - Şagird hesabı məktəb üzvlüyü gözləyərkən təhlükəsiz, aydın gözləmə vəziyyətində qalmalıdır; rol yüksəltmə və özbaşına məktəbə qoşulma olmamalıdır.
-- Browser token saxlama, sessiya müddəti, çıxış, hesab deaktivləşməsi və şifrə reset sonrası sessiya ləğvini qiymətləndir.
+- Browser token saxlama, sessiya müddəti, çıxış, hesab deaktivləşməsi və şifrə reset sonrası sessiya ləğvini qiymətləndir. Cari frontend bearer token-i localStorage-də saxlayır; XSS threat-model, CSP və cookie alternativi canlı pilotdan əvvəl ayrıca qərarlaşdırılmalıdır.
 
 **Qəbul:** auth axınları testlərlə və ayrıca SMTP sınağı ilə doğrulanır; gözləmə vəziyyəti məlumat sızdırmır.
 
