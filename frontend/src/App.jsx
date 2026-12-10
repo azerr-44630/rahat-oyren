@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { apiRequest, clearToken, getToken } from './api';
+import { apiRequest, clearToken, downloadFile, getToken } from './api';
 import AuthView from './AuthView';
 import RahatAITab from './RahatAITab';
 
@@ -311,7 +311,7 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
   );
 }
 
-function ClassesTab({ activeOrgId, notify }) {
+function ClassesTab({ activeOrgId, notify, user }) {
   const [classes, setClasses] = useState([]);
   const [selectedClass, setSelectedClass] = useState(null);
   const [className, setClassName] = useState('');
@@ -332,6 +332,7 @@ function ClassesTab({ activeOrgId, notify }) {
   const [mySubmission, setMySubmission] = useState(null);
   const [subContent, setSubContent] = useState('');
   const [gradeMap, setGradeMap] = useState({});
+  const [exportingGradebook, setExportingGradebook] = useState(false);
 
   const loadClasses = useCallback(async () => {
     try {
@@ -461,6 +462,22 @@ function ClassesTab({ activeOrgId, notify }) {
     }
   }
 
+  async function handleExportGradebook(classObj) {
+    if (!classObj) return;
+    setExportingGradebook(true);
+    try {
+      await downloadFile(
+        `/api/v1/classes/${classObj.id}/gradebook.csv`,
+        `gradebook-${classObj.id}.csv`,
+      );
+      notify('Sinif nəticələri CSV faylına ixrac edildi', 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setExportingGradebook(false);
+    }
+  }
+
   async function handleGrade(subId) {
     const entry = gradeMap[subId] || {};
     try {
@@ -528,7 +545,19 @@ function ClassesTab({ activeOrgId, notify }) {
 
       {selectedClass && (
         <section className="card stack">
-          <h3>{selectedClass.name} — İdarəetmə və Tapşırıqlar</h3>
+          <div className="row-between">
+            <h3>{selectedClass.name} — İdarəetmə və Tapşırıqlar</h3>
+            {user?.role === 'teacher' && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={exportingGradebook}
+                onClick={() => handleExportGradebook(selectedClass)}
+              >
+                {exportingGradebook ? 'İxrac edilir…' : 'CSV ixrac et'}
+              </button>
+            )}
+          </div>
 
           <form onSubmit={handleAddClassMember} className="inline-form">
             <UserPicker
@@ -1041,7 +1070,7 @@ export default function App() {
           notify={notify}
         />
       )}
-      {tab === 'classes' && <ClassesTab activeOrgId={activeOrgId} notify={notify} />}
+      {tab === 'classes' && <ClassesTab activeOrgId={activeOrgId} notify={notify} user={user} />}
       {tab === 'meetings' && <MeetingsTab activeOrgId={activeOrgId} notify={notify} />}
       {tab === 'docs' && <DocumentsTab activeOrgId={activeOrgId} notify={notify} />}
       {tab === 'audit' && <AuditTab activeOrgId={activeOrgId} notify={notify} />}

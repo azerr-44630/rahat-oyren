@@ -1,7 +1,9 @@
+import csv
+import io
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit_log
@@ -12,7 +14,7 @@ from app.deps import (
     is_class_teacher,
     require_class_teacher,
 )
-from app.models import Assignment, User
+from app.models import Assignment, ClassMember, Submission, User
 from app.schemas import AssignmentCreate, AssignmentRead, AssignmentUpdate
 
 router = APIRouter(tags=["assignments"])
@@ -162,3 +164,100 @@ def delete_assignment(
     )
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+
+def _safe_csv_cell(value) -> str:
+    text_value = "" if value is None else str(value)
+    # Prevent spreadsheet formula execution when exported cells are opened.
+    if text_value.lstrip(" \t\r\n")[:1] in {"=", "+", "-", "@", "\t", "\r"}:
+        return "'" + text_value
+    return text_value
+
+
+@router.get("/api/v1/classes/{class_id}/gradebook.csv")
+def export_class_gradebook(
+    class_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    classroom = require_class_teacher(class_id, current_user, db)
+    statement = (
+        select(
+            Assignment.title,
+            Assignment.max_score,
+            User.display_name,
+            Submission.status,
+            Submission.score,
+            Submission.feedback,
+            Submission.submitted_at,
+            Submission.reviewed_at,
+        )
+        .select_from(Assignment)
+        .join(ClassMember, ClassMember.class_id == Assignment.class_id)
+        .join(User, User.id == ClassMember.user_id)
+        .outerjoin(
+            Submission,
+            and_(
+                Submission.assignment_id == Assignment.id,
+                Submission.student_id == User.id,
+            ),
+        )
+        .where(
+            Assignment.class_id == class_id,
+            Assignment.is_published.is_(True),
+            ClassMember.role == "student",
+        )
+        .order_by(Assignment.created_at, User.display_name)
+    )
+    rows = db.execute(statement).all()
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\r\n")
+    writer.writerow(
+        [
+            "Tapşırıq",
+            "Şagird",
+            "Təhvil statusu",
+            "Bal",
+            "Maksimum bal",
+            "Müəllim rəyi",
+            "Göndərilmə vaxtı",
+            "Qiymətləndirmə vaxtı",
+        ]
+    )
+    for row in rows:
+        writer.writerow(
+            [
+                _safe_csv_cell(row.title),
+                _safe_csv_cell(row.display_name),
+                _safe_csv_cell(row.status or "not_submitted"),
+                _safe_csv_cell(row.score),
+                _safe_csv_cell(row.max_score),
+                _safe_csv_cell(row.feedback),
+                _safe_csv_cell(row.submitted_at.isoformat() if row.submitted_at else None),
+                _safe_csv_cell(row.reviewed_at.isoformat() if row.reviewed_at else None),
+            ]
+        )
+
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="class.gradebook.export",
+        target_type="class",
+        target_id=class_id,
+        organization_id=classroom.organization_id,
+        details={"row_count": len(rows), "export_format": "csv"},
+    )
+    db.commit()
+
+    content = "\ufeff" + output.getvalue()
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="gradebook-{class_id}.csv"',
+            "Cache-Control": "no-store",
+            "Pragma": "no-cache",
+        },
+    )
