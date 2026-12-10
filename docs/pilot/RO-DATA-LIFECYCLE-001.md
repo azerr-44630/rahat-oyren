@@ -45,6 +45,7 @@ Pilotdan əvvəl hansı məlumatın toplandığını, niyə lazım olduğunu, ha
 4. Bütün məlumat qrupları üçün təsdiqlənmiş retention cədvəli yoxdur.
 5. Ehtiyat nüsxələrin retention müddəti və silinmiş məlumatın backup-dan nə vaxt çıxması müəyyən edilməyib.
 6. Backend loglarının həssas məlumat redaksiyası və hosting provayderinin log retention qaydaları təsdiqlənməyib.
+9. Frontend bearer access token hazırda localStorage-də saxlanılır. Bu, özlüyündə təsdiqlənmiş XSS boşluğu demək deyil, lakin eyni mənşəli script komprometasiya olunarsa token oğurluğu riskini artırır. Pilotdan əvvəl XSS threat-model, Content-Security-Policy (CSP), üçüncü tərəf scriptlərinin qadağan edilməsi və HttpOnly/Secure/SameSite cookie arxitekturasının üstünlükləri ayrıca qiymətləndirilməlidir. Bu dəyişiklik auth arxitekturasını və CSRF modelini dəyişə biləcəyindən təsdiqsiz tətbiq edilmir.
 7. Valideyn razılığı, məktəb razılığı və məlumat emalı razılaşmasının texniki reyestri mövcud deyil.
 8. Provayderə ötürülən məlumat, region, alt-emalçılar və müqavilə şərtləri hüquqi baxışdan keçməyib.
 
