@@ -13,7 +13,7 @@ Dərslik kartlarını və mənbədən yoxlanmış mündəricat strukturunu vahid
 
 - `inventory.az-ru.jsonl`: 1–11-ci siniflər üzrə AZE/RUS standart dərslik kartlarının inventarı.
 - `catalog.az-ru.jsonl`: inventardakı 327 kartı mündəricat məlumatı ilə birləşdirən əsas JSONL görünüşü.
-- `catalog.az.jsonl`: ayrıca mənbə URL-i olan 22 mündəricat nümunəsi.
+- `catalog.az.jsonl`: ayrıca mənbə URL-i olan 25 mündəricat qeydi.
 - `coverage.az.json`: yoxlanmış portal filtr əhatəsi, saylar və hələ yoxlanmalı kateqoriyalar.
 - `schema/book_toc.schema.json` və `schema/inventory_record.schema.json`: mündəricat və inventar qeydlərinin JSON Schema-ları.
 - `tools/validate_curriculum_catalog.py` və `tools/validate_curriculum_inventory.py`: JSONL strukturunu və əsas invariantları yoxlayan validatorlar.
