@@ -1,0 +1,191 @@
+{
+  "source": "https://www.e-derslik.edu.az/portal/",
+  "observed_on": "2026-12-10",
+  "status": "discovery_matrix_only_not_inventory",
+  "grade_levels": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "languages": [
+    "AZE",
+    "RUS"
+  ],
+  "book_types": [
+    "Dərslik",
+    "Metodik",
+    "Sinifdənxaric oxu",
+    "Peşə təhsili üzrə dərsliklər"
+  ],
+  "enrichment_filters": [
+    "Zəngin dərsliklər",
+    "Digər dərsliklər"
+  ],
+  "portal_subject_filters": [
+    "Biologiya",
+    "Azərbaycan dili",
+    "Fizika",
+    "Coğrafiya",
+    "İnformatika",
+    "Təsviri incəsənət",
+    "Azərbaycan tarixi",
+    "Ümumi tarix",
+    "Kimya",
+    "Ədəbiyyat",
+    "Musiqi",
+    "Həyat bilgisi",
+    "Riyaziyyat",
+    "Əlifba",
+    "English",
+    "Texnologiya",
+    "Rus dili",
+    "Qarabağ tarixi",
+    "Alman dili",
+    "Fransız dili",
+    "Çağırışaqədərki hazırlıq",
+    "Peşə təhsili",
+    "Təbiət",
+    "Türk tarixi",
+    "Fars dili",
+    "Ərəb dili"
+  ],
+  "inventory_status_by_grade": {
+    "1": {
+      "AZE": 12,
+      "RUS": 8,
+      "total": 20,
+      "status": "catalog_cards_captured"
+    },
+    "2": {
+      "AZE": 13,
+      "RUS": 8,
+      "total": 21,
+      "status": "catalog_cards_captured"
+    },
+    "3": {
+      "AZE": 13,
+      "RUS": 9,
+      "total": 22,
+      "status": "catalog_cards_captured"
+    },
+    "4": {
+      "AZE": 12,
+      "RUS": 8,
+      "total": 20,
+      "status": "catalog_cards_captured"
+    },
+    "5": {
+      "AZE": 20,
+      "RUS": 11,
+      "total": 31,
+      "status": "catalog_cards_captured"
+    },
+    "6": {
+      "AZE": 24,
+      "RUS": 17,
+      "total": 41,
+      "status": "catalog_cards_captured"
+    },
+    "7": {
+      "AZE": 25,
+      "RUS": 21,
+      "total": 46,
+      "status": "catalog_cards_captured"
+    },
+    "8": {
+      "AZE": 26,
+      "RUS": 17,
+      "total": 43,
+      "status": "catalog_cards_captured"
+    },
+    "9": {
+      "AZE": 22,
+      "RUS": 15,
+      "total": 37,
+      "status": "catalog_cards_captured"
+    },
+    "10": {
+      "AZE": 13,
+      "RUS": 8,
+      "total": 21,
+      "status": "catalog_cards_captured"
+    },
+    "11": {
+      "AZE": 15,
+      "RUS": 10,
+      "total": 25,
+      "status": "catalog_cards_captured"
+    }
+  },
+  "note": "These counts are exact card counts parsed from the portal HTML for the listed filter combinations on 2026-12-10. They are not the total of all possible portal categories because other book types and enriched filters remain to be enumerated. Book type 2 and 3 returned no cards in the unfiltered public query; book type 4 returned 47 vocational titles and is tracked separately from grades 1–11 general-school textbooks.",
+  "inventory_scope": "book_type_id=1 (Dərslik), enriched filter left blank/unfiltered, section_id=1 (AZE) and section_id=2 (RUS), course_id left blank/unfiltered, grades 1-11.",
+  "inventory_total": {
+    "AZE": 195,
+    "RUS": 132,
+    "total": 327
+  },
+  "pending_scopes": [
+    "book_type_id=2 (Metodik)",
+    "book_type_id=3 (Sinifdənxaric oxu)",
+    "book_type_id=4 (Peşə təhsili üzrə dərsliklər)",
+    "Reader/TOC extraction for every inventory record",
+    "Any catalog result that requires authentication or is not visible in public filter output"
+  ],
+  "enriched_filter_checks": {
+    "enriched=1": {
+      "card_count": 1,
+      "book_ids": [
+        "393"
+      ],
+      "note": "Riyaziyyat - 8; this card is already present in the standard inventory."
+    },
+    "enriched=2": {
+      "card_count": 327,
+      "note": "The result set matches the 327 standard AZE/RUS inventory cards."
+    }
+  },
+  "book_type_checks": {
+    "book_type_id=1": {
+      "count": 327,
+      "scope": "grades 1-11; AZE/RUS; standard textbook filter"
+    },
+    "book_type_id=2": {
+      "count": 0,
+      "scope": "Metodik; no cards returned by unfiltered public query"
+    },
+    "book_type_id=3": {
+      "count": 0,
+      "scope": "Sinifdənxaric oxu; no cards returned by unfiltered public query"
+    },
+    "book_type_id=4": {
+      "count": 47,
+      "scope": "Peşə təhsili üzrə dərsliklər; separate vocational category, not assumed to be grades 1-11"
+    }
+  },
+  "toc_extraction_progress": {
+    "source_records": 25,
+    "sections": 93,
+    "topic_headings": 626,
+    "matched_inventory_records": 15,
+    "inventory_records_pending": 312,
+    "status": "partial_only_not_training_data"
+  },
+  "reader_link_checks": {
+    "verified_sample_book_ids": [
+      "413",
+      "539",
+      "276",
+      "283"
+    ],
+    "status": "sample_verified_not_all_327",
+    "note": "Book card to online reader links were checked for representative grade/language samples; individual verification for all inventory cards remains pending."
+  }
+}
