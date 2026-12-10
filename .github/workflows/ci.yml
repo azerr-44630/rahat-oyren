@@ -64,6 +64,9 @@ jobs:
       - name: Validate curriculum catalog JSONL
         run: python tools/validate_curriculum_catalog.py
 
+      - name: Validate curriculum inventory JSONL
+        run: python tools/validate_curriculum_inventory.py
+
       - name: Run tests
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
