@@ -1,38 +1,64 @@
 # RO-CURRICULUM-CATALOG-001 — e-Dərslik kataloqu
 
-- Versiya: 0.1.0
-- Status: ilkin mənbə indeksidir; tam kataloq və təlim dataset-i deyil.
+- Versiya: 0.1.1
+- Status: ilkin mənbə indeksidir; tam mündəricat kataloqu və təlim dataset-i deyil.
 - Əhatə hədəfi: e-Dərslik portalında mövcud olan 1–11-ci sinif dərslikləri, dillər, fənlər, nəşrlər və hissələr.
 - Mənbə: https://www.e-derslik.edu.az/portal/
 
 ## Məqsəd
 
-Dərslik kartlarını və mündəricat strukturunu vahid, mənbəyə bağlı formatda saxlamaq. Bu kataloq RAG üçün metadata/indeks bazasıdır; özü model təlim datası və ya dərsliyin tam surəti deyil.
+Dərslik kartlarını və mənbədən yoxlanmış mündəricat strukturunu vahid formatda saxlamaq. Bu kataloq RAG üçün metadata/indeks bazasının ilkin qatıdır; özü model təlim datası və ya dərsliklərin tam surəti deyil.
 
 ## Fayllar
 
 - `inventory.az-ru.jsonl`: 1–11-ci siniflər üzrə AZE/RUS standart dərslik kartlarının inventarı.
-- `catalog.az-ru.jsonl`: sinif, dərslik adı və mündəricatı birləşdirən 327 sətirlik əsas JSONL görünüşü.
-- `catalog.az.jsonl`: ilkin, mənbədən çıxarılmış mündəricat nümunələri.
-- `coverage.az.json`: yoxlanmış portal filtr əhatəsi və hələ yoxlanmalı kateqoriyalar.
-- `schema/book_toc.schema.json`: hər kitab/mündəricat qeydi üçün JSON Schema.
-- `tools/validate_curriculum_catalog.py`: JSONL strukturunu və əsas invariantları yoxlayan standart kitabxanalı validator.
+- `catalog.az-ru.jsonl`: inventardakı 327 kartı mündəricat məlumatı ilə birləşdirən əsas JSONL görünüşü.
+- `catalog.az.jsonl`: ayrıca mənbə URL-i olan 22 mündəricat nümunəsi.
+- `coverage.az.json`: yoxlanmış portal filtr əhatəsi, saylar və hələ yoxlanmalı kateqoriyalar.
+- `schema/book_toc.schema.json` və `schema/inventory_record.schema.json`: mündəricat və inventar qeydlərinin JSON Schema-ları.
+- `tools/validate_curriculum_catalog.py` və `tools/validate_curriculum_inventory.py`: JSONL strukturunu və əsas invariantları yoxlayan validatorlar.
+- `tools/build_curriculum_catalog.py`: inventar və mündəricat mənbələrindən birləşdirilmiş 327 sətirlik görünüşü yaradır və ya `--check` ilə uyğunluğu yoxlayır.
+
+## Cari əhatə — 2026-12-10
+
+### Standart dərslik inventarı
+
+- Cəmi: **327 kitab kartı**.
+- Azərbaycan bölməsi (AZE): **195**.
+- Rus bölməsi (RUS): **132**.
+- Siniflər: **1–11**.
+- Əhatə dairəsi: `book_type_id=1` (Dərslik), AZE/RUS, sinif 1–11; fənn filtri boş saxlanılıb.
+- Bu saylar portalın göstərilən filtr kombinasiyalarında oxunmuş kartların sayıdır; portalın bütün kateqoriyalarının yekunu kimi təqdim edilmir.
+
+### Mündəricat
+
+- Mənbə qeydləri: **22**.
+- Bölmə başlıqları: **74**.
+- Mövzu başlıqları: **459**.
+- Cari 327 kartdan mündəricat nümunələri ilə eyni portal kitab ID-si olanlar: **12**.
+- Birləşdirilmiş görünüşdə statuslar: **12 `extracted_partial`**, **315 `not_yet_extracted`**.
+- Mündəricat qeydlərinin bir qismi inventardakı hazırkı kitab ID-ləri ilə uyğun gəlməyən köhnə/nəşr variantlarıdır; onlar ayrıca saxlanılır və səssizcə cari nəşrə bağlanmır.
+- Hazırda heç bir qeyd `extracted_complete` kimi təqdim edilmir.
 
 ## Qeyd formatı
 
-Hər sətir bir kitab/nəşr/hissə variantıdır. Eyni sinif və fənn üzrə fərqli `book_id` dəyərləri ayrı qeydlər kimi saxlanılır. Mündəricatın yalnız görünən hissəsi əldə edilibsə, `completeness` `partial` olur. Heç bir boşluq ehtimalla doldurulmur.
+Hər inventar sətri bir kitab/nəşr/hissə kartıdır. Eyni sinif və fənn üzrə fərqli `book_id` dəyərləri ayrı qeydlər kimi saxlanılır. Mündəricatın yalnız görünən hissəsi əldə edilibsə, `completeness` `partial` və birləşdirilmiş qeyddə `toc_status` `extracted_partial` olur. Mündəricat əldə edilməyibsə, `not_yet_extracted` saxlanılır. Heç bir boşluq ehtimalla doldurulmur.
 
 ## Hüquq və istifadə məhdudiyyəti
 
-Portalın FAQ səhifəsi dərsliklərin portalda onlayn oxunmasını və fərdi kompüterə oflayn istifadə üçün endirilməsini izah edir. Bu məlumat dataset-in GitHub-da yenidən yayılması və ya model təlimində istifadə üçün açıq lisenziya təsdiqi deyil. Buna görə:
-- bu başlanğıc kataloqda yalnız kitab identifikasiyası, qısa başlıq metadata-sı və mənbə linkləri saxlanılır;
+Portalın FAQ səhifəsi dərsliklərin portalda onlayn oxunmasını və fərdi kompüterə oflayn istifadə üçün endirilməsini izah edir. Bu məlumat GitHub-da yenidən yayım və ya model təlimi üçün açıq lisenziya təsdiqi deyil. Buna görə:
+
+- inventarda kitab identifikasiyası, qısa başlıq metadata-sı və mənbə linkləri saxlanılır;
+- mündəricat faylında hazırda məhdud sayda qısa bölmə və mövzu başlıqları var; bu, tam dərslik mətni deyil;
 - tam mətn, səhifə şəkilləri, audio/video və uzun dərs parçaları repoya köçürülmür;
-- tam mündəricatların və mətnlərin kütləvi saxlanması/model təlimi üçün ayrıca hüquqi icazə yoxlanmalıdır;
+- mündəricatların geniş miqyasda saxlanması və hər hansı məzmunun model təlimində istifadəsi üçün ayrıca hüquqi əsas/icazə yoxlanmalıdır;
 - hüquqi status həll olunana qədər qeydlər `rights_status: review_required` olaraq qalır.
 
 ## Əhatə və keyfiyyət
 
-Bu ilkin versiyada yalnız axtarış indeksində görünən və mənbə URL-i müəyyən edilən üç Riyaziyyat kitab variantı var. Bunlar bütün kataloqu təmsil etmir. Tamlıq iddiası edilmir. Növbəti mərhələdə portal filtrləri üzrə kitab reyestri genişləndirilməli, kitab kartlarının metadata-sı tutuşdurulmalı və mündəricatların tamlığı ayrıca yoxlanmalıdır.
+327 kart yalnız göstərilən standart dərslik filtri üçün ilkin inventardır. Metodik və sinifdənxaric oxu filtrləri açıq sorğuda nəticə qaytarmayıb; peşə təhsili kateqoriyasında 47 ayrıca başlıq müşahidə olunub və onlar ümumi 1–11 sinif inventarına qatılmayıb. Zəngin/Digər filtrləri ayrıca yoxlanıb; onların nəticələri `coverage.az.json` faylında qeyd olunur.
+
+Bu rəqəmlər tam mündəricat əhatəsi demək deyil. 327 kartın 315-də mündəricat hələ çıxarılmayıb. Kitab kartı–oxuyucu əlaqəsi, nəşr uyğunluğu və mündəricatın tamlığı hər kitab üçün ayrıca yoxlanmalıdır.
 
 ## Mövcud RO-DATA-001 ilə sərhəd
 
