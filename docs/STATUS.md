@@ -72,6 +72,7 @@
 - PR #19 — uşaq məxfiliyi və prompt-injection qaydalarının gücləndirilməsi: merged; CI success. Bu, prompt səviyyəli nəzarətdir, model davranışının tam təhlükəsizlik sübutu deyil.
 - PR #20 — 5 müəllim / 2 həftəlik pilot üçün ölçülə bilən ilkin uğur hədləri: merged; hədlər canlı pilotdan əvvəl layihə sahibi və məktəb tərəfindən təsdiqlənməlidir.
 - PR #36 — auth e-poçtları üçün optional Resend HTTPS adapteri: 2026-12-10 tarixində main-ə birləşdirilib; SMTP default qalır, Resend yalnız ayrıca sender domain və secret konfiqurasiyasından sonra istifadə edilə bilər.
+- PR #38 — məktəb üzvlüyünü gözləyən şagird üçün Rahat AI əlçatanlığını interfeysdə aydın göstərən UI dəyişikliyi; açıqdır, `main`-ə birləşdirilməyib. GitHub Actions CI run #216 uğurludur: backend Python 3.11/3.12/3.13 və frontend Node 22 build.
 
 ## Pilot statusu
 
