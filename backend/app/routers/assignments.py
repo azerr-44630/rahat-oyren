@@ -2,7 +2,7 @@ import csv
 import io
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
@@ -37,6 +37,7 @@ def create_assignment(
         created_by=current_user.id,
         title=payload.title.strip(),
         instructions=payload.instructions,
+        topic_code=(payload.topic_code.strip().lower() if payload.topic_code and payload.topic_code.strip() else None),
         max_score=payload.max_score,
         due_at=payload.due_at,
         is_published=payload.is_published,
@@ -60,11 +61,14 @@ def create_assignment(
 @router.get("/api/v1/classes/{class_id}/assignments", response_model=list[AssignmentRead])
 def list_assignments(
     class_id: uuid.UUID,
+    topic_code: str | None = Query(default=None, max_length=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[Assignment]:
     classroom = get_class_for_user(class_id, current_user, db)
     stmt = select(Assignment).where(Assignment.class_id == class_id)
+    if topic_code and topic_code.strip():
+        stmt = stmt.where(Assignment.topic_code == topic_code.strip().lower())
     if not is_class_teacher(classroom, current_user, db):
         stmt = stmt.where(Assignment.is_published.is_(True))
     return list(db.scalars(stmt).all())
@@ -114,6 +118,9 @@ def update_assignment(
         assignment.title = title.strip()
     if "instructions" in changes:
         assignment.instructions = changes["instructions"]
+    if "topic_code" in changes:
+        topic_code = changes["topic_code"]
+        assignment.topic_code = topic_code.strip().lower() if topic_code and topic_code.strip() else None
     if "max_score" in changes:
         assignment.max_score = changes["max_score"]
     if "due_at" in changes:
