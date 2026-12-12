@@ -299,6 +299,7 @@ class Assignment(Base):
             "max_score IS NULL OR max_score >= 0",
             name="ck_assignments_max_score_non_negative",
         ),
+        Index("ix_assignments_class_topic", "class_id", "topic_code"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -310,6 +311,7 @@ class Assignment(Base):
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    topic_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
     max_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_published: Mapped[bool] = mapped_column(
