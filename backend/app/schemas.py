@@ -156,6 +156,7 @@ class SubmissionUpdate(BaseModel):
 class SubmissionGrade(BaseModel):
     score: int = Field(ge=0)
     feedback: str | None = Field(default=None, max_length=4000)
+    correction_reason: str | None = Field(default=None, min_length=1, max_length=500)
 
 
 class SubmissionRead(BaseModel):
