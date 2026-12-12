@@ -30,7 +30,7 @@ def _class_read_for_user(classroom: Classroom, current_user: User) -> ClassRead:
 
 
 def _generate_join_code() -> str:
-    return secrets.token_hex(4).upper()
+    return secrets.token_hex(8).upper()
 
 
 @router.post("", response_model=ClassRead, status_code=status.HTTP_201_CREATED)
