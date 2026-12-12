@@ -810,6 +810,13 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
     joined_class = next(item for item in student_classes.json() if item["id"] == class_data["id"])
     assert joined_class["join_code"] is None
 
+    student_class_detail = client.get(
+        f"/api/v1/classes/{class_data['id']}",
+        headers=_auth_header(student_token),
+    )
+    assert student_class_detail.status_code == 200
+    assert student_class_detail.json()["join_code"] is None
+
     teacher_classes = client.get(
         "/api/v1/classes",
         headers=_auth_header(teacher_token),
