@@ -324,6 +324,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [assignments, setAssignments] = useState([]);
   const [asgTitle, setAsgTitle] = useState('');
   const [asgInstructions, setAsgInstructions] = useState('');
+  const [asgDueAt, setAsgDueAt] = useState('');
   const [asgMaxScore, setAsgMaxScore] = useState('100');
   const [asgPublished, setAsgPublished] = useState(true);
 
@@ -463,11 +464,13 @@ function ClassesTab({ activeOrgId, notify, user }) {
           title: asgTitle,
           instructions: asgInstructions || null,
           max_score: asgMaxScore ? Number(asgMaxScore) : null,
+          due_at: asgDueAt ? new Date(asgDueAt).toISOString() : null,
           is_published: asgPublished,
         },
       });
       setAsgTitle('');
       setAsgInstructions('');
+      setAsgDueAt('');
       notify('Tapşırıq yaradıldı', 'ok');
       await loadAssignments(selectedClass);
     } catch (err) {
@@ -827,6 +830,14 @@ function ClassesTab({ activeOrgId, notify, user }) {
               onChange={(e) => setAsgInstructions(e.target.value)}
               placeholder="Təlimat"
             />
+            <label className="stack small">
+              Son tarix (opsional)
+              <input
+                type="datetime-local"
+                value={asgDueAt}
+                onChange={(e) => setAsgDueAt(e.target.value)}
+              />
+            </label>
             <div className="inline-form">
               <input
                 type="number"
