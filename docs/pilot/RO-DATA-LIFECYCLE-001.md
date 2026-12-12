@@ -17,6 +17,7 @@ Pilotdan əvvəl hansı məlumatın toplandığını, niyə lazım olduğunu, ha
 | Məktəb üzvlüyü | təşkilat, istifadəçi, rol, qoşulma/bitmə tarixi | təşkilat scope-u, RBAC, audit | təşkilat məlumatının saxlanma müddəti müəyyən edilməyib |
 | Sinif | sinif adı, təsvir, join code, müəllim | təşkilat/sinif səlahiyyəti | join code rotasiyası və arxiv siyasəti |
 | Tapşırıq | başlıq, təlimat, maksimum bal, tarix, dərc statusu | sinif müəllimi icazəsi | tapşırıq və qiymətləndirmə retention müddəti |
+| Müəllim sual bankı qaralamaları | sual mətni, variantlar, cavab açarı, sinif səviyyəsi, mövzu kodu, mənbə/lisenziya istinadı | yalnız təşkilat üzvü olan müəllim/rəhbərlik; draft və rights_status=review_required; şagird endpoint-i yoxdur | müəlliflik hüququ yoxlaması, müəllim review və retention qaydası açıqdır; qaralama avtomatik dərc edilmir |
 | Təhvil və qiymət | cavab mətni, status, bal, müəllim rəyi, tarixlər | şagird yalnız öz təhvilini görür; müəllim sinif üzrə baxır | cavab məzmunu uşağın təhsil məlumatıdır; silinmə və ixrac prosesi |
 | Təşkilat sənədləri | başlıq, mətn, növ, auditoriya | təşkilat rolu və auditoriya qaydaları | pilotda həssas sənədlər saxlanmamalıdır |
 | İclaslar | başlıq, təsvir, görüş URL-i, iştirakçı | təşkilat üzvlüyü | üçüncü tərəf görüş linklərinin emalı ayrıca qiymətləndirilməlidir |
