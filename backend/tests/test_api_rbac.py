@@ -205,6 +205,7 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
         json={
             "title": "Döngülər",
             "instructions": "for və while nümunələri yazın",
+            "topic_code": "Addition",
             "max_score": 100,
             "due_at": "2026-12-31T12:00:00Z",
             "is_published": False,
@@ -212,7 +213,22 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     )
     assert draft_asg.status_code == 201
     assert draft_asg.json()["due_at"].startswith("2026-12-31T12:00:00")
+    assert draft_asg.json()["topic_code"] == "addition"
     asg_id = draft_asg.json()["id"]
+
+    teacher_topic_list = client.get(
+        f"/api/v1/classes/{class_id}/assignments?topic_code=ADDITION",
+        headers=_auth_header(teacher_token),
+    )
+    assert teacher_topic_list.status_code == 200
+    assert [item["id"] for item in teacher_topic_list.json()] == [asg_id]
+
+    teacher_other_topic_list = client.get(
+        f"/api/v1/classes/{class_id}/assignments?topic_code=geometry",
+        headers=_auth_header(teacher_token),
+    )
+    assert teacher_other_topic_list.status_code == 200
+    assert teacher_other_topic_list.json() == []
 
     student_list_before = client.get(
         f"/api/v1/classes/{class_id}/assignments",
@@ -228,6 +244,14 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
         json={"is_published": True},
     )
     assert pub_res.status_code == 200
+    assert pub_res.json()["topic_code"] == "addition"
+
+    student_topic_list = client.get(
+        f"/api/v1/classes/{class_id}/assignments?topic_code=addition",
+        headers=_auth_header(student_token),
+    )
+    assert student_topic_list.status_code == 200
+    assert [item["id"] for item in student_topic_list.json()] == [asg_id]
 
     empty_patch = client.patch(
         f"/api/v1/assignments/{asg_id}",
