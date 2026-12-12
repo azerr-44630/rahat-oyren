@@ -1,6 +1,6 @@
 # RO-AI-001 — Rahat AI adaptiv müəllim arxitekturası
 
-**Status:** v0.2 — backend/frontend ilkin inteqrasiya; real şagird pilotuna hələ hazır deyil.  
+**Status:** v0.3 — mentor-first + adaptiv müəllim davranışı prompt səviyyəsində əlavə edilib; real şagird pilotuna hələ hazır deyil.  
 **Missiya:** Şagirdin öyrənmə tarixçəsini nəzərə alan, ona uyğun izah və motivasiya seçən, müəllimlə əməkdaşlığı dəstəkləyən, səbirli və təhlükəsiz rəqəmsal müəllim köməkçisi yaratmaq.
 
 ## 1. Əsas fəlsəfə
@@ -29,6 +29,18 @@ Psixoloji diaqnoz, emosional etiket, din, irq, milliyyət, etnik mənşə, sağl
 Düşünmə xəritəsi modelin gizli daxili düşüncə mətnini saxlamır. brain_map.py yalnız istifadə edilən sübut kodlarını, seçilmiş pedaqoji addımı, izah üslubunu və təhlükəsizlik qapılarını göstərir.
 
 Psixoloji vəziyyət barədə birbaşa sorğu aparılmır. Sistem psixoloji vəziyyəti müəyyən etdiyini iddia etmir.
+
+### 3.1. Mentor-first + adaptiv müəllim davranışı (B+C)
+
+Rahat AI iki tamamlayıcı tədris davranışını birləşdirir:
+
+- **Mentor davranışı:** uyğun olduqda şagirdə bir qısa istiqamətləndirici sual verir və onun müstəqil cəhd etməsinə şərait yaradır.
+- **Adaptiv müəllim davranışı:** şagird izah istədikdə və ya çətinlik çəkdikdə anlayışı sadə dillə, konkret nümunə və kiçik addımlarla izah edir.
+- İzahdan sonra yenidən mentor davranışına qayıdaraq yeni, oxşar tapşırıqla anlayışı yoxlayır.
+- Eyni izah nəticə vermədikdə başqa təsvir və ya nümunə seçir.
+- Sadə fakt sualına cavabı qəsdən saxlamır və öyrənməni süni şəkildə uzatmır.
+
+Bu, hazırkı mərhələdə prompt səviyyəsində davranış qaydasıdır. Modelin bu davranışı real şagirdlərlə etibarlı göstərdiyi iddia edilmir; sintetik sınaqlar və müəllim qiymətləndirməsi ilə ayrıca yoxlanmalıdır. Cari təsdiqlənmiş kurikulum əhatəsi dəyişmir: 1–4-cü sinif riyaziyyatı.
 
 ## 4. Yumor və motivasiya
 
@@ -62,7 +74,7 @@ Rahat AI müəllimi əvəz etmir. Müəllimin tədris məqsədlərinə uyğunla�
 - Responses API çağırışında store=False istifadə olunur; bu, abuse-monitoring və hüquqi saxlanma öhdəliklərini aradan qaldırdığı iddiası deyil.
 - Şagird mesajları və tam söhbət mətnləri tətbiqin verilənlər bazasında saxlanılmır; yalnız mövzu siqnalları və keyfiyyət kodları saxlanır.
 
-## 8. v0.2 texniki əhatə dairəsi
+## 8. v0.3 texniki əhatə dairəsi
 
 - models.py: şagirdin minimal öyrənmə yaddaşı, strukturlaşdırılmış öyrənmə siqnalları, Rahat AI daxili keyfiyyət qeydləri və gündəlik API kvotası.
 - memory.py və storage.py: yaddaşın domen modeli ilə DB arasında çevrilməsi.
