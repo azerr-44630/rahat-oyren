@@ -6,9 +6,9 @@
 
 | Status | Say |
 |---|---:|
-| Tamamlandı | 13 |
+| Tamamlandı | 14 |
 | Qismən | 23 |
-| Başlanmayıb / sübut yoxdur | 64 |
+| Başlanmayıb / sübut yoxdur | 63 |
 | **Cəmi** | **100** |
 
 ## Problem və bazar araşdırması
@@ -48,7 +48,7 @@
 | 21 | İstifadəçi hissəsi, server və məlumat bazası texnologiyalarını seç. | Texnologiya qərar sənədi | Tərtibatçı | M3 | Tamamlandı | README.md — FastAPI, PostgreSQL, React/Vite seçimi. |
 | 22 | İstifadəçi və rol məlumat sxemini yarat. | İstifadəçi cədvəli | Tərtibatçı | M3 | Tamamlandı | User modeli və auth/RBAC testləri. |
 | 23 | Müəllim otağı və dəvət kodu məlumat sxemini yarat. | Otaq məlumat modeli | Tərtibatçı | M3–M4 | Tamamlandı | Organization/class modelləri və miqrasiyalar. |
-| 24 | Tapşırıq, sual və cavab məlumat sxemini yarat. | Tapşırıq məlumat modeli | Tərtibatçı | M4 | Qismən | Assignments/submissions modelləri mövcuddur; sual bankı/question modelinin tamlığı təsdiqlənməyib. |
+| 24 | Tapşırıq, sual və cavab məlumat sxemini yarat. | Tapşırıq məlumat modeli | Tərtibatçı | M4 | Qismən | PR: teacher question bank — təşkilat scope-lu sual modeli əlavə olunur; sualın tapşırığa bağlanması və şagird cavablarının sual səviyyəsində saxlanması hələ yoxdur. |
 | 25 | Nəticə və səhv tarixçəsi üçün məlumat sxemini yarat. | Nəticə məlumat modeli | Tərtibatçı | M4 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 26 | Şifrə saxlanması üçün təhlükəsiz heşləmə tətbiq et. | Təhlükəsiz giriş modulu | Tərtibatçı | M4 | Tamamlandı | Argon2id tətbiqi və password testləri. |
 | 27 | Müəllim və şagird rolları üzrə giriş qaydalarını yaz. | İcazə matrisi | Tərtibatçı | M4 | Tamamlandı | RBAC testləri və server-side icazə yoxlamaları. |
@@ -69,7 +69,7 @@
 | 37 | Alternativ düzgün cavabları və yazılış qaydasını qeyd et. | Alternativ cavab cədvəli | Fənn müəllimi | M4–M5 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 38 | Ölçü vahidləri və yuvarlaqlaşdırma qaydasını müəyyən et. | Rəqəm cavabı standartı | Fənn müəllimi | M5 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 39 | Hər sualın mənbə və lisenziya məlumatını saxla. | Məzmun hüquqları reyestri | Məzmun məsulu | M4–M5 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
-| 40 | Müəllimin öz sualını əlavə etməsi üçün sadə forma yarat. | Sual əlavə etmə forması | Tərtibatçı | M5 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
+| 40 | Müəllimin öz sualını əlavə etməsi üçün sadə forma yarat. | Sual əlavə etmə forması | Tərtibatçı | M5 | Tamamlandı | PR: teacher question bank — müəllim forması və təşkilat-scoped API; suallar draft və rights_review_required qalır, şagird endpoint-i yoxdur. |
 
 ## Cavabların yoxlanması
 
