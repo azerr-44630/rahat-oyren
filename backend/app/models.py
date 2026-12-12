@@ -231,6 +231,65 @@ class ClassMember(Base):
     user: Mapped["User"] = relationship(back_populates="class_memberships")
 
 
+class QuestionBankItem(Base):
+    """Organization-scoped teacher-authored question draft; never student-visible."""
+
+    __tablename__ = "question_bank_items"
+    __table_args__ = (
+        CheckConstraint("grade_level BETWEEN 1 AND 4", name="ck_question_bank_items_grade_level"),
+        CheckConstraint(
+            "question_type IN ('multiple_choice', 'true_false', 'numeric', 'short_text')",
+            name="ck_question_bank_items_question_type",
+        ),
+        CheckConstraint(
+            "review_status IN ('draft', 'teacher_reviewed', 'approved', 'retired')",
+            name="ck_question_bank_items_review_status",
+        ),
+        CheckConstraint(
+            "rights_status IN ('review_required', 'unknown')",
+            name="ck_question_bank_items_rights_status",
+        ),
+        Index(
+            "ix_question_bank_items_org_grade_topic",
+            "organization_id",
+            "grade_level",
+            "topic_code",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    subject_code: Mapped[str] = mapped_column(
+        String(50), default="az-math", server_default="az-math", nullable=False
+    )
+    grade_level: Mapped[int] = mapped_column(Integer, nullable=False)
+    topic_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    learning_outcome_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    question_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    options: Mapped[list[dict[str, str]] | None] = mapped_column(JSON, nullable=True)
+    answer_key: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    source_reference: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    license_reference: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    rights_status: Mapped[str] = mapped_column(
+        String(32), default="review_required", server_default="review_required", nullable=False
+    )
+    review_status: Mapped[str] = mapped_column(
+        String(32), default="draft", server_default="draft", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
 class Assignment(Base):
     """Learning task or assessment assigned to a class."""
 
