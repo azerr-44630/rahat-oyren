@@ -791,6 +791,7 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
     assert created_class.status_code == 201
     class_data = created_class.json()
     join_code = class_data["join_code"]
+    assert len(join_code) == 16
 
     joined = client.post(
         "/api/v1/classes/join",
