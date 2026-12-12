@@ -364,7 +364,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
   }, [loadClasses]);
 
   const loadQuestionItems = useCallback(async () => {
-    if (!activeOrgId) {
+    if (!activeOrgId || !['teacher', 'admin'].includes(user?.role)) {
       setQuestionItems([]);
       return;
     }
@@ -376,7 +376,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
     } catch (err) {
       notify(err.message, 'error');
     }
-  }, [activeOrgId, notify]);
+  }, [activeOrgId, notify, user?.role]);
 
   useEffect(() => {
     loadQuestionItems();
@@ -655,6 +655,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
         </form>
       </section>
 
+      {(user?.role === 'teacher' || user?.role === 'admin') && (
       <section className="card stack">
         <h3>Müəllim sual bankı ({questionItems.length})</h3>
         <p className="muted small">
@@ -755,6 +756,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
           </ul>
         )}
       </section>
+      )}
 
       <section className="card">
         <h3>Siniflər ({classes.length})</h3>
