@@ -198,6 +198,13 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
     }
   }
 
+  const assignmentTopics = Array.from(
+    new Set(assignments.map((item) => item.topic_code).filter(Boolean)),
+  ).sort();
+  const visibleAssignments = assignments.filter(
+    (item) => !assignmentTopicFilter || item.topic_code === assignmentTopicFilter,
+  );
+
   return (
     <div className="stack">
       <section className="card">
@@ -326,7 +333,9 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [assignments, setAssignments] = useState([]);
   const [asgTitle, setAsgTitle] = useState('');
   const [asgInstructions, setAsgInstructions] = useState('');
+  const [asgTopicCode, setAsgTopicCode] = useState('');
   const [asgDueAt, setAsgDueAt] = useState('');
+  const [assignmentTopicFilter, setAssignmentTopicFilter] = useState('');
   const [asgMaxScore, setAsgMaxScore] = useState('100');
   const [asgPublished, setAsgPublished] = useState(true);
 
@@ -407,6 +416,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
   async function loadAssignments(classObj) {
     setSelectedClass(classObj);
+    setAssignmentTopicFilter('');
     setActiveAsg(null);
     setSubmissions([]);
     setMySubmission(null);
@@ -485,6 +495,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
         body: {
           title: asgTitle,
           instructions: asgInstructions || null,
+          topic_code: asgTopicCode.trim() || null,
           max_score: asgMaxScore ? Number(asgMaxScore) : null,
           due_at: asgDueAt ? new Date(asgDueAt).toISOString() : null,
           is_published: asgPublished,
@@ -492,6 +503,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
       });
       setAsgTitle('');
       setAsgInstructions('');
+      setAsgTopicCode('');
       setAsgDueAt('');
       notify('Tapşırıq yaradıldı', 'ok');
       await loadAssignments(selectedClass);
@@ -875,6 +887,12 @@ function ClassesTab({ activeOrgId, notify, user }) {
               onChange={(e) => setAsgInstructions(e.target.value)}
               placeholder="Təlimat"
             />
+            <input
+              value={asgTopicCode}
+              onChange={(e) => setAsgTopicCode(e.target.value)}
+              maxLength={100}
+              placeholder="Mövzu kodu (opsional, məsələn: addition)"
+            />
             <label className="stack small">
               Son tarix (opsional)
               <input
@@ -903,8 +921,22 @@ function ClassesTab({ activeOrgId, notify, user }) {
             </div>
           </form>
 
+          {assignmentTopics.length > 0 && (
+            <label className="stack small">
+              Mövzuya görə filtr
+              <select
+                value={assignmentTopicFilter}
+                onChange={(e) => setAssignmentTopicFilter(e.target.value)}
+              >
+                <option value="">Bütün mövzular</option>
+                {assignmentTopics.map((topic) => (
+                  <option key={topic} value={topic}>{topic}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <ul className="list">
-            {assignments.map((a) => (
+            {visibleAssignments.map((a) => (
               <li
                 key={a.id}
                 className={activeAsg?.id === a.id ? 'list-item active-row' : 'list-item'}
@@ -912,6 +944,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                 <div>
                   <strong>{a.title}</strong>{' '}
                   <span className="badge">{a.is_published ? 'Dərc edilib' : 'Qaralama'}</span>
+                  {a.topic_code && <span className="badge">{a.topic_code}</span>}
                   {a.max_score !== null && <span className="muted small"> • {a.max_score} bal</span>}
                 </div>
                 <button type="button" className="btn-secondary" onClick={() => openAssignment(a)}>
