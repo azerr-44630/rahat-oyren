@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit_log
 from app.deps import (
     get_active_org_roles,
+    get_active_organization,
     get_class_for_user,
     get_current_user,
     get_db,
@@ -15,7 +16,8 @@ from app.deps import (
     require_org_role,
 )
 from app.models import ClassMember, Classroom, OrganizationMembership, User
-from app.schemas import ClassCreate, ClassMemberAdd, ClassRead
+from app.rate_limit import consume_rate_limit
+from app.schemas import ClassCreate, ClassJoinByCode, ClassMemberAdd, ClassRead
 
 router = APIRouter(prefix="/api/v1/classes", tags=["classes"])
 
@@ -111,6 +113,112 @@ def create_class(
             "name": classroom.name,
             "teacher_id": str(assigned_teacher_id) if assigned_teacher_id else None,
         },
+    )
+    db.commit()
+    db.refresh(classroom)
+    return classroom
+
+
+@router.post("/join", response_model=ClassRead, status_code=status.HTTP_200_OK)
+def join_class_by_code(
+    payload: ClassJoinByCode,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Classroom:
+    if current_user.role != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Qoşulma kodundan yalnız şagird hesabı istifadə edə bilər",
+        )
+    if not current_user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sinifə qoşulmazdan əvvəl e-poçtunuzu təsdiqləyin",
+        )
+    if not consume_rate_limit(
+        db,
+        scope="class_join_code",
+        identity=str(current_user.id),
+        limit=10,
+        window_seconds=600,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Çox sayda qoşulma cəhdi. Bir qədər sonra yenidən yoxlayın.",
+        )
+
+    code = payload.join_code.strip().upper()
+    classroom = db.scalar(
+        select(Classroom)
+        .where(
+            Classroom.join_code == code,
+            Classroom.is_archived.is_(False),
+        )
+        .with_for_update()
+    )
+    if classroom is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Aktiv sinif tapılmadı",
+        )
+
+    # Serialize joins by the same student to avoid duplicate active school memberships.
+    db.scalar(select(User).where(User.id == current_user.id).with_for_update())
+
+    if classroom.organization_id is not None:
+        get_active_organization(classroom.organization_id, db)
+        membership = db.scalar(
+            select(OrganizationMembership)
+            .where(
+                OrganizationMembership.organization_id == classroom.organization_id,
+                OrganizationMembership.user_id == current_user.id,
+                OrganizationMembership.is_active.is_(True),
+                OrganizationMembership.ended_at.is_(None),
+            )
+            .with_for_update()
+        )
+        if membership is not None and membership.role != "student":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Bu təşkilatda şagird üzvlüyü ilə qoşulmaq mümkün deyil",
+            )
+        if membership is None:
+            db.add(
+                OrganizationMembership(
+                    organization_id=classroom.organization_id,
+                    user_id=current_user.id,
+                    role="student",
+                    is_active=True,
+                )
+            )
+
+    existing_member = db.scalar(
+        select(ClassMember).where(
+            ClassMember.class_id == classroom.id,
+            ClassMember.user_id == current_user.id,
+        )
+    )
+    if existing_member is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Siz artıq bu sinfin üzvüsünüz",
+        )
+
+    member = ClassMember(
+        class_id=classroom.id,
+        user_id=current_user.id,
+        role="student",
+    )
+    db.add(member)
+    db.flush()
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="class_member.join_by_code",
+        target_type="class_member",
+        target_id=member.id,
+        organization_id=classroom.organization_id,
+        details={"class_id": str(classroom.id), "role": "student"},
     )
     db.commit()
     db.refresh(classroom)
