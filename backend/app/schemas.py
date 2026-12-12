@@ -104,7 +104,7 @@ class ClassRead(BaseModel):
     teacher_id: uuid.UUID | None = None
     name: str
     description: str | None = None
-    join_code: str
+    join_code: str | None = None
     is_archived: bool
     created_at: datetime | None = None
 
