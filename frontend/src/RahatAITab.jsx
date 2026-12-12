@@ -122,6 +122,12 @@ export default function RahatAITab() {
     }
   }
 
+  function startNewConversation() {
+    setMessages([INITIAL_MESSAGE]);
+    setMessage('');
+    setNotice('Yeni söhbət başladı. Əvvəlki söhbət mətni saxlanılmır.');
+  }
+
   async function clearMemory() {
     setNotice('');
     try {
@@ -145,7 +151,10 @@ export default function RahatAITab() {
             <h2>Rahat AI 🌱</h2>
             <p className="muted">Səbirli izah, kiçik addımlar və sənin öyrənmə yolunu xatırlayan köməkçi.</p>
           </div>
-          <span className="badge">Sınaq versiyası</span>
+          <div className="rahat-ai-heading-actions">
+            <button type="button" className="btn-secondary" onClick={startNewConversation} disabled={sending}>Yeni söhbət</button>
+            <span className="badge">Sınaq versiyası</span>
+          </div>
         </div>
 
         <label className="field">
