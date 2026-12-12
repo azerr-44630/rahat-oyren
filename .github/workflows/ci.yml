@@ -86,11 +86,6 @@ jobs:
           --health-retries 5
 
     steps:
-      - name: Install PostgreSQL client
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends postgresql-client
-
       - name: Create synthetic source data
         env:
           PGPASSWORD: postgres
@@ -110,23 +105,32 @@ jobs:
           PGPASSWORD: postgres
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rahat_backup_source
         run: |
-          pg_dump --format=custom --no-owner --file="$RUNNER_TEMP/rahat-backup.dump" "$DATABASE_URL"
+          docker run --rm --network host \
+            --env PGPASSWORD \
+            --volume "$RUNNER_TEMP:/backup" \
+            postgres:16 pg_dump --format=custom --no-owner \
+            --file=/backup/rahat-backup.dump "$DATABASE_URL"
           test -s "$RUNNER_TEMP/rahat-backup.dump"
 
       - name: Restore into a separate empty database
         env:
           PGPASSWORD: postgres
         run: |
-          createdb --host=localhost --username=postgres rahat_backup_restore
-          pg_restore --exit-on-error --no-owner \
-            --dbname=postgresql://postgres:postgres@localhost:5432/rahat_backup_restore \
-            "$RUNNER_TEMP/rahat-backup.dump"
+          docker run --rm --network host --env PGPASSWORD postgres:16 \
+            createdb --host=127.0.0.1 --username=postgres rahat_backup_restore
+          docker run --rm --network host \
+            --env PGPASSWORD \
+            --volume "$RUNNER_TEMP:/backup" \
+            postgres:16 pg_restore --exit-on-error --no-owner \
+            --dbname=postgresql://postgres@127.0.0.1:5432/rahat_backup_restore \
+            /backup/rahat-backup.dump
 
       - name: Verify restored synthetic data
         env:
           PGPASSWORD: postgres
         run: |
-          actual="$(psql postgresql://postgres:postgres@localhost:5432/rahat_backup_restore \
+          actual="$(docker run --rm --network host --env PGPASSWORD postgres:16 \
+            psql postgresql://postgres@127.0.0.1:5432/rahat_backup_restore \
             --no-align --tuples-only --set ON_ERROR_STOP=1 \
             --command="SELECT payload FROM backup_restore_probe WHERE id = 1")"
           test "$actual" = "synthetic-restore-check"
