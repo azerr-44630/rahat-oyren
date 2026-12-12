@@ -198,13 +198,6 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
     }
   }
 
-  const assignmentTopics = Array.from(
-    new Set(assignments.map((item) => item.topic_code).filter(Boolean)),
-  ).sort();
-  const visibleAssignments = assignments.filter(
-    (item) => !assignmentTopicFilter || item.topic_code === assignmentTopicFilter,
-  );
-
   return (
     <div className="stack">
       <section className="card">
@@ -664,6 +657,13 @@ function ClassesTab({ activeOrgId, notify, user }) {
       notify(err.message, 'error');
     }
   }
+
+  const assignmentTopics = Array.from(
+    new Set(assignments.map((item) => item.topic_code).filter(Boolean)),
+  ).sort();
+  const visibleAssignments = assignments.filter(
+    (item) => !assignmentTopicFilter || item.topic_code === assignmentTopicFilter,
+  );
 
   return (
     <div className="stack">
