@@ -114,6 +114,10 @@ class ClassMemberAdd(BaseModel):
     role: Literal["student", "teacher"] = "student"
 
 
+class ClassJoinByCode(BaseModel):
+    join_code: str = Field(min_length=4, max_length=16)
+
+
 class AssignmentCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     instructions: str | None = Field(default=None, max_length=10000)
