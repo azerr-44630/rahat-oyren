@@ -224,19 +224,34 @@ def grade_submission(
     assignment = db.get(Assignment, submission.assignment_id)
     if assignment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+
+    classroom = require_class_teacher(assignment.class_id, current_user, db)
+    is_correction = submission.status == "reviewed"
+    if submission.status not in {"submitted", "reviewed"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Yalnız göndərilmiş və ya qiymətləndirilmiş təhvil işi qiymətləndirilə bilər",
+        )
     if assignment.max_score is not None and payload.score > assignment.max_score:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Qiymət tapşırığın maksimum balından çox ola bilməz",
         )
 
-    classroom = require_class_teacher(assignment.class_id, current_user, db)
-    if submission.status != "submitted":
+    correction_reason = (payload.correction_reason or "").strip()
+    if is_correction and not correction_reason:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Yalnız göndərilmiş təhvil işi qiymətləndirilə bilər",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Qiymət düzəlişi üçün səbəb mütləqdir",
         )
+    if not is_correction and payload.correction_reason is not None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Düzəliş səbəbi yalnız əvvəl qiymətləndirilmiş iş üçün verilir",
+        )
+
     now = datetime.now(timezone.utc)
+    previous_score = submission.score
     submission.score = payload.score
     submission.feedback = payload.feedback
     submission.status = "reviewed"
@@ -249,11 +264,18 @@ def grade_submission(
     record_audit_log(
         db,
         actor_id=current_user.id,
-        action="submission.grade",
+        action="submission.grade.correct" if is_correction else "submission.grade",
         target_type="submission",
         target_id=submission.id,
         organization_id=classroom.organization_id,
-        details={"assignment_id": str(assignment.id), "score": payload.score},
+        details={
+            "assignment_id": str(assignment.id),
+            "is_correction": is_correction,
+            "score_before": previous_score,
+            "score_after": payload.score,
+            "correction_reason": correction_reason if is_correction else None,
+            "grade_changed_at": now.isoformat(),
+        },
     )
     db.commit()
     db.refresh(submission)
