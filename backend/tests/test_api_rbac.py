@@ -799,6 +799,23 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
     )
     assert joined.status_code == 200
     assert joined.json()["id"] == class_data["id"]
+    assert joined.json()["join_code"] is None
+
+    student_classes = client.get(
+        "/api/v1/classes",
+        headers=_auth_header(student_token),
+    )
+    assert student_classes.status_code == 200
+    joined_class = next(item for item in student_classes.json() if item["id"] == class_data["id"])
+    assert joined_class["join_code"] is None
+
+    teacher_classes = client.get(
+        "/api/v1/classes",
+        headers=_auth_header(teacher_token),
+    )
+    assert teacher_classes.status_code == 200
+    teacher_class = next(item for item in teacher_classes.json() if item["id"] == class_data["id"])
+    assert teacher_class["join_code"] == join_code
 
     with client.app.state.session_factory() as db:
         student_membership = db.scalar(
