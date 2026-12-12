@@ -1,4 +1,5 @@
 import os
+import uuid
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
@@ -7,7 +8,7 @@ from sqlalchemy.engine import make_url
 from app.config import Settings
 from app.db import Base, normalize_database_url
 from app.deps import hash_password
-from app.models import AuditLog, Organization, OrganizationMembership, User
+from app.models import AuditLog, ClassMember, Organization, OrganizationMembership, User
 from app.main import create_app
 
 
@@ -767,6 +768,7 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
             )
         )
         org_id = str(org.id)
+        student_id = student.id
         db.commit()
 
     teacher_token = client.post(
@@ -802,12 +804,7 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
         student_membership = db.scalar(
             select(OrganizationMembership).where(
                 OrganizationMembership.organization_id == uuid.UUID(org_id),
-                OrganizationMembership.user_id == uuid.UUID(
-                    client.post(
-                        "/api/v1/auth/login",
-                        json={"email": "join-student@rahat.az", "password": "Password123!"},
-                    ).json()["user"]["id"]
-                ),
+                OrganizationMembership.user_id == student_id,
                 OrganizationMembership.role == "student",
                 OrganizationMembership.is_active.is_(True),
             )
