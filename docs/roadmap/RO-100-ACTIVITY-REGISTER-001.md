@@ -6,9 +6,9 @@
 
 | Status | Say |
 |---|---:|
-| Tamamlandı | 14 |
+| Tamamlandı | 15 |
 | Qismən | 23 |
-| Başlanmayıb / sübut yoxdur | 63 |
+| Başlanmayıb / sübut yoxdur | 62 |
 | **Cəmi** | **100** |
 
 ## Problem və bazar araşdırması
@@ -35,7 +35,7 @@
 | 13 | Müəllim otağı yaratma ekranını çək. | Otaq yaratma prototipi | Məhsul rəhbəri | M2 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 14 | Dəvət kodu ilə qoşulma ekranını hazırla. | Qoşulma prototipi | Məhsul rəhbəri | M2 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 15 | Tapşırıq seçmə ekranında mövzu filtrlərini qur. | Tapşırıq seçmə prototipi | Məhsul rəhbəri | M2 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
-| 16 | Tapşırıq üçün son tarix və təlimat sahələrini müəyyən et. | Tapşırıq forması | Məhsul rəhbəri | M2–M3 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
+| 16 | Tapşırıq üçün son tarix və təlimat sahələrini müəyyən et. | Tapşırıq forması | Məhsul rəhbəri | M2–M3 | Tamamlandı | PR: assignment due date — müəllim forması son tarix və təlimatı göndərir; API UTC tarixini saxlayır və test edir. |
 | 17 | Şagird cavab təqdim etmə ekranını sına. | Cavab ekranı prototipi | Məhsul rəhbəri | M3 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 18 | Müəllim üçün fərdi şagird hesabatını çək. | Fərdi hesabat prototipi | Məhsul rəhbəri | M3 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 19 | Sinif üzrə mövzu xülasəsinin görünüşünü hazırla. | Sinif hesabatı prototipi | Məhsul rəhbəri | M3 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
