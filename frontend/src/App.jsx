@@ -830,6 +830,14 @@ function ClassesTab({ activeOrgId, notify, user }) {
               onChange={(e) => setAsgInstructions(e.target.value)}
               placeholder="Təlimat"
             />
+            <label className="stack small">
+              Son tarix (opsional)
+              <input
+                type="datetime-local"
+                value={asgDueAt}
+                onChange={(e) => setAsgDueAt(e.target.value)}
+              />
+            </label>
             <div className="inline-form">
               <input
                 type="number"
