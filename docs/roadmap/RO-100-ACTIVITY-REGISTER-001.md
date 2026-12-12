@@ -6,9 +6,9 @@
 
 | Status | Say |
 |---|---:|
-| Tamamlandı | 12 |
-| Qismən | 24 |
-| Başlanmayıb / sübut yoxdur | 64 |
+| Tamamlandı | 11 |
+| Qismən | 23 |
+| Başlanmayıb / sübut yoxdur | 66 |
 | **Cəmi** | **100** |
 
 ## Problem və bazar araşdırması
@@ -82,7 +82,7 @@
 | 45 | Alternativ cavab siyahısına əsaslanan yoxlama əlavə et. | Alternativ cavab yoxlaması | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 46 | Qeyri-müəyyən cavabları müəllim yoxlamasına ötür. | Müəllimə ötürmə qaydası | Tərtibatçı | M6 | Tamamlandı | Müəllim qiymətləndirmə endpoint-i mövcuddur; audit və UI tamlığı ayrıca yoxlanmalıdır. |
 | 47 | Müəllimin nəticəni əl ilə dəyişməsinə imkan yarat. | Nəticə düzəliş funksiyası | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
-| 48 | Əl ilə düzəlişin səbəbini və vaxtını saxla. | Düzəliş jurnalı | Tərtibatçı | M6 | Tamamlandı | Test dəsti mövcuddur; bu, 50 nümunəlik cavab bazasının hazır olması demək deyil. |
+| 48 | Əl ilə düzəlişin səbəbini və vaxtını saxla. | Düzəliş jurnalı | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu konkret düzəliş səbəbi və vaxtının audit jurnalında saxlanmasını təsdiqləyən sübut tapılmayıb. |
 | 49 | Dəstəklənən sual növləri üçün avtomatik sınaq dəsti qur. | Yoxlama sınaq dəsti | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 50 | Sınaq nəticələrini fənn müəllimi ilə tutuşdur. | Yoxlama dəqiqliyi protokolu | Fənn müəllimi | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 
@@ -112,7 +112,7 @@
 | 65 | Yavaş internetdə cavab göndərilməsini sına. | Zəif şəbəkə sınağı | Tərtibatçı | M7 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 66 | İki müəllimin məlumatlarının qarışmadığını yoxla. | Məlumat ayrılığı sınağı | Tərtibatçı | M7 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 67 | Şagirdin başqa otağın tapşırığını görə bilmədiyini yoxla. | İcazə sınağı | Tərtibatçı | M7 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
-| 68 | 5 müəllimlə nəzarətli pilot başlat. | Pilot başlanğıc protokolu | Layihə rəhbəri | M9 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
+| 68 | 5 müəllimlə nəzarətli pilot başlat. | Pilot başlanğıc protokolu | Layihə rəhbəri | M9 | Başlanmayıb / sübut yoxdur | Real 5 müəllimlik pilotun başlandığını təsdiqləyən sübut yoxdur. |
 | 69 | Pilot ərzində həftəlik vaxt və istifadə ölçmələrini apar. | Həftəlik pilot hesabatı | Məhsul rəhbəri | M9–M10 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 70 | Pilotun sonunda müəllim və şagird rəylərini topla. | Pilot yekun hesabatı | Layihə rəhbəri | M10 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 
