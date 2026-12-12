@@ -6,9 +6,9 @@
 
 | Status | Say |
 |---|---:|
-| Tamamlandı | 11 |
+| Tamamlandı | 13 |
 | Qismən | 23 |
-| Başlanmayıb / sübut yoxdur | 66 |
+| Başlanmayıb / sübut yoxdur | 64 |
 | **Cəmi** | **100** |
 
 ## Problem və bazar araşdırması
@@ -54,7 +54,7 @@
 | 27 | Müəllim və şagird rolları üzrə giriş qaydalarını yaz. | İcazə matrisi | Tərtibatçı | M4 | Tamamlandı | RBAC testləri və server-side icazə yoxlamaları. |
 | 28 | Hər otağın məlumatını digər otaqlardan ayıran yoxlamalar əlavə et. | Otaqlararası ayrılıq sınağı | Tərtibatçı | M4–M5 | Tamamlandı | Organization-scoped RBAC testləri. |
 | 29 | API sorğuları üçün giriş yoxlaması və sürət məhdudiyyəti qur. | Sorğu mühafizəsi | Tərtibatçı | M5 | Tamamlandı | Rate-limit testləri. |
-| 30 | Ehtiyat nüsxə və bərpa prosedurunu sına. | Bərpa sınağı protokolu | Tərtibatçı | M5 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
+| 30 | Ehtiyat nüsxə və bərpa prosedurunu sına. | Bərpa sınağı protokolu | Tərtibatçı | M5 | Qismən | PR #43: CI-də PostgreSQL 16 sintetik backup/restore smoke testi uğurludur; production/staging backup, retention və real bərpa məşqi hələ sübut edilməyib. |
 
 ## Məzmun və sual bankı
 
@@ -81,8 +81,8 @@
 | 44 | Vergül və nöqtə kimi yazılış fərqlərini idarə et. | Yazılış normallaşdırması | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 45 | Alternativ cavab siyahısına əsaslanan yoxlama əlavə et. | Alternativ cavab yoxlaması | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 46 | Qeyri-müəyyən cavabları müəllim yoxlamasına ötür. | Müəllimə ötürmə qaydası | Tərtibatçı | M6 | Tamamlandı | Müəllim qiymətləndirmə endpoint-i mövcuddur; audit və UI tamlığı ayrıca yoxlanmalıdır. |
-| 47 | Müəllimin nəticəni əl ilə dəyişməsinə imkan yarat. | Nəticə düzəliş funksiyası | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
-| 48 | Əl ilə düzəlişin səbəbini və vaxtını saxla. | Düzəliş jurnalı | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu konkret düzəliş səbəbi və vaxtının audit jurnalında saxlanmasını təsdiqləyən sübut tapılmayıb. |
+| 47 | Müəllimin nəticəni əl ilə dəyişməsinə imkan yarat. | Nəticə düzəliş funksiyası | Tərtibatçı | M6 | Tamamlandı | PR: audited grade corrections — müəllim qiymətləndirilmiş təhvilin balını yenidən dəyişə bilər; yalnız sinif müəllimi icazəsi ilə. |
+| 48 | Əl ilə düzəlişin səbəbini və vaxtını saxla. | Düzəliş jurnalı | Tərtibatçı | M6 | Tamamlandı | PR: audited grade corrections — düzəliş səbəbi, əvvəlki/yeni bal və UTC vaxtı append-only audit jurnalında saxlanır; səbəb mətninin uzunluğu 500 simvolla məhdudlaşdırılır. |
 | 49 | Dəstəklənən sual növləri üçün avtomatik sınaq dəsti qur. | Yoxlama sınaq dəsti | Tərtibatçı | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 50 | Sınaq nəticələrini fənn müəllimi ilə tutuşdur. | Yoxlama dəqiqliyi protokolu | Fənn müəllimi | M6 | Başlanmayıb / sübut yoxdur | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 
