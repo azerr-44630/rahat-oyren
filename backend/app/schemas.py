@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Any, Literal
 import uuid
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 class UserRegister(BaseModel):
@@ -140,6 +140,92 @@ class AssignmentRead(BaseModel):
     max_score: int | None = None
     due_at: datetime | None = None
     is_published: bool
+    created_at: datetime | None = None
+
+
+class QuestionOption(BaseModel):
+    id: str = Field(min_length=1, max_length=20)
+    text: str = Field(min_length=1, max_length=300)
+
+
+class QuestionBankItemCreate(BaseModel):
+    organization_id: uuid.UUID
+    grade_level: int = Field(ge=1, le=4)
+    topic_code: str | None = Field(default=None, max_length=100)
+    learning_outcome_code: str | None = Field(default=None, max_length=100)
+    question_type: Literal["multiple_choice", "true_false", "numeric", "short_text"]
+    prompt: str = Field(min_length=1, max_length=4000)
+    options: list[QuestionOption] | None = Field(default=None, min_length=2, max_length=6)
+    answer_key: dict[str, Any]
+    source_reference: str | None = Field(default=None, max_length=500)
+    license_reference: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_answer_structure(self):
+        if not self.prompt.strip():
+            raise ValueError("Sual mətni boş ola bilməz")
+
+        if self.question_type == "multiple_choice":
+            if not self.options or len(self.options) < 2:
+                raise ValueError("Çoxseçimli sual üçün ən azı iki variant tələb olunur")
+            option_ids = [option.id.strip() for option in self.options]
+            if len(set(option_ids)) != len(option_ids):
+                raise ValueError("Sual variantlarının ID-ləri təkrarlana bilməz")
+            if set(self.answer_key) != {"option_id"}:
+                raise ValueError("Çoxseçimli cavab açarı yalnız option_id saxlamalıdır")
+            if self.answer_key["option_id"] not in option_ids:
+                raise ValueError("Düzgün variant option siyahısında olmalıdır")
+        elif self.question_type == "true_false":
+            if self.options is not None:
+                raise ValueError("Doğru/səhv sualında variant siyahısı göndərilməməlidir")
+            if set(self.answer_key) != {"value"} or type(self.answer_key.get("value")) is not bool:
+                raise ValueError("Doğru/səhv cavab açarı boolean value olmalıdır")
+        elif self.question_type == "numeric":
+            if self.options is not None:
+                raise ValueError("Rəqəm sualında variant siyahısı göndərilməməlidir")
+            value = self.answer_key.get("value")
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError("Rəqəm cavab açarında numeric value tələb olunur")
+            tolerance = self.answer_key.get("tolerance", 0)
+            if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or tolerance < 0:
+                raise ValueError("Rəqəm toleransı mənfi olmayan ədəd olmalıdır")
+            if set(self.answer_key) - {"value", "unit", "tolerance"}:
+                raise ValueError("Rəqəm cavab açarında yalnız value, unit və tolerance ola bilər")
+            if "unit" in self.answer_key and not isinstance(self.answer_key["unit"], str):
+                raise ValueError("Ölçü vahidi mətn olmalıdır")
+        elif self.question_type == "short_text":
+            if self.options is not None:
+                raise ValueError("Açıq cavab sualında variant siyahısı göndərilməməlidir")
+            accepted = self.answer_key.get("accepted_answers")
+            if (
+                set(self.answer_key) != {"accepted_answers"}
+                or not isinstance(accepted, list)
+                or not accepted
+                or any(not isinstance(item, str) or not item.strip() for item in accepted)
+            ):
+                raise ValueError("Açıq cavab üçün boş olmayan accepted_answers siyahısı tələb olunur")
+
+        return self
+
+
+class QuestionBankItemRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    organization_id: uuid.UUID
+    created_by: uuid.UUID
+    subject_code: str
+    grade_level: int
+    topic_code: str | None = None
+    learning_outcome_code: str | None = None
+    question_type: str
+    prompt: str
+    options: list[QuestionOption] | None = None
+    answer_key: dict[str, Any]
+    source_reference: str | None = None
+    license_reference: str | None = None
+    rights_status: str
+    review_status: str
     created_at: datetime | None = None
 
 
