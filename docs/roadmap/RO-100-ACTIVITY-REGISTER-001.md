@@ -33,7 +33,7 @@
 | 11 | Müəllim qeydiyyatının addımlarını müəyyən et. | Müəllim qeydiyyat sxemi | Məhsul rəhbəri | M2 | Tamamlandı | AuthView və teacher invitation axını mövcuddur; tam istifadəçi sınağı yoxdur. |
 | 12 | Şagird qeydiyyatının addımlarını müəyyən et. | Şagird qeydiyyat sxemi | Məhsul rəhbəri | M2 | Tamamlandı | AuthView və auth registration endpoint/testləri. |
 | 13 | Müəllim otağı yaratma ekranını çək. | Otaq yaratma prototipi | Məhsul rəhbəri | M2 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
-| 14 | Dəvət kodu ilə qoşulma ekranını hazırla. | Qoşulma prototipi | Məhsul rəhbəri | M2 | Tamamlandı | PR: student class join code — şagird UI-si, e-poçt təsdiqi, təşkilat üzvlüyü, sinif üzvlüyü, 10/10 dəqiqə rate-limit və RBAC testləri. |
+| 14 | Dəvət kodu ilə qoşulma ekranını hazırla. | Qoşulma prototipi | Məhsul rəhbəri | M2 | Tamamlandı | PR: student class join code — şagird UI-si, e-poçt təsdiqi, 16 simvolluq kod, 10/10 dəqiqə rate-limit, təşkilat/sinif üzvlüyü və RBAC testləri; kod şagird cavablarında gizlədilir. |
 | 15 | Tapşırıq seçmə ekranında mövzu filtrlərini qur. | Tapşırıq seçmə prototipi | Məhsul rəhbəri | M2 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 16 | Tapşırıq üçün son tarix və təlimat sahələrini müəyyən et. | Tapşırıq forması | Məhsul rəhbəri | M2–M3 | Tamamlandı | PR: assignment due date — müəllim forması son tarix və təlimatı göndərir; API UTC tarixini saxlayır və test edir. |
 | 17 | Şagird cavab təqdim etmə ekranını sına. | Cavab ekranı prototipi | Məhsul rəhbəri | M3 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
