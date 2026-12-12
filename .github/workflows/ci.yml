@@ -67,6 +67,74 @@ jobs:
           ALLOW_DESTRUCTIVE_TEST_DB_RESET: "1"
         run: python -m pytest -q
 
+  postgres-backup-restore-smoke:
+    name: PostgreSQL backup/restore smoke test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rahat_backup_source
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Create synthetic source data
+        env:
+          PGPASSWORD: postgres
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rahat_backup_source
+        run: |
+          psql "$DATABASE_URL" --set ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE backup_restore_probe (
+            id integer PRIMARY KEY,
+            payload text NOT NULL
+          );
+          INSERT INTO backup_restore_probe (id, payload)
+          VALUES (1, 'synthetic-restore-check');
+          SQL
+
+      - name: Create custom-format backup
+        env:
+          PGPASSWORD: postgres
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rahat_backup_source
+        run: |
+          docker run --rm --network host \
+            --env PGPASSWORD \
+            --volume "$RUNNER_TEMP:/backup" \
+            postgres:16 pg_dump --format=custom --no-owner \
+            --file=/backup/rahat-backup.dump "$DATABASE_URL"
+          test -s "$RUNNER_TEMP/rahat-backup.dump"
+
+      - name: Restore into a separate empty database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          docker run --rm --network host --env PGPASSWORD postgres:16 \
+            createdb --host=127.0.0.1 --username=postgres rahat_backup_restore
+          docker run --rm --network host \
+            --env PGPASSWORD \
+            --volume "$RUNNER_TEMP:/backup" \
+            postgres:16 pg_restore --exit-on-error --no-owner \
+            --dbname=postgresql://postgres@127.0.0.1:5432/rahat_backup_restore \
+            /backup/rahat-backup.dump
+
+      - name: Verify restored synthetic data
+        env:
+          PGPASSWORD: postgres
+        run: |
+          actual="$(docker run --rm --network host --env PGPASSWORD postgres:16 \
+            psql postgresql://postgres@127.0.0.1:5432/rahat_backup_restore \
+            --no-align --tuples-only --set ON_ERROR_STOP=1 \
+            --command="SELECT payload FROM backup_restore_probe WHERE id = 1")"
+          test "$actual" = "synthetic-restore-check"
+
   frontend-build:
     name: Frontend (Node 22 build)
     runs-on: ubuntu-latest

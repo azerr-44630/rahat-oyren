@@ -87,6 +87,12 @@ Sonra:
 
 Bu nümunə əmrlər real mühitdə icra edilməyib. Production restore, overwrite və ya DB silinməsi ayrıca insan təsdiqi tələb edir.
 
+### CI-də sintetik backup/restore yoxlaması
+
+GitHub Actions workflow-u PostgreSQL 16 konteynerində yalnız sintetik sətirdən ibarət ayrıca mənbə bazası yaradır, pg_dump --format=custom ilə backup alır, onu başqa boş test bazasına pg_restore ilə bərpa edir və bərpa olunmuş dəyəri yoxlayır. Bu yoxlama CI-də avtomatik işləyir.
+
+**Bu yoxlamanın sübut etmədikləri:** production backup-ın mövcudluğu, hosting provayderinin backup siyasəti, şifrələmə, retention, real məlumatın bütövlüyü, RPO/RTO və production bərpası. Bunlar ayrıca staging/backup məşqi və səlahiyyətli operator təsdiqi tələb edir. CI sınağı heç bir production bağlantısı və ya production məlumatı istifadə etmir.
+
 ## 7. Miqrasiya və rollback
 
 - Production miqrasiyasından əvvəl backup və staging sınağı məcburidir.
