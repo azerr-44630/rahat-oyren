@@ -839,3 +839,18 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
         json={"join_code": "UNKNOWN1"},
     )
     assert unknown.status_code == 404
+
+    for _ in range(7):
+        repeated_unknown = client.post(
+            "/api/v1/classes/join",
+            headers=_auth_header(student_token),
+            json={"join_code": "UNKNOWN1"},
+        )
+        assert repeated_unknown.status_code == 404
+
+    rate_limited = client.post(
+        "/api/v1/classes/join",
+        headers=_auth_header(student_token),
+        json={"join_code": "UNKNOWN1"},
+    )
+    assert rate_limited.status_code == 429
