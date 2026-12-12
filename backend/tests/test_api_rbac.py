@@ -1,13 +1,13 @@
 import os
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
 
 from app.config import Settings
 from app.db import Base, normalize_database_url
 from app.deps import hash_password
-from app.models import Organization, OrganizationMembership, User
+from app.models import AuditLog, Organization, OrganizationMembership, User
 from app.main import create_app
 
 
@@ -306,6 +306,13 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     assert clear_draft_content.status_code == 200
     assert clear_draft_content.json()["content"] is None
 
+    draft_grade_attempt = client.post(
+        f"/api/v1/submissions/{sub_id}/grade",
+        headers=_auth_header(teacher_token),
+        json={"score": 100, "feedback": "Draft qiymətləndirmə olmaz"},
+    )
+    assert draft_grade_attempt.status_code == 409
+
     resubmit = client.patch(
         f"/api/v1/submissions/{sub_id}",
         headers=_auth_header(student_token),
@@ -333,6 +340,7 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     assert grade_res.status_code == 200
     assert grade_res.json()["score"] == 95
     assert grade_res.json()["status"] == "reviewed"
+    initial_reviewed_at = grade_res.json()["reviewed_at"]
 
     reviewed_edit = client.patch(
         f"/api/v1/submissions/{sub_id}",
@@ -341,20 +349,53 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     )
     assert reviewed_edit.status_code == 409
 
+    correction_without_reason = client.post(
+        f"/api/v1/submissions/{sub_id}/grade",
+        headers=_auth_header(teacher_token),
+        json={"score": 90, "feedback": "Düzəldilmiş qiymət"},
+    )
+    assert correction_without_reason.status_code == 422
+
+    correction = client.post(
+        f"/api/v1/submissions/{sub_id}/grade",
+        headers=_auth_header(teacher_token),
+        json={
+            "score": 90,
+            "feedback": "Düzəldilmiş qiymət",
+            "correction_reason": "Cavab açarındakı bal səhvi düzəldildi.",
+        },
+    )
+    assert correction.status_code == 200
+    assert correction.json()["score"] == 90
+    assert correction.json()["status"] == "reviewed"
+    assert correction.json()["reviewed_at"] != initial_reviewed_at
+
+    with client.app.state.session_factory() as db:
+        import uuid
+
+        correction_log = db.scalar(
+            select(AuditLog).where(
+                AuditLog.target_id == uuid.UUID(sub_id),
+                AuditLog.action == "submission.grade.correct",
+            )
+        )
+        assert correction_log is not None
+        assert correction_log.created_at is not None
+        assert correction_log.details["score_before"] == 95
+        assert correction_log.details["score_after"] == 90
+        assert correction_log.details["correction_reason"] == (
+            "Cavab açarındakı bal səhvi düzəldildi."
+        )
+        assert correction_log.details["is_correction"] is True
+        assert correction_log.details["grade_changed_at"]
+
     reviewed_read = client.get(
         f"/api/v1/assignments/{asg_id}/submissions/me",
         headers=_auth_header(student_token),
     )
     assert reviewed_read.status_code == 200
     assert reviewed_read.json()["content"] == "for i in range(5): print(i)"
-    assert reviewed_read.json()["score"] == 95
-
-    draft_grade_attempt = client.post(
-        f"/api/v1/submissions/{sub_id}/grade",
-        headers=_auth_header(teacher_token),
-        json={"score": 100, "feedback": "Draft qiymətləndirmə olmaz"},
-    )
-    assert draft_grade_attempt.status_code == 409
+    assert reviewed_read.json()["score"] == 90
 
 
 def test_legacy_password_is_upgraded_after_successful_login(

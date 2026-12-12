@@ -480,13 +480,38 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
   async function handleGrade(subId) {
     const entry = gradeMap[subId] || {};
+    const submission = submissions.find((item) => item.id === subId);
+    const isCorrection = submission?.status === 'reviewed';
+    const scoreValue = entry.score ?? (isCorrection ? String(submission.score) : '');
+    if (scoreValue === '') {
+      notify('Qiyməti daxil edin', 'error');
+      return;
+    }
+    const correctionReason = (entry.correctionReason || '').trim();
+    if (isCorrection && !correctionReason) {
+      notify('Qiymət düzəlişi üçün səbəb yazılmalıdır', 'error');
+      return;
+    }
     try {
       const updated = await apiRequest(`/api/v1/submissions/${subId}/grade`, {
         method: 'POST',
-        body: { score: Number(entry.score || 0), feedback: entry.feedback || null },
+        body: {
+          score: Number(scoreValue),
+          feedback: entry.feedback ?? submission?.feedback ?? null,
+          correction_reason: isCorrection ? correctionReason : null,
+        },
       });
       setSubmissions((prev) => prev.map((s) => (s.id === subId ? updated : s)));
-      notify('Qiymətləndirildi', 'ok');
+      setGradeMap((prev) => ({
+        ...prev,
+        [subId]: {
+          ...prev[subId],
+          score: String(updated.score),
+          feedback: updated.feedback || '',
+          correctionReason: '',
+        },
+      }));
+      notify(isCorrection ? 'Qiymət düzəlişi audit jurnalında qeydə alındı' : 'Qiymətləndirildi', 'ok');
     } catch (err) {
       notify(err.message, 'error');
     }
@@ -646,7 +671,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                           type="number"
                           min="0"
                           placeholder="Bal"
-                          value={gradeMap[s.id]?.score ?? ''}
+                          value={gradeMap[s.id]?.score ?? (s.status === 'reviewed' ? String(s.score) : '')}
                           onChange={(e) =>
                             setGradeMap((p) => ({
                               ...p,
@@ -656,7 +681,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                         />
                         <input
                           placeholder="Rəy"
-                          value={gradeMap[s.id]?.feedback ?? ''}
+                          value={gradeMap[s.id]?.feedback ?? s.feedback ?? ''}
                           onChange={(e) =>
                             setGradeMap((p) => ({
                               ...p,
@@ -664,8 +689,22 @@ function ClassesTab({ activeOrgId, notify, user }) {
                             }))
                           }
                         />
+                        {s.status === 'reviewed' && (
+                          <input
+                            required
+                            maxLength={500}
+                            placeholder="Düzəliş səbəbi (şəxsi məlumat yazmayın)"
+                            value={gradeMap[s.id]?.correctionReason ?? ''}
+                            onChange={(e) =>
+                              setGradeMap((p) => ({
+                                ...p,
+                                [s.id]: { ...p[s.id], correctionReason: e.target.value },
+                              }))
+                            }
+                          />
+                        )}
                         <button type="button" className="btn-primary" onClick={() => handleGrade(s.id)}>
-                          Qiymətləndir
+                          {s.status === 'reviewed' ? 'Qiyməti düzəlt' : 'Qiymətləndir'}
                         </button>
                       </div>
                     </li>
