@@ -1,4 +1,5 @@
 import os
+import uuid
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
@@ -7,7 +8,7 @@ from sqlalchemy.engine import make_url
 from app.config import Settings
 from app.db import Base, normalize_database_url
 from app.deps import hash_password
-from app.models import AuditLog, Organization, OrganizationMembership, User
+from app.models import AuditLog, ClassMember, Organization, OrganizationMembership, User
 from app.main import create_app
 
 
@@ -730,3 +731,151 @@ def test_question_bank_is_org_scoped_and_unreviewed_drafts_are_not_student_acces
         json=invalid_answer_key,
     )
     assert invalid.status_code == 422
+
+
+
+def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
+    client: TestClient,
+) -> None:
+    with client.app.state.session_factory() as db:
+        teacher = User(
+            email="join-teacher@rahat.az",
+            password_hash=hash_password("Password123!"),
+            display_name="Müəllim",
+            role="teacher",
+            email_verified=True,
+        )
+        student = User(
+            email="join-student@rahat.az",
+            password_hash=hash_password("Password123!"),
+            display_name="Şagird",
+            role="student",
+            email_verified=True,
+        )
+        org = Organization(
+            name="Qoşulma kodu məktəbi",
+            slug="join-code-school",
+            organization_type="school",
+        )
+        db.add_all([teacher, student, org])
+        db.flush()
+        db.add(
+            OrganizationMembership(
+                organization_id=org.id,
+                user_id=teacher.id,
+                role="teacher",
+                is_active=True,
+            )
+        )
+        org_id = str(org.id)
+        student_id = student.id
+        db.commit()
+
+    teacher_token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "join-teacher@rahat.az", "password": "Password123!"},
+    ).json()["access_token"]
+    student_token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "join-student@rahat.az", "password": "Password123!"},
+    ).json()["access_token"]
+
+    created_class = client.post(
+        "/api/v1/classes",
+        headers=_auth_header(teacher_token),
+        json={
+            "organization_id": org_id,
+            "name": "Riyaziyyat 3A",
+        },
+    )
+    assert created_class.status_code == 201
+    class_data = created_class.json()
+    join_code = class_data["join_code"]
+    assert len(join_code) == 16
+
+    joined = client.post(
+        "/api/v1/classes/join",
+        headers=_auth_header(student_token),
+        json={"join_code": join_code.lower()},
+    )
+    assert joined.status_code == 200
+    assert joined.json()["id"] == class_data["id"]
+    assert joined.json()["join_code"] is None
+
+    student_classes = client.get(
+        "/api/v1/classes",
+        headers=_auth_header(student_token),
+    )
+    assert student_classes.status_code == 200
+    joined_class = next(item for item in student_classes.json() if item["id"] == class_data["id"])
+    assert joined_class["join_code"] is None
+
+    student_class_detail = client.get(
+        f"/api/v1/classes/{class_data['id']}",
+        headers=_auth_header(student_token),
+    )
+    assert student_class_detail.status_code == 200
+    assert student_class_detail.json()["join_code"] is None
+
+    teacher_classes = client.get(
+        "/api/v1/classes",
+        headers=_auth_header(teacher_token),
+    )
+    assert teacher_classes.status_code == 200
+    teacher_class = next(item for item in teacher_classes.json() if item["id"] == class_data["id"])
+    assert teacher_class["join_code"] == join_code
+
+    with client.app.state.session_factory() as db:
+        student_membership = db.scalar(
+            select(OrganizationMembership).where(
+                OrganizationMembership.organization_id == uuid.UUID(org_id),
+                OrganizationMembership.user_id == student_id,
+                OrganizationMembership.role == "student",
+                OrganizationMembership.is_active.is_(True),
+            )
+        )
+        assert student_membership is not None
+        class_member = db.scalar(
+            select(ClassMember).where(
+                ClassMember.class_id == uuid.UUID(class_data["id"]),
+                ClassMember.user_id == student_membership.user_id,
+            )
+        )
+        assert class_member is not None
+        assert class_member.role == "student"
+
+    duplicate = client.post(
+        "/api/v1/classes/join",
+        headers=_auth_header(student_token),
+        json={"join_code": join_code},
+    )
+    assert duplicate.status_code == 409
+
+    teacher_join = client.post(
+        "/api/v1/classes/join",
+        headers=_auth_header(teacher_token),
+        json={"join_code": join_code},
+    )
+    assert teacher_join.status_code == 403
+
+    unknown = client.post(
+        "/api/v1/classes/join",
+        headers=_auth_header(student_token),
+        json={"join_code": "UNKNOWN1"},
+    )
+    assert unknown.status_code == 404
+
+    for _ in range(7):
+        repeated_unknown = client.post(
+            "/api/v1/classes/join",
+            headers=_auth_header(student_token),
+            json={"join_code": "UNKNOWN1"},
+        )
+        assert repeated_unknown.status_code == 404
+
+    rate_limited = client.post(
+        "/api/v1/classes/join",
+        headers=_auth_header(student_token),
+        json={"join_code": "UNKNOWN1"},
+    )
+    assert rate_limited.status_code == 429

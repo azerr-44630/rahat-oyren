@@ -104,7 +104,7 @@ class ClassRead(BaseModel):
     teacher_id: uuid.UUID | None = None
     name: str
     description: str | None = None
-    join_code: str
+    join_code: str | None = None
     is_archived: bool
     created_at: datetime | None = None
 
@@ -112,6 +112,10 @@ class ClassRead(BaseModel):
 class ClassMemberAdd(BaseModel):
     user_id: uuid.UUID
     role: Literal["student", "teacher"] = "student"
+
+
+class ClassJoinByCode(BaseModel):
+    join_code: str = Field(min_length=4, max_length=16)
 
 
 class AssignmentCreate(BaseModel):

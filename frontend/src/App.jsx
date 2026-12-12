@@ -317,6 +317,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [className, setClassName] = useState('');
   const [classDesc, setClassDesc] = useState('');
   const [teacherId, setTeacherId] = useState('');
+  const [joinCode, setJoinCode] = useState('');
+  const [joiningClass, setJoiningClass] = useState(false);
 
   const [memberUserId, setMemberUserId] = useState('');
   const [memberRole, setMemberRole] = useState('student');
@@ -348,14 +350,14 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const loadClasses = useCallback(async () => {
     try {
       const list = await apiRequest('/api/v1/classes');
-      const filtered = activeOrgId
+      const filtered = activeOrgId && user?.role !== 'student'
         ? list.filter((c) => c.organization_id === activeOrgId)
         : list;
       setClasses(filtered);
     } catch (err) {
       notify(err.message, 'error');
     }
-  }, [activeOrgId, notify]);
+  }, [activeOrgId, notify, user?.role]);
 
   useEffect(() => {
     loadClasses();
@@ -382,6 +384,26 @@ function ClassesTab({ activeOrgId, notify, user }) {
   useEffect(() => {
     loadQuestionItems();
   }, [loadQuestionItems]);
+
+  async function handleJoinClass(event) {
+    event.preventDefault();
+    const code = joinCode.trim();
+    if (!code) return;
+    setJoiningClass(true);
+    try {
+      const joined = await apiRequest('/api/v1/classes/join', {
+        method: 'POST',
+        body: { join_code: code },
+      });
+      setJoinCode('');
+      notify(`“${joined.name}” sinfinə qoşuldunuz`, 'ok');
+      await loadClasses();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setJoiningClass(false);
+    }
+  }
 
   async function loadAssignments(classObj) {
     setSelectedClass(classObj);
@@ -633,6 +655,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
   return (
     <div className="stack">
+      {(user?.role === 'teacher' || user?.role === 'admin') && (
       <section className="card">
         <h3>Sinif Yarat</h3>
         <form onSubmit={handleCreateClass} className="stack">
@@ -657,6 +680,28 @@ function ClassesTab({ activeOrgId, notify, user }) {
           <button type="submit" className="btn-primary">Sinif yarat</button>
         </form>
       </section>
+      )}
+
+      {user?.role === 'student' && (
+        <section className="card stack">
+          <h3>Qoşulma kodu ilə sinfə qoşul</h3>
+          <p className="muted small">Müəllimin verdiyi kodu daxil edin. Kod yalnız aktiv sinifə qoşulmaq üçündür.</p>
+          <form onSubmit={handleJoinClass} className="inline-form">
+            <input
+              required
+              minLength={4}
+              maxLength={16}
+              autoComplete="off"
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              placeholder="Sinif qoşulma kodu"
+            />
+            <button type="submit" className="btn-primary" disabled={joiningClass}>
+              {joiningClass ? 'Qoşulursunuz…' : 'Sinfə qoşul'}
+            </button>
+          </form>
+        </section>
+      )}
 
       {(user?.role === 'teacher' || user?.role === 'admin') && (
       <section className="card stack">
