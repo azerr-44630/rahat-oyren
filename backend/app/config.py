@@ -69,7 +69,7 @@ class Settings:
         if self.rse_enabled:
             if not self.rse_service_url:
                 raise RuntimeError("RSE_ENABLED aktivdirsə RSE_SERVICE_URL tələb olunur")
-            if not self.rse_service_token:
+            if not self.rse_service_token or not self.rse_service_token.strip():
                 raise RuntimeError("RSE_ENABLED aktivdirsə RSE_SERVICE_TOKEN tələb olunur")
             parsed_rse_url = urlsplit(self.rse_service_url)
             if (
