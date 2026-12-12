@@ -593,6 +593,12 @@ def test_question_bank_is_org_scoped_and_unreviewed_drafts_are_not_student_acces
             display_name="Digər müəllim",
             role="teacher",
         )
+        deputy = User(
+            email="question-deputy@rahat.az",
+            password_hash=hash_password("Password123!"),
+            display_name="Müavin",
+            role="teacher",
+        )
         org_a = Organization(
             name="Sual bankı məktəbi A",
             slug="question-bank-school-a",
@@ -603,7 +609,7 @@ def test_question_bank_is_org_scoped_and_unreviewed_drafts_are_not_student_acces
             slug="question-bank-school-b",
             organization_type="school",
         )
-        db.add_all([teacher, student, other_teacher, org_a, org_b])
+        db.add_all([teacher, student, other_teacher, deputy, org_a, org_b])
         db.flush()
         db.add_all(
             [
@@ -625,6 +631,12 @@ def test_question_bank_is_org_scoped_and_unreviewed_drafts_are_not_student_acces
                     role="teacher",
                     is_active=True,
                 ),
+                OrganizationMembership(
+                    organization_id=org_a.id,
+                    user_id=deputy.id,
+                    role="deputy",
+                    is_active=True,
+                ),
             ]
         )
         org_a_id = str(org_a.id)
@@ -641,6 +653,10 @@ def test_question_bank_is_org_scoped_and_unreviewed_drafts_are_not_student_acces
     other_teacher_token = client.post(
         "/api/v1/auth/login",
         json={"email": "question-other@rahat.az", "password": "Password123!"},
+    ).json()["access_token"]
+    deputy_token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "question-deputy@rahat.az", "password": "Password123!"},
     ).json()["access_token"]
 
     payload = {
@@ -694,6 +710,13 @@ def test_question_bank_is_org_scoped_and_unreviewed_drafts_are_not_student_acces
         headers=_auth_header(other_teacher_token),
     )
     assert cross_org_list.status_code == 403
+
+    deputy_create = client.post(
+        "/api/v1/question-bank/items",
+        headers=_auth_header(deputy_token),
+        json=payload,
+    )
+    assert deputy_create.status_code == 403
 
     invalid_answer_key = {
         **payload,
