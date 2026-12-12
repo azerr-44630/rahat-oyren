@@ -22,6 +22,13 @@ from app.schemas import ClassCreate, ClassJoinByCode, ClassMemberAdd, ClassRead
 router = APIRouter(prefix="/api/v1/classes", tags=["classes"])
 
 
+def _class_read_for_user(classroom: Classroom, current_user: User) -> ClassRead:
+    result = ClassRead.model_validate(classroom)
+    if current_user.role == "student":
+        result.join_code = None
+    return result
+
+
 def _generate_join_code() -> str:
     return secrets.token_hex(4).upper()
 
@@ -124,7 +131,7 @@ def join_class_by_code(
     payload: ClassJoinByCode,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Classroom:
+) -> ClassRead:
     if current_user.role != "student":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -222,16 +229,16 @@ def join_class_by_code(
     )
     db.commit()
     db.refresh(classroom)
-    return classroom
+    return _class_read_for_user(classroom, current_user)
 
 
 @router.get("", response_model=list[ClassRead])
 def list_classes(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> list[Classroom]:
+) -> list[ClassRead]:
     if current_user.role == "admin":
-        return list(db.scalars(select(Classroom)).all())
+        return [ClassRead.model_validate(item) for item in db.scalars(select(Classroom)).all()]
 
     leader_org_ids = (
         select(OrganizationMembership.organization_id)
@@ -290,7 +297,8 @@ def list_classes(
         )
         .distinct()
     )
-    return list(db.scalars(stmt).all())
+    classrooms = list(db.scalars(stmt).all())
+    return [_class_read_for_user(item, current_user) for item in classrooms]
 
 
 @router.get("/{class_id}", response_model=ClassRead)
@@ -298,8 +306,9 @@ def get_class(
     class_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Classroom:
-    return get_class_for_user(class_id, current_user, db)
+) -> ClassRead:
+    classroom = get_class_for_user(class_id, current_user, db)
+    return _class_read_for_user(classroom, current_user)
 
 
 @router.post("/{class_id}/members", status_code=status.HTTP_201_CREATED)
