@@ -10,6 +10,8 @@ permissions:
   contents: read
 
 concurrency:
+  # Each immutable commit gets its own CI run; a stuck prior runner must not
+  # block verification of a newer commit.
   group: rahat-oyren-ci-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
@@ -21,6 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
+
     services:
       postgres:
         image: postgres:16
@@ -35,23 +38,29 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: backend/requirements.txt
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements.txt
+
       - name: Check dependency consistency
         run: python -m pip check
+
       - name: Compile backend
         run: python -m compileall -q backend/app backend/tests
+
       - name: Run tests
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres
@@ -75,11 +84,13 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+
     steps:
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends postgresql-client
+
       - name: Create synthetic source data
         env:
           PGPASSWORD: postgres
@@ -93,6 +104,7 @@ jobs:
           INSERT INTO backup_restore_probe (id, payload)
           VALUES (1, 'synthetic-restore-check');
           SQL
+
       - name: Create custom-format backup
         env:
           PGPASSWORD: postgres
@@ -100,6 +112,7 @@ jobs:
         run: |
           pg_dump --format=custom --no-owner --file="$RUNNER_TEMP/rahat-backup.dump" "$DATABASE_URL"
           test -s "$RUNNER_TEMP/rahat-backup.dump"
+
       - name: Restore into a separate empty database
         env:
           PGPASSWORD: postgres
@@ -108,6 +121,7 @@ jobs:
           pg_restore --exit-on-error --no-owner \
             --dbname=postgresql://postgres:postgres@localhost:5432/rahat_backup_restore \
             "$RUNNER_TEMP/rahat-backup.dump"
+
       - name: Verify restored synthetic data
         env:
           PGPASSWORD: postgres
@@ -120,16 +134,20 @@ jobs:
   frontend-build:
     name: Frontend (Node 22 build)
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+
       - name: Build frontend
         working-directory: frontend
         run: npm run build
