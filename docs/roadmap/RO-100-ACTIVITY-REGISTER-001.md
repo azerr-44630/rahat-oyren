@@ -6,9 +6,9 @@
 
 | Status | Say |
 |---|---:|
-| Tamamlandı | 14 |
-| Qismən | 23 |
-| Başlanmayıb / sübut yoxdur | 63 |
+| Tamamlandı | 12 |
+| Qismən | 24 |
+| Başlanmayıb / sübut yoxdur | 64 |
 | **Cəmi** | **100** |
 
 ## Problem və bazar araşdırması
@@ -48,7 +48,7 @@
 | 21 | İstifadəçi hissəsi, server və məlumat bazası texnologiyalarını seç. | Texnologiya qərar sənədi | Tərtibatçı | M3 | Tamamlandı | README.md — FastAPI, PostgreSQL, React/Vite seçimi. |
 | 22 | İstifadəçi və rol məlumat sxemini yarat. | İstifadəçi cədvəli | Tərtibatçı | M3 | Tamamlandı | User modeli və auth/RBAC testləri. |
 | 23 | Müəllim otağı və dəvət kodu məlumat sxemini yarat. | Otaq məlumat modeli | Tərtibatçı | M3–M4 | Tamamlandı | Organization/class modelləri və miqrasiyalar. |
-| 24 | Tapşırıq, sual və cavab məlumat sxemini yarat. | Tapşırıq məlumat modeli | Tərtibatçı | M4 | Tamamlandı | Assignments/submissions modelləri və API-ləri; sual bankı deyil. |
+| 24 | Tapşırıq, sual və cavab məlumat sxemini yarat. | Tapşırıq məlumat modeli | Tərtibatçı | M4 | Qismən | Assignments/submissions modelləri mövcuddur; sual bankı/question modelinin tamlığı təsdiqlənməyib. |
 | 25 | Nəticə və səhv tarixçəsi üçün məlumat sxemini yarat. | Nəticə məlumat modeli | Tərtibatçı | M4 | Qismən | Bu auditdə konkret təsdiqləyici sübut tapılmayıb. |
 | 26 | Şifrə saxlanması üçün təhlükəsiz heşləmə tətbiq et. | Təhlükəsiz giriş modulu | Tərtibatçı | M4 | Tamamlandı | Argon2id tətbiqi və password testləri. |
 | 27 | Müəllim və şagird rolları üzrə giriş qaydalarını yaz. | İcazə matrisi | Tərtibatçı | M4 | Tamamlandı | RBAC testləri və server-side icazə yoxlamaları. |
