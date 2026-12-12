@@ -1,4 +1,5 @@
 from datetime import datetime
+import math
 from typing import Annotated, Any, Literal
 import uuid
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -168,7 +169,12 @@ class QuestionBankItemCreate(BaseModel):
         if self.question_type == "multiple_choice":
             if not self.options or len(self.options) < 2:
                 raise ValueError("Çoxseçimli sual üçün ən azı iki variant tələb olunur")
-            option_ids = [option.id.strip() for option in self.options]
+            if any(
+                option.id != option.id.strip() or option.text != option.text.strip()
+                for option in self.options
+            ):
+                raise ValueError("Variant ID və mətninin əvvəlində/sonunda boşluq olmamalıdır")
+            option_ids = [option.id for option in self.options]
             if len(set(option_ids)) != len(option_ids):
                 raise ValueError("Sual variantlarının ID-ləri təkrarlana bilməz")
             if set(self.answer_key) != {"option_id"}:
@@ -184,15 +190,27 @@ class QuestionBankItemCreate(BaseModel):
             if self.options is not None:
                 raise ValueError("Rəqəm sualında variant siyahısı göndərilməməlidir")
             value = self.answer_key.get("value")
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError("Rəqəm cavab açarında numeric value tələb olunur")
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+            ):
+                raise ValueError("Rəqəm cavab açarında sonlu numeric value tələb olunur")
             tolerance = self.answer_key.get("tolerance", 0)
-            if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or tolerance < 0:
-                raise ValueError("Rəqəm toleransı mənfi olmayan ədəd olmalıdır")
+            if (
+                isinstance(tolerance, bool)
+                or not isinstance(tolerance, (int, float))
+                or not math.isfinite(tolerance)
+                or tolerance < 0
+            ):
+                raise ValueError("Rəqəm toleransı sonlu və mənfi olmayan ədəd olmalıdır")
             if set(self.answer_key) - {"value", "unit", "tolerance"}:
                 raise ValueError("Rəqəm cavab açarında yalnız value, unit və tolerance ola bilər")
-            if "unit" in self.answer_key and not isinstance(self.answer_key["unit"], str):
-                raise ValueError("Ölçü vahidi mətn olmalıdır")
+            if "unit" in self.answer_key and (
+                not isinstance(self.answer_key["unit"], str)
+                or len(self.answer_key["unit"]) > 40
+            ):
+                raise ValueError("Ölçü vahidi ən çox 40 simvolluq mətn olmalıdır")
         elif self.question_type == "short_text":
             if self.options is not None:
                 raise ValueError("Açıq cavab sualında variant siyahısı göndərilməməlidir")
@@ -202,8 +220,9 @@ class QuestionBankItemCreate(BaseModel):
                 or not isinstance(accepted, list)
                 or not accepted
                 or any(not isinstance(item, str) or not item.strip() for item in accepted)
+                or len({item.strip().casefold() for item in accepted}) != len(accepted)
             ):
-                raise ValueError("Açıq cavab üçün boş olmayan accepted_answers siyahısı tələb olunur")
+                raise ValueError("Açıq cavab üçün unikal, boş olmayan accepted_answers siyahısı tələb olunur")
 
         return self
 
