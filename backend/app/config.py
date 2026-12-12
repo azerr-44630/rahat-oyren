@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 import logging
 import os
+from urllib.parse import urlsplit
 
 DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 VALID_LOG_LEVELS = {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}
@@ -22,6 +23,15 @@ def _normalize_optional_str(raw_value: str | None) -> str | None:
     return stripped or None
 
 
+def _parse_bool(raw_value: str, *, name: str) -> bool:
+    cleaned = raw_value.strip().lower()
+    if cleaned in {"1", "true", "yes", "on"}:
+        return True
+    if cleaned in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"{name} boolean dəyər olmalıdır")
+
+
 @dataclass(frozen=True)
 class Settings:
     """Application settings loaded from environment variables."""
@@ -39,6 +49,10 @@ class Settings:
     openai_model: str = "gpt-6-luna"
     openai_timeout_seconds: int = 30
     ai_daily_request_limit: int = 25
+    rse_enabled: bool = False
+    rse_service_url: str | None = None
+    rse_service_token: str | None = field(default=None, repr=False)
+    rse_timeout_seconds: int = 10
 
     def __post_init__(self) -> None:
         if self.access_token_expire_minutes <= 0:
@@ -49,6 +63,27 @@ class Settings:
             raise ValueError("RAHAT_AI_DAILY_REQUEST_LIMIT müsbət olmalıdır")
         if not self.openai_model.strip():
             raise ValueError("OPENAI_MODEL boş ola bilməz")
+        if self.rse_timeout_seconds <= 0:
+            raise ValueError("RSE_TIMEOUT_SECONDS müsbət olmalıdır")
+
+        if self.rse_enabled:
+            if not self.rse_service_url:
+                raise RuntimeError("RSE_ENABLED aktivdirsə RSE_SERVICE_URL tələb olunur")
+            if not self.rse_service_token or not self.rse_service_token.strip():
+                raise RuntimeError("RSE_ENABLED aktivdirsə RSE_SERVICE_TOKEN tələb olunur")
+            parsed_rse_url = urlsplit(self.rse_service_url)
+            if (
+                parsed_rse_url.scheme not in {"http", "https"}
+                or not parsed_rse_url.hostname
+                or parsed_rse_url.username
+                or parsed_rse_url.password
+                or parsed_rse_url.query
+                or parsed_rse_url.fragment
+            ):
+                raise ValueError("RSE_SERVICE_URL etibarlı HTTP(S) servis URL-i olmalıdır")
+            if self.app_env.strip().lower() in {"production", "prod"}:
+                if parsed_rse_url.scheme != "https":
+                    raise RuntimeError("Production mühitində RSE_SERVICE_URL HTTPS olmalıdır")
 
         if self.app_env.strip().lower() in {"production", "prod"}:
             if not self.jwt_secret_key or not self.jwt_secret_key.strip():
@@ -74,8 +109,13 @@ class Settings:
         try:
             openai_timeout_seconds = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "30"))
             ai_daily_request_limit = int(os.getenv("RAHAT_AI_DAILY_REQUEST_LIMIT", "25"))
+            rse_timeout_seconds = int(os.getenv("RSE_TIMEOUT_SECONDS", "10"))
         except ValueError as exc:
-            raise ValueError("AI konfiqurasiya hədləri tam ədəd olmalıdır") from exc
+            raise ValueError("AI və RSE konfiqurasiya hədləri tam ədəd olmalıdır") from exc
+
+        rse_enabled = _parse_bool(os.getenv("RSE_ENABLED", "false"), name="RSE_ENABLED")
+        rse_service_url = _normalize_optional_str(os.getenv("RSE_SERVICE_URL"))
+        rse_service_token = _normalize_optional_str(os.getenv("RSE_SERVICE_TOKEN"))
 
         jwt_secret_key = _normalize_optional_str(os.getenv("JWT_SECRET_KEY"))
         if jwt_secret_key is None:
@@ -100,6 +140,10 @@ class Settings:
             openai_model=openai_model,
             openai_timeout_seconds=openai_timeout_seconds,
             ai_daily_request_limit=ai_daily_request_limit,
+            rse_enabled=rse_enabled,
+            rse_service_url=rse_service_url,
+            rse_service_token=rse_service_token,
+            rse_timeout_seconds=rse_timeout_seconds,
         )
 
 
