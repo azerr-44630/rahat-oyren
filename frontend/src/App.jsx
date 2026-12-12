@@ -333,6 +333,16 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [subContent, setSubContent] = useState('');
   const [gradeMap, setGradeMap] = useState({});
   const [exportingGradebook, setExportingGradebook] = useState(false);
+  const [questionItems, setQuestionItems] = useState([]);
+  const [questionGrade, setQuestionGrade] = useState('1');
+  const [questionTopicCode, setQuestionTopicCode] = useState('');
+  const [questionType, setQuestionType] = useState('multiple_choice');
+  const [questionPrompt, setQuestionPrompt] = useState('');
+  const [questionOptionsText, setQuestionOptionsText] = useState('');
+  const [questionAnswerText, setQuestionAnswerText] = useState('');
+  const [questionSourceReference, setQuestionSourceReference] = useState('');
+  const [questionLicenseReference, setQuestionLicenseReference] = useState('');
+  const [savingQuestion, setSavingQuestion] = useState(false);
 
   const loadClasses = useCallback(async () => {
     try {
@@ -352,6 +362,25 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setAssignments([]);
     setActiveAsg(null);
   }, [loadClasses]);
+
+  const loadQuestionItems = useCallback(async () => {
+    if (!activeOrgId || !['teacher', 'admin'].includes(user?.role)) {
+      setQuestionItems([]);
+      return;
+    }
+    try {
+      const items = await apiRequest(
+        `/api/v1/question-bank/items?organization_id=${encodeURIComponent(activeOrgId)}`,
+      );
+      setQuestionItems(items);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }, [activeOrgId, notify, user?.role]);
+
+  useEffect(() => {
+    loadQuestionItems();
+  }, [loadQuestionItems]);
 
   async function loadAssignments(classObj) {
     setSelectedClass(classObj);
@@ -478,6 +507,88 @@ function ClassesTab({ activeOrgId, notify, user }) {
     }
   }
 
+  async function handleCreateQuestion(event) {
+    event.preventDefault();
+    if (!activeOrgId) {
+      notify('Əvvəlcə məktəb və ya təşkilat seçin', 'error');
+      return;
+    }
+
+    let options = null;
+    let answerKey;
+    const answerText = questionAnswerText.trim();
+
+    if (questionType === 'multiple_choice') {
+      const lines = questionOptionsText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      options = lines.map((line) => {
+        const separator = line.indexOf('|');
+        if (separator < 1) return null;
+        return {
+          id: line.slice(0, separator).trim(),
+          text: line.slice(separator + 1).trim(),
+        };
+      });
+      if (options.some((option) => !option || !option.id || !option.text)) {
+        notify('Variantları hər sətirdə ID|Mətn formatında yazın', 'error');
+        return;
+      }
+      answerKey = { option_id: answerText };
+    } else if (questionType === 'true_false') {
+      if (!['true', 'false'].includes(answerText.toLowerCase())) {
+        notify('Cavab true və ya false olmalıdır', 'error');
+        return;
+      }
+      answerKey = { value: answerText.toLowerCase() === 'true' };
+    } else if (questionType === 'numeric') {
+      const numericValue = Number(answerText.replace(',', '.'));
+      if (!answerText || !Number.isFinite(numericValue)) {
+        notify('Düzgün rəqəm cavabı daxil edin', 'error');
+        return;
+      }
+      answerKey = { value: numericValue, tolerance: 0 };
+    } else {
+      const acceptedAnswers = questionAnswerText
+        .split(/\r?\n/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (!acceptedAnswers.length) {
+        notify('Ən azı bir qəbul edilən cavab daxil edin', 'error');
+        return;
+      }
+      answerKey = { accepted_answers: acceptedAnswers };
+    }
+
+    setSavingQuestion(true);
+    try {
+      const created = await apiRequest('/api/v1/question-bank/items', {
+        method: 'POST',
+        body: {
+          organization_id: activeOrgId,
+          grade_level: Number(questionGrade),
+          topic_code: questionTopicCode.trim() || null,
+          question_type: questionType,
+          prompt: questionPrompt.trim(),
+          options,
+          answer_key: answerKey,
+          source_reference: questionSourceReference.trim() || null,
+          license_reference: questionLicenseReference.trim() || null,
+        },
+      });
+      setQuestionItems((prev) => [created, ...prev]);
+      setQuestionPrompt('');
+      setQuestionTopicCode('');
+      setQuestionOptionsText('');
+      setQuestionAnswerText('');
+      setQuestionSourceReference('');
+      setQuestionLicenseReference('');
+      notify('Sual qaralama kimi saxlanıldı; hüquq və müəllim yoxlaması olmadan dərc edilmir', 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSavingQuestion(false);
+    }
+  }
+
   async function handleGrade(subId) {
     const entry = gradeMap[subId] || {};
     const submission = submissions.find((item) => item.id === subId);
@@ -543,6 +654,109 @@ function ClassesTab({ activeOrgId, notify, user }) {
           <button type="submit" className="btn-primary">Sinif yarat</button>
         </form>
       </section>
+
+      {(user?.role === 'teacher' || user?.role === 'admin') && (
+      <section className="card stack">
+        <h3>Müəllim sual bankı ({questionItems.length})</h3>
+        <p className="muted small">
+          Yalnız müəllim tərəfindən daxil edilən qaralamalar saxlanılır. Şagirdin adı və şəxsi məlumatlarını yazmayın. Hər sual hüquq və məzmun yoxlaması tələb edir; şagirdlər bu bankı görə bilmir.
+        </p>
+        <form onSubmit={handleCreateQuestion} className="stack">
+          <div className="inline-form">
+            <select value={questionGrade} onChange={(e) => setQuestionGrade(e.target.value)}>
+              <option value="1">1-ci sinif</option>
+              <option value="2">2-ci sinif</option>
+              <option value="3">3-cü sinif</option>
+              <option value="4">4-cü sinif</option>
+            </select>
+            <input
+              value={questionTopicCode}
+              onChange={(e) => setQuestionTopicCode(e.target.value)}
+              placeholder="Mövzu kodu (opsional)"
+              maxLength={100}
+            />
+            <select value={questionType} onChange={(e) => {
+              setQuestionType(e.target.value);
+              setQuestionOptionsText('');
+              setQuestionAnswerText('');
+            }}>
+              <option value="multiple_choice">Çoxseçimli</option>
+              <option value="true_false">Doğru / səhv</option>
+              <option value="numeric">Rəqəm cavabı</option>
+              <option value="short_text">Qısa mətn cavabı</option>
+            </select>
+          </div>
+          <textarea
+            required
+            rows={3}
+            maxLength={4000}
+            value={questionPrompt}
+            onChange={(e) => setQuestionPrompt(e.target.value)}
+            placeholder="Sualın mətni"
+          />
+          {questionType === 'multiple_choice' && (
+            <textarea
+              required
+              rows={4}
+              value={questionOptionsText}
+              onChange={(e) => setQuestionOptionsText(e.target.value)}
+              placeholder={'Variantlar — hər sətirdə ID|Mətn\nA|4\nB|5'}
+            />
+          )}
+          {questionType === 'true_false' ? (
+            <select value={questionAnswerText} onChange={(e) => setQuestionAnswerText(e.target.value)}>
+              <option value="">Düzgün cavabı seçin</option>
+              <option value="true">Doğru</option>
+              <option value="false">Səhv</option>
+            </select>
+          ) : (
+            <textarea
+              required
+              rows={questionType === 'short_text' ? 3 : 1}
+              value={questionAnswerText}
+              onChange={(e) => setQuestionAnswerText(e.target.value)}
+              placeholder={
+                questionType === 'multiple_choice'
+                  ? 'Düzgün variant ID-si (məs: B)'
+                  : questionType === 'numeric'
+                    ? 'Dəqiq rəqəm cavabı'
+                    : 'Qəbul edilən cavablar — hər sətirdə bir cavab'
+              }
+            />
+          )}
+          <input
+            value={questionSourceReference}
+            onChange={(e) => setQuestionSourceReference(e.target.value)}
+            placeholder="Mənbə istinadı (opsional)"
+            maxLength={500}
+          />
+          <input
+            value={questionLicenseReference}
+            onChange={(e) => setQuestionLicenseReference(e.target.value)}
+            placeholder="Lisenziya istinadı (opsional)"
+            maxLength={500}
+          />
+          <button type="submit" className="btn-primary" disabled={!activeOrgId || savingQuestion}>
+            {savingQuestion ? 'Saxlanılır…' : 'Sualı qaralama kimi saxla'}
+          </button>
+        </form>
+        {questionItems.length > 0 && (
+          <ul className="list">
+            {questionItems.map((item) => (
+              <li key={item.id} className="list-item">
+                <div>
+                  <strong>{item.prompt}</strong>
+                  <div className="muted small">
+                    {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.question_type}
+                  </div>
+                </div>
+                <span className="badge">{item.review_status}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      )}
 
       <section className="card">
         <h3>Siniflər ({classes.length})</h3>

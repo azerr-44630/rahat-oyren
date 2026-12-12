@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import config as config_module
 from app import db as db_module
-from app.routers import ai, assignments, audit_logs, auth, classes, documents, meetings, organizations, submissions, users
+from app.routers import ai, assignments, audit_logs, auth, classes, documents, meetings, organizations, question_bank, submissions, users
 
 
 def _resolve_settings(settings: Any | None = None) -> Any:
@@ -130,6 +130,7 @@ def create_app(settings: Any | None = None) -> FastAPI:
     application.include_router(classes.router)
     application.include_router(assignments.router)
     application.include_router(submissions.router)
+    application.include_router(question_bank.router)
     return application
 
 
