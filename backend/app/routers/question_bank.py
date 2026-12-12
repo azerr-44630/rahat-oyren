@@ -20,7 +20,7 @@ def create_question_bank_item(
 ) -> QuestionBankItem:
     require_org_role(
         payload.organization_id,
-        ("director", "deputy", "teacher"),
+        ("director", "teacher"),
         current_user,
         db,
     )
