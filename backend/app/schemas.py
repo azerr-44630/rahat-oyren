@@ -121,6 +121,7 @@ class ClassJoinByCode(BaseModel):
 class AssignmentCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     instructions: str | None = Field(default=None, max_length=10000)
+    topic_code: str | None = Field(default=None, max_length=100)
     max_score: int | None = Field(default=None, ge=0)
     due_at: datetime | None = None
     is_published: bool = False
@@ -129,6 +130,7 @@ class AssignmentCreate(BaseModel):
 class AssignmentUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     instructions: str | None = Field(default=None, max_length=10000)
+    topic_code: str | None = Field(default=None, max_length=100)
     max_score: int | None = Field(default=None, ge=0)
     due_at: datetime | None = None
     is_published: bool | None = None
@@ -142,6 +144,7 @@ class AssignmentRead(BaseModel):
     created_by: uuid.UUID
     title: str
     instructions: str | None = None
+    topic_code: str | None = None
     max_score: int | None = None
     due_at: datetime | None = None
     is_published: bool
