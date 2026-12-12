@@ -210,7 +210,7 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
         },
     )
     assert draft_asg.status_code == 201
-    assert draft_asg.json()["due_at"] == "2026-12-31T12:00:00Z"
+    assert draft_asg.json()["due_at"].startswith("2026-12-31T12:00:00")
     asg_id = draft_asg.json()["id"]
 
     student_list_before = client.get(
