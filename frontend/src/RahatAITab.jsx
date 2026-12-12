@@ -14,7 +14,7 @@ const INITIAL_MESSAGE = {
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
 };
 
-export default function RahatAITab() {
+export default function RahatAITab({ isAwaitingSchool = false }) {
   const [memory, setMemory] = useState(null);
   const [topicId, setTopicId] = useState('riyaziyyat');
   const [message, setMessage] = useState('');
@@ -156,6 +156,12 @@ export default function RahatAITab() {
             <span className="badge">Sınaq versiyası</span>
           </div>
         </div>
+
+        {isAwaitingSchool && (
+          <div className="banner banner-info" role="status">
+            Hələ məktəbə qoşulmamısan. Bu, Rahat AI-dən istifadə etməyinə mane olmur — burada dərslərini öyrənməyə davam edə bilərsən. Məktəb səni təşkilata əlavə etdikdə üzvlüyün burada görünəcək.
+          </div>
+        )}
 
         <label className="field">
           <span>Bu gün hansı mövzunu öyrənirik?</span>

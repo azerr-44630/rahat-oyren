@@ -952,6 +952,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [orgs, setOrgs] = useState([]);
+  const [organizationsLoaded, setOrganizationsLoaded] = useState(false);
   const [activeOrgId, setActiveOrgId] = useState('');
   const [tab, setTab] = useState('orgs');
   const [banner, setBanner] = useState({ message: '', type: 'info' });
@@ -968,6 +969,7 @@ export default function App() {
     try {
       const list = await apiRequest('/api/v1/organizations');
       setOrgs(list);
+      setOrganizationsLoaded(true);
       if (preferredId) {
         setActiveOrgId(preferredId);
       } else if (list.length > 0) {
@@ -1002,6 +1004,7 @@ export default function App() {
     clearToken();
     setUser(null);
     setOrgs([]);
+    setOrganizationsLoaded(false);
     setActiveOrgId('');
   }
 
@@ -1059,7 +1062,9 @@ export default function App() {
         onClose={() => setBanner({ message: '', type: 'info' })}
       />
 
-      {tab === 'rahat_ai' && user.role === 'student' && <RahatAITab />}
+      {tab === 'rahat_ai' && user.role === 'student' && (
+        <RahatAITab isAwaitingSchool={organizationsLoaded && orgs.length === 0} />
+      )}
       {tab === 'orgs' && (
         <OrganizationsTab
           user={user}
