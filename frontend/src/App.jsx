@@ -659,7 +659,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
       <section className="card stack">
         <h3>Müəllim sual bankı ({questionItems.length})</h3>
         <p className="muted small">
-          Yalnız müəllim tərəfindən daxil edilən qaralamalar saxlanılır. Hər sual hüquq və məzmun yoxlaması tələb edir; şagirdlər bu bankı görə bilmir.
+          Yalnız müəllim tərəfindən daxil edilən qaralamalar saxlanılır. Şagirdin adı və şəxsi məlumatlarını yazmayın. Hər sual hüquq və məzmun yoxlaması tələb edir; şagirdlər bu bankı görə bilmir.
         </p>
         <form onSubmit={handleCreateQuestion} className="stack">
           <div className="inline-form">
