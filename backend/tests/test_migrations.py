@@ -127,6 +127,8 @@ def test_alembic_upgrade_and_downgrade_cycle(
         assert EXPECTED_TABLES.issubset(tables_after_upgrade)
         user_columns = {column["name"] for column in inspector.get_columns("users")}
         assert "auth_version" in user_columns
+        assignment_columns = {column["name"] for column in inspector.get_columns("assignments")}
+        assert "topic_code" in assignment_columns
 
         downgrade_res = _run_alembic(
             ["downgrade", "base"],
