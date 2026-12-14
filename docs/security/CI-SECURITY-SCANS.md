@@ -33,3 +33,6 @@ Reports are uploaded as workflow artifacts for 14 days. Do not copy credential v
 3. Add a Python lockfile and pin GitHub Actions to verified commit SHAs.
 4. Promote high-confidence rules and dependency thresholds to blocking CI.
 5. Run DAST only in an explicitly authorized staging environment with synthetic accounts and data.
+
+
+See [the initial security baseline and manual review](BASELINE_2026-12-14.md) for the first Bandit, Semgrep, pip-audit, npm audit, and Gitleaks results.
