@@ -61,6 +61,15 @@ jobs:
       - name: Compile backend
         run: python -m compileall -q backend/app backend/tests
 
+      - name: Validate curriculum catalog JSONL
+        run: python tools/validate_curriculum_catalog.py
+
+      - name: Validate curriculum inventory JSONL
+        run: python tools/validate_curriculum_inventory.py
+
+      - name: Check joined curriculum catalog
+        run: python tools/build_curriculum_catalog.py --check
+
       - name: Run tests
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/azerr-44630/rahat-oyren/blob/main/data/curriculum_catalog/schema/book_toc.schema.json",
+  "title": "Rahat Oyren curriculum book TOC record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id",
+    "source",
+    "grade",
+    "subject",
+    "language",
+    "book_title",
+    "toc_sections",
+    "completeness",
+    "rights_status",
+    "dataset_scope"
+  ],
+  "properties": {
+    "record_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]+$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "book_id",
+        "url",
+        "retrieved_on"
+      ],
+      "properties": {
+        "provider": {
+          "const": "e-derslik.edu.az"
+        },
+        "book_id": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "retrieved_on": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "grade": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 11
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "enum": [
+        "AZE",
+        "RUS",
+        "OTHER"
+      ]
+    },
+    "book_title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "part": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "toc_sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "topics"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "completeness": {
+      "enum": [
+        "complete",
+        "partial",
+        "metadata_only",
+        "unverified"
+      ]
+    },
+    "rights_status": {
+      "enum": [
+        "review_required",
+        "permission_confirmed",
+        "public_domain",
+        "metadata_only"
+      ]
+    },
+    "dataset_scope": {
+      "const": "catalog_metadata_and_toc_headings"
+    }
+  }
+}
