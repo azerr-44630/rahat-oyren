@@ -61,6 +61,9 @@ jobs:
       - name: Compile backend
         run: python -m compileall -q backend/app backend/tests
 
+      - name: Validate curriculum dataset
+        run: python datasets/curriculum/v0.1/validate.py
+
       - name: Run tests
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/postgres

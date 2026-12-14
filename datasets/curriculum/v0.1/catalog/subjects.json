@@ -1,0 +1,33 @@
+{
+  "source_url": "https://www.e-derslik.edu.az/portal/",
+  "verified_at": "2026-12-09",
+  "note": "These are the subject labels displayed in the portal's global subject filter. This does not assert that every subject has a book in every grade.",
+  "subjects": [
+    "Biologiya",
+    "Azərbaycan dili",
+    "Fizika",
+    "Coğrafiya",
+    "İnformatika",
+    "Təsviri incəsənət",
+    "Azərbaycan tarixi",
+    "Ümumi tarix",
+    "Kimya",
+    "Ədəbiyyat",
+    "Musiqi",
+    "Həyat bilgisi",
+    "Riyaziyyat",
+    "Əlifba",
+    "English",
+    "Texnologiya",
+    "Rus dili",
+    "Qarabağ tarixi",
+    "Alman dili",
+    "Fransız dili",
+    "Çağırışaqədərki hazırlıq",
+    "Peşə təhsili",
+    "Təbiət",
+    "Türk tarixi",
+    "Fars dili",
+    "Ərəb dili"
+  ]
+}
