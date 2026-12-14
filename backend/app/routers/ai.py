@@ -193,16 +193,18 @@ def delete_my_learning_memory(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Erase this learner's stored memory, signals, quality history and daily counters."""
+    """Erase learner memory and quality history without resetting the daily abuse quota.
+
+    The usage counter is an account-scoped abuse-control record, not learning memory.
+    It remains until the UTC quota window expires so deleting memory cannot mint more
+    AI requests for the same account on the same day.
+    """
     _require_student(current_user)
     db.query(RahatAILearningEvent).filter(
         RahatAILearningEvent.learner_id == current_user.id
     ).delete(synchronize_session=False)
     db.query(RahatAIQualityRecord).filter(
         RahatAIQualityRecord.learner_id == current_user.id
-    ).delete(synchronize_session=False)
-    db.query(RahatAIUsageCounter).filter(
-        RahatAIUsageCounter.learner_id == current_user.id
     ).delete(synchronize_session=False)
     db.query(RahatAILearningMemory).filter(
         RahatAILearningMemory.learner_id == current_user.id
