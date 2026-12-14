@@ -70,4 +70,4 @@ npm run dev
 
 ### Local PostgreSQL password
 
-Before running `docker compose -f infra/compose.yaml up`, set a unique `POSTGRES_PASSWORD` in your local `.env` file (copy `.env.example` and fill it in). Compose intentionally has no committed default database password.
+Copy `.env.example` to `.env`, set a unique `POSTGRES_PASSWORD`, then run `docker compose --env-file .env -f infra/compose.yaml up`. Compose intentionally has no committed default database password.
