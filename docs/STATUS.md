@@ -1,9 +1,9 @@
 # Rahat Öyrən — cari iş vəziyyəti
 
-**Son yenilənmə:** 2026-12-11  
+**Son yenilənmə:** 2026-12-14  
 **Əsas branch:** main  
-**Main HEAD:** `750532bf8ec14c3256155779a1f4ff066caddea1`  
-**Main CI:** HEAD üçün GitHub Actions run #214 — uğurlu (Python 3.11/3.12/3.13 backend və Node 22 frontend).  
+**Main HEAD:** `95048a4879f87f5989a6bf9bfcd943aa83653bed`  
+**Main CI:** HEAD üçün GitHub Actions run #247 — uğurlu (Python 3.11/3.12/3.13 backend, Node 22 frontend və sintetik PostgreSQL backup/restore smoke test).  
 **Render vəziyyəti:** son qeydə alınmış live deploy 2026-12-08 tarixli `f4fdf043` commit-idir və cari main-dən geri qalır. Bu məlumat 2026-12-10 Render auditindən götürülüb; 2026-12-11-də Render statusu yenidən yoxlanmayıb. Bu sənəd yenilənərkən production deploy edilməyib.
 
 ## Hazır olan və main-ə birləşdirilənlər
@@ -25,6 +25,15 @@
 - [x] Uşaq məlumatı və sirrlərin açıqlanmaması, prompt injection kontekstinin etibarsız sayılması üçün əlavə prompt qaydaları və provider-siz testlər
 - [x] E-poçt təsdiqi və şifrə bərpası üçün alternativ Resend HTTPS/443 adapteri; SMTP standart provayder olaraq qalır və Resend production-da aktiv edilməyib
 - [x] Production CORS məhdudiyyətləri və API security/no-store response header-ləri
+- [x] Rahat AI üçün mentor-first adaptiv müəllim pedaqogikası prompt qaydası və sintetik test (real şagird davranış validasiyası deyil)
+- [x] Rahat AI-də yeni söhbət UI əməliyyatı; söhbət transkripti DB-də saxlanılmır
+- [x] Rahat Security Engine üçün disabled-by-default backend konfiqurasiya sərhədi; mühərrik servisi və canlı inteqrasiya yoxdur
+- [x] Müəllim/direktor üçün təşkilat-scope-lu sual bankı draftları; şagirdlərə yayımlanmır və hüquq statusu review_required qalır
+- [x] Müəllimin qiymət düzəlişləri üçün səbəbli, audit olunan dəyişiklik izi
+- [x] Tapşırıq formunda optional son tarix və UTC saxlanma
+- [x] Şagirdin təhlükəsiz sinfə qoşulma kodu axını, cəhd limiti və kodun şagird cavablarından gizlədilməsi
+- [x] Sintetik PostgreSQL backup/restore CI smoke test (production backup/restore məşqi deyil)
+- [x] 100 fəaliyyət üzrə sübut əsaslı icra reyestri
 
 ## Render mühitinin faktiki auditi — 2026-12-10
 
@@ -72,7 +81,25 @@
 - PR #19 — uşaq məxfiliyi və prompt-injection qaydalarının gücləndirilməsi: merged; CI success. Bu, prompt səviyyəli nəzarətdir, model davranışının tam təhlükəsizlik sübutu deyil.
 - PR #20 — 5 müəllim / 2 həftəlik pilot üçün ölçülə bilən ilkin uğur hədləri: merged; hədlər canlı pilotdan əvvəl layihə sahibi və məktəb tərəfindən təsdiqlənməlidir.
 - PR #36 — auth e-poçtları üçün optional Resend HTTPS adapteri: 2026-12-10 tarixində main-ə birləşdirilib; SMTP default qalır, Resend yalnız ayrıca sender domain və secret konfiqurasiyasından sonra istifadə edilə bilər.
-- PR #38 — məktəb üzvlüyünü gözləyən şagird üçün Rahat AI əlçatanlığını interfeysdə aydın göstərən UI dəyişikliyi; açıqdır, `main`-ə birləşdirilməyib. GitHub Actions CI run #216 uğurludur: backend Python 3.11/3.12/3.13 və frontend Node 22 build.
+- PR #38 — məktəb üzvlüyünü gözləyən şagird üçün Rahat AI əlçatanlığını göstərən UI; 2026-12-12 tarixində main-ə birləşdirilib.
+- PR #39 — mentor-first adaptiv müəllim pedaqogikası prompt qaydası; merged, sintetik testlidir, real şagirdlərlə validasiya deyil.
+- PR #40 — Rahat AI-də yeni söhbət əməliyyatı; merged, UI-only.
+- PR #41 — Rahat Security Engine üçün disabled-by-default konfiqurasiya; merged, lakin analiz mühərriki servisi/transportu yoxdur və inteqrasiya aktiv deyil.
+- PR #42 — 100 fəaliyyət üzrə icra reyestri; merged. Audit snapshot: 11 tamamlanmış, 23 qismən, 66 üçün tamamlanma sübutu yoxdur.
+- PR #43 — PostgreSQL backup/restore sintetik CI smoke test; merged. Production backup, retention və real recovery drill-i sübut etmir.
+- PR #44 — müəllim qiymət düzəlişləri üçün səbəb və append-only audit izi; merged.
+- PR #45 — müəllimlərin sual bankı draftları; merged. Sual məzmunu draft və rights_status=review_required, şagirdə göstərilmir.
+- PR #46 — müəllim tapşırığına optional deadline; merged.
+- PR #47 — verified şagird üçün sinfə qoşulma kodu, 10 cəhd/10 dəqiqə rate limit, 64-bit yeni kodlar və kodların şagird cavablarından gizlədilməsi; merged.
+
+## 2026-12-14 GitHub yoxlaması
+
+- `main` branch HEAD `95048a4`-dür; CI run #247-də bütün 5 job uğurludur.
+- Hazırda açıq PR-lər: #11, #12, #29, #30 və bu status yeniləməsi olan #37.
+- #11 və #12 e-Dərslik kataloqu üçün alternativ data strukturlarıdır; hər ikisinin hüquq statusu `review_required` qalır. Hüquqi icazə olmadan məzmun çıxarışını genişləndirmək və model təliminə daxil etmək olmaz.
+- #29 free staging planı mövcud workspace məhdudiyyətlərinə görə tətbiq edilməməlidir. #30 paid staging üçün payment məlumatı və xərc təsdiqi tələb edir; heç bir resurs yaradılmayıb.
+- #37 bu status sənədinin yenilənməsi üçün Draft PR olaraq saxlanılır.
+- Render-də son deploy, DB migration vəziyyəti və IP allowlist bu yoxlamada yenidən təsdiqlənməyib; aşağıdakı Render məlumatları 2026-12-10 audit snapshot-ıdır.
 
 ## Pilot statusu
 
