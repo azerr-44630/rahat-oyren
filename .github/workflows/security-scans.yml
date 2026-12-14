@@ -1,0 +1,99 @@
+name: Security Scans
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - main
+      - "security/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-sast-sca:
+    name: Backend SAST and Python dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install security analysis tools
+        run: python -m pip install --disable-pip-version-check bandit semgrep pip-audit
+
+      - name: Run Bandit (report-only baseline)
+        run: bandit -r backend/app -f json -o bandit-report.json --exit-zero
+
+      - name: Run Semgrep Python rules (report-only baseline)
+        run: semgrep scan --metrics=off --config p/python --json --output semgrep-report.json backend/app
+
+      - name: Audit backend Python dependencies (report-only baseline)
+        run: pip-audit -r backend/requirements.txt --format=json --output=pip-audit.json || true
+
+      - name: Upload backend security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-security-reports
+          path: |
+            bandit-report.json
+            semgrep-report.json
+            pip-audit.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  frontend-dependency-audit:
+    name: Frontend npm dependency audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Audit locked dependencies (report-only baseline)
+        run: npm audit --json > npm-audit.json || true
+
+      - name: Upload npm audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-npm-audit
+          path: frontend/npm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  git-history-secrets:
+    name: Git history secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
