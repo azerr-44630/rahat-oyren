@@ -66,3 +66,8 @@ Frontend:
 cd frontend
 npm ci
 npm run dev
+
+
+### Local PostgreSQL password
+
+Copy `.env.example` to `.env`, set a unique `POSTGRES_PASSWORD`, then run `docker compose --env-file .env -f infra/compose.yaml up`. Compose intentionally has no committed default database password.
