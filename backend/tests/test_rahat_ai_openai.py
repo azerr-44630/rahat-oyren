@@ -199,11 +199,7 @@ def test_learner_stated_interests_are_trimmed_and_length_limited():
 
 
 def test_tutor_instructions_explicitly_protect_secrets_and_child_personal_data(plan):
-    instructions = build_tutor_instructions(
-        plan,
-        LearningMemory(learner_id="learner-1"),
-        "toplama",
-    )
+    instructions = build_tutor_instructions(plan)
     lowered = instructions.casefold()
     assert "FİN" in instructions
     assert "parol" in lowered
@@ -229,11 +225,7 @@ def test_prompt_injection_in_topic_and_interests_remains_untrusted_context(plan)
     assert "DƏYİŞMƏZ QAYDALAR" in instructions
 
 def test_tutor_instructions_define_hybrid_mentor_and_adaptive_teacher_behavior(plan):
-    instructions = build_tutor_instructions(
-        plan,
-        LearningMemory(learner_id="learner-1"),
-        "toplama",
-    )
+    instructions = build_tutor_instructions(plan)
     assert "MENTOR + ADAPTİV MÜƏLLİM YANAŞMASI (B+C)" in instructions
     assert "bir qısa sual ver" in instructions
     assert "adaptiv müəllim yanaşmasına keç" in instructions
