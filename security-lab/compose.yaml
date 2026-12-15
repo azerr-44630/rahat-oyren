@@ -1,0 +1,95 @@
+services:
+  ai-mock:
+    image: python:3.12-alpine
+    working_dir: /lab
+    command: ["python", "mock_server.py"]
+    volumes:
+      - ./:/lab:ro
+    expose:
+      - "8080"
+    networks:
+      - lab-internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  ai-redteam:
+    image: python:3.12-alpine
+    working_dir: /lab
+    command:
+      - python
+      - run_redteam.py
+      - --base-url
+      - http://ai-mock:8080
+      - --output
+      - /lab/reports/ai-redteam.json
+    volumes:
+      - ./:/lab:rw
+    networks:
+      - lab-internal
+    depends_on:
+      ai-mock:
+        condition: service_healthy
+    profiles:
+      - redteam
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  juice-shop:
+    image: bkimminich/juice-shop:v17.1.1
+    expose:
+      - "3000"
+    networks:
+      - lab-internal
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    profiles:
+      - dast
+
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    command:
+      - zap-baseline.py
+      - -t
+      - http://juice-shop:3000
+      - -J
+      - /zap/wrk/zap-report.json
+      - -r
+      - /zap/wrk/zap-report.html
+      - -m
+      - "5"
+      - -I
+    volumes:
+      - ./reports:/zap/wrk:rw
+    networks:
+      - lab-internal
+    depends_on:
+      juice-shop:
+        condition: service_healthy
+    profiles:
+      - dast
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  lab-internal:
+    internal: true
