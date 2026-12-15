@@ -1,4 +1,8 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+// Keep packaged Android builds connected if a build environment omits VITE_API_BASE_URL.
+const DEFAULT_API_BASE_URL = 'https://rahat-oyren-api-7fmb.onrender.com';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL)
+  .trim()
+  .replace(/\/+$/, '');
 const TOKEN_KEY = 'rahat_oyren_token';
 
 export function getToken() {
@@ -27,6 +31,8 @@ function formatErrorDetail(detail, fallback) {
   return JSON.stringify(detail);
 }
 
+const API_REQUEST_TIMEOUT_MS = 20000;
+
 export async function apiRequest(path, options = {}) {
   const token = getToken();
   const headers = {
@@ -35,12 +41,25 @@ export async function apiRequest(path, options = {}) {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+      signal: controller.signal,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (error) {
+    if (error && error.name === 'AbortError') {
+      throw new Error('Sorğu 20 saniyə ərzində cavab vermədi. İnternet bağlantısını yoxlayıb yenidən cəhd edin.');
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 
   if (response.status === 204) {
     return null;
