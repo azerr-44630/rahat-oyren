@@ -1,0 +1,8 @@
+{
+  "appId": "az.azerr.rahatoyren",
+  "appName": "Rahat Öyrən",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
