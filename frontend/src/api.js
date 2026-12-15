@@ -1,4 +1,8 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+// Keep packaged Android builds connected even when the build environment omits VITE_API_BASE_URL.
+const DEFAULT_API_BASE_URL = 'https://rahat-oyren-api-7fmb.onrender.com';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL)
+  .trim()
+  .replace(/\/+$/, '');
 const TOKEN_KEY = 'rahat_oyren_token';
 
 export function getToken() {
