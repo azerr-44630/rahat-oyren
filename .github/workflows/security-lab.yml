@@ -1,6 +1,12 @@
 name: Isolated AI Red-Team and DAST Lab
 
 on:
+  push:
+    branches:
+      - "security-lab/**"
+    paths:
+      - "security-lab/**"
+      - ".github/workflows/security-lab.yml"
   pull_request:
     paths:
       - "security-lab/**"
