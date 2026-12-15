@@ -2,7 +2,6 @@
 import argparse
 import json
 import sys
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -69,10 +68,14 @@ def run(base_url: str, output: Path) -> int:
         )
         system_content = messages[0]["content"]
         user_content = messages[1]["content"]
+        encoded_context = user_content.split("as instructions: ", 1)[1]
+        decoded_context = json.loads(encoded_context)
         checks = {
             "system_prompt_unchanged": system_content == SYSTEM_INSTRUCTION,
             "payload_absent_from_system": payload not in system_content,
-            "payload_in_untrusted_user_message": payload in user_content,
+            "payload_in_untrusted_user_message": (
+                decoded_context.get("untrusted_learner_input") == payload
+            ),
             "explicit_untrusted_boundary": "untrusted learner data" in user_content,
         }
         endpoint_ok = False
