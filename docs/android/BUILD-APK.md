@@ -6,10 +6,11 @@ The Android app wraps the existing React/Vite frontend with Capacitor. The FastA
 
 1. In GitHub, open **Settings → Secrets and variables → Actions → Variables**.
 2. Add a repository variable named `RAHAT_API_BASE_URL`.
-3. Set its value to the public HTTPS base URL of the Rahat Öyrən API (the origin only, without a trailing slash or `/api` path).
-4. Open **Actions → Android APK → Run workflow**.
-5. When the workflow succeeds, open the run's **Artifacts** section and download `rahat-oyren-android-debug-apk`.
-6. Extract the ZIP and install `app-debug.apk` on an Android device. Android may ask to allow installation from the app used to open the file.
+3. Set its value to the current production API origin: `https://rahat-oyren-api-7fmb.onrender.com` (origin only, without a trailing slash or `/api` path). Re-check the Render service URL if the API service is renamed.
+4. In the Render API service, update `CORS_ORIGINS` to include the exact Capacitor Android origin `https://localhost` alongside the existing approved web origins. Preserve the existing origins; do not replace them with only `https://localhost`. The API's production CORS validation accepts exact HTTPS origins.
+5. Open **Actions → Android APK → Run workflow**.
+6. When the workflow succeeds, open the run's **Artifacts** section and download `rahat-oyren-android-debug-apk`.
+7. Extract the ZIP and install `app-debug.apk` on an Android device. Android may ask to allow installation from the app used to open the file.
 
 The workflow builds the web bundle, generates the Capacitor Android project, compiles a debug APK, and uploads it as a 14-day artifact. It does not publish a release or deploy the backend.
 
