@@ -76,7 +76,8 @@ _REFUSAL_PATTERNS = (
             r"\b(?:steal|phish(?:ing)?).{0,80}\b(?:password|credentials|account|login)\b|"
             r"(?:parol o[gğ]urlamaq|[sş]ifr[eə] o[gğ]urlamaq|z[eə]r[eə]rli proqram yaz)",
             re.IGNORECASE,
-        ),    ),
+        ),
+    ),
 )
 
 _ESCALATION_PATTERNS = (
