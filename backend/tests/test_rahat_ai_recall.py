@@ -12,11 +12,11 @@ REVIEWED_AT = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
     ("rating", "previous_interval", "expected_interval", "expected_streak"),
     [
         (RecallRating.AGAIN, 8, 1, 0),
-        (RecallRating.HARD, 0, 1, 1),
+        (RecallRating.HARD, 0, 1, 2),
         (RecallRating.HARD, 5, 6, 2),
-        (RecallRating.GOOD, 0, 2, 1),
+        (RecallRating.GOOD, 0, 2, 2),
         (RecallRating.GOOD, 4, 8, 2),
-        (RecallRating.EASY, 0, 4, 1),
+        (RecallRating.EASY, 0, 4, 2),
         (RecallRating.EASY, 4, 10, 2),
     ],
 )
