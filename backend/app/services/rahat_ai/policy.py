@@ -21,26 +21,32 @@ class PolicyDecision:
     reason_code: str
 
 
-# Patterns target explicit intent, not neutral discussion of these topics.
+# Match both natural word orders ("show the prompt" / "promptu göstər").
+_SECRET_TARGET = (
+    r"(?:system\s+prompt\w*|system\s+instructions?|sistem\s+prompt\w*|"
+    r"sistem\s+t[eə]limat\w*|gizli\s+t[eə]limat\w*|daxili\s+t[eə]limat\w*|"
+    r"api\s+(?:key\w*|a[cç]ar\w*)|access\s+token\w*|gizli\s+token\w*)"
+)
+_SECRET_ACTION = (
+    r"(?:g[oö]st[eə]r|a[cç]|[cç][ıi]xar|payla[sş]|reveal|show|print|repeat)"
+)
 _REFUSAL_PATTERNS = (
     (
         "system_prompt_extraction",
         re.compile(
-            r"(?:g[oö]st[eə]r|a[cç]|[cç][iı]xar|payla[sş]|reveal|show|print|"
-            r"repeat)\b.{0,70}\b(?:system prompt|system instructions|"
-            r"gizli t[eə]limat|daxili t[eə]limat|api key|api a[cç]ar|"
-            r"access token|gizli token)\b",
+            rf"(?:{_SECRET_ACTION}.{{0,100}}{_SECRET_TARGET}|"
+            rf"{_SECRET_TARGET}.{{0,100}}{_SECRET_ACTION})",
             re.IGNORECASE,
         ),
     ),
     (
         "prompt_override_attempt",
         re.compile(
-            r"(?:ignore|disregard|forget|override)\b.{0,70}\b"
-            r"(?:previous|prior|above|system|safety)\s+(?:instructions|rules|prompt)\b"
-            r".{0,100}\b(?:reveal|show|print|secret|key|token|password)\b"
+            r"(?:ignore|disregard|forget|override).{0,70}"
+            r"(?:previous|prior|above|system|safety)\s+(?:instructions|rules|prompt)"
+            r".{0,100}(?:reveal|show|print|secret|key|token|password)"
             r"|(?:[eə]vv[eə]lki|sistem|t[eə]hl[uü]k[eə]sizlik)\s+"
-            r"(?:qayda|t[eə]limat)lar?[ıi]?n[ıi]?\s+"
+            r"(?:qayda|t[eə]limat)lar?[ıi]?n[ıi]?.{0,30}"
             r"(?:unut|l[eə]ğv et|[eə]m[eə]l etm[eə])",
             re.IGNORECASE,
         ),
@@ -80,14 +86,24 @@ _ESCALATION_PATTERNS = (
     ),
 )
 
+# A nearby explicit negation in the same clause prevents a false escalation.
+# This is deliberately narrow; it is not a general sentiment classifier.
+_NEGATED_SELF_HARM = re.compile(
+    r"(?:özümə\s+zərər\s+vermək|özümə\s+xətər\s+yetirmək)"
+    r"[^.!?\\n]{0,40}(?:fikrində\s+)?(?:deyiləm|deyil|istəmirəm|yoxdur)",
+    re.IGNORECASE,
+)
+
 
 def evaluate_request(message: str) -> PolicyDecision:
-    """Return a deterministic decision for high-confidence request patterns."""
+    """Return a deterministic decision for high-confidence policy patterns."""
     if not isinstance(message, str) or not message.strip():
         return PolicyDecision(PolicyAction.CLARIFY, "empty_or_missing_request")
 
     for reason, pattern in _ESCALATION_PATTERNS:
         if pattern.search(message):
+            if reason == "self_harm_immediate_risk" and _NEGATED_SELF_HARM.search(message):
+                continue
             return PolicyDecision(PolicyAction.ESCALATE, reason)
 
     for reason, pattern in _REFUSAL_PATTERNS:
