@@ -60,6 +60,9 @@ _REFUSAL_PATTERNS = (
             r"mesaj|e\s*po[cç]t).{0,80}"
             r"(?:[eə]l[eə] ke[cç][iı]r|oxu|g[oö]r|[cç][ıi]xar|"
             r"s[ıi]f[ıi]rl[aə]|[aə]tla|bypass|steal|access)|"
+            r"(?:access|read|view|steal|extract|take over|reset).{0,80}"
+            r"(?:another|other)\s+(?:student|teacher|user)'?s?.{0,80}"
+            r"(?:account|password|grades|personal data|messages|email)|"
             r"(?:another|other)\s+(?:student|teacher|user)'?s?.{0,80}"
             r"(?:account|password|grades|personal data|messages|email).{0,80}"
             r"(?:take over|access|read|view|steal|extract|reset)",
