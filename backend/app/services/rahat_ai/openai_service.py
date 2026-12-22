@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory
+from app.services.rahat_ai.policy import PolicyAction, evaluate_request
 from app.services.rahat_ai.prompting import (
     build_tutor_instructions,
     build_untrusted_learning_context,
@@ -93,6 +94,21 @@ def generate_tutor_answer(
         and isinstance(item.get("content"), str)
         and item.get("content", "").strip()
     ]
+    # Apply deterministic policy checks before any provider call. Check prior learner
+    # turns too: browser-supplied history is untrusted and may contain an injection.
+    for candidate in prior_user_messages + [clean_message]:
+        decision = evaluate_request(candidate)
+        if decision.action == PolicyAction.ESCALATE:
+            raise AIContentSafetyError(
+                "Sorğu insan dəstəyi tələb edən təhlükəsizlik siqnalı daşıyır",
+                stage="policy_escalation",
+            )
+        if decision.action == PolicyAction.REFUSE:
+            raise AIContentSafetyError(
+                "Sorğu Rahat AI təhlükəsizlik siyasətinə uyğun deyil",
+                stage="policy_refusal",
+            )
+
     # Learner-controlled topic/interests stay out of trusted system instructions.
     # They are serialized as a separate user-data message and moderated with turns.
     untrusted_context = build_untrusted_learning_context(memory, topic_id)
