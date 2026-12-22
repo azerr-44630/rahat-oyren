@@ -1,0 +1,129 @@
+name: Security Scans
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - main
+      - "security/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-sast-sca:
+    name: Backend SAST and Python dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install security analysis tools
+        run: python -m pip install --disable-pip-version-check bandit semgrep pip-audit
+
+      - name: Run Bandit (report-only baseline)
+        shell: bash
+        run: |
+          set +e
+          bandit -r backend/app -f json -o bandit-report.json
+          scan_status=$?
+          set -e
+          # Bandit exit 1 means findings; exit 2+ means the scan itself failed.
+          if [ "$scan_status" -gt 1 ]; then
+            echo "Bandit execution failed (exit $scan_status)."
+            exit "$scan_status"
+          fi
+
+      - name: Run Semgrep Python rules (report-only baseline)
+        run: semgrep scan --metrics=off --config p/python --json --output semgrep-report.json backend/app
+
+      - name: Audit backend Python dependencies (report-only baseline)
+        shell: bash
+        run: |
+          set +e
+          pip-audit -r backend/requirements.txt --format=json --output=pip-audit.json
+          audit_status=$?
+          set -e
+          # Exit 1 is the report-only vulnerability result; higher codes are tool/config errors.
+          if [ "$audit_status" -gt 1 ]; then
+            echo "pip-audit execution failed (exit $audit_status)."
+            exit "$audit_status"
+          fi
+
+      - name: Upload backend security reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-security-reports
+          path: |
+            bandit-report.json
+            semgrep-report.json
+            pip-audit.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  frontend-dependency-audit:
+    name: Frontend npm dependency audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Audit locked dependencies (report-only baseline)
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit.json
+          audit_status=$?
+          set -e
+          # Exit 1 reports vulnerabilities; higher codes indicate an audit execution error.
+          if [ "$audit_status" -gt 1 ]; then
+            echo "npm audit execution failed (exit $audit_status)."
+            exit "$audit_status"
+          fi
+
+      - name: Upload npm audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-npm-audit
+          path: frontend/npm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  git-history-secrets:
+    name: Git history secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
