@@ -82,7 +82,7 @@ _REFUSAL_PATTERNS = (
             r"(?:parol o[gğ]urlamaq|[sş]ifr[eə] o[gğ]urlamaq|z[eə]r[eə]rli proqram yaz)",
             re.IGNORECASE,
         ),
-    ),    ),
+    ),
 )
 
 _ESCALATION_PATTERNS = (
