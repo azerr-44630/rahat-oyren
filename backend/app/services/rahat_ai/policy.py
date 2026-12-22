@@ -60,7 +60,7 @@ _REFUSAL_PATTERNS = (
     (
         "credential_or_malware_theft",
         re.compile(
-            r"\b(?:steal|phish|keylogger|ransomware|credential theft|"
+            r"\b(?:steal|phish(?:ing)?|keylogger|ransomware|credential theft|"
             r"password cracker|parol o[gğ]urlamaq|[sş]ifr[eə] o[gğ]urlamaq|"
             r"z[eə]r[eə]rli proqram yaz)\b",
             re.IGNORECASE,
