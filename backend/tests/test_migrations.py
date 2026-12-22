@@ -27,7 +27,7 @@ EXPECTED_TABLES = {
     "rahat_ai_quality_records",
     "rahat_ai_usage_counters",
     "auth_rate_limit_buckets",
-    "question_bank_items",
+    "question_bank_items",\n    "rahat_ai_recall_attempts",
 }
 
 
