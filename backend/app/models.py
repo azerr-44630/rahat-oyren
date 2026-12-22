@@ -650,6 +650,10 @@ class RahatAIRecallAttempt(Base):
     __tablename__ = "rahat_ai_recall_attempts"
     __table_args__ = (
         CheckConstraint(
+            "length(trim(topic_code)) > 0",
+            name="ck_rahat_ai_recall_topic_non_empty",
+        ),
+        CheckConstraint(
             "rating IN ('again', 'hard', 'good', 'easy')",
             name="ck_rahat_ai_recall_rating",
         ),
