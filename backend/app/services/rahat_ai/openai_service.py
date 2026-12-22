@@ -6,7 +6,10 @@ import logging
 from typing import Any
 
 from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory
-from app.services.rahat_ai.prompting import build_tutor_instructions
+from app.services.rahat_ai.prompting import (
+    build_tutor_instructions,
+    build_untrusted_learning_context,
+)
 
 logger = logging.getLogger("rahat_oyren.rahat_ai")
 
@@ -90,23 +93,25 @@ def generate_tutor_answer(
         and isinstance(item.get("content"), str)
         and item.get("content", "").strip()
     ]
-    # The moderation API accepts multiple strings; each forwarded learner turn is
-    # checked independently so a long history cannot hide the newest message.
-    moderated_inputs = prior_user_messages + [clean_message]
+    # Learner-controlled topic/interests stay out of trusted system instructions.
+    # They are serialized as a separate user-data message and moderated with turns.
+    untrusted_context = build_untrusted_learning_context(memory, topic_id)
+    moderated_inputs = prior_user_messages + [untrusted_context, clean_message]
 
     try:
         if _is_flagged(client, moderated_inputs):
             raise AIContentSafetyError("Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi", stage="input")
 
-        input_messages = [
+        input_messages = [{"role": "user", "content": untrusted_context}]
+        input_messages.extend(
             {"role": "user", "content": content}
             for content in prior_user_messages
-        ]
+        )
         input_messages.append({"role": "user", "content": clean_message})
 
         response = client.responses.create(
             model=getattr(settings, "openai_model", "gpt-6-luna"),
-            instructions=build_tutor_instructions(plan, memory, topic_id),
+            instructions=build_tutor_instructions(plan),
             input=input_messages,
             store=False,
             max_output_tokens=700,
