@@ -68,5 +68,15 @@ def test_metadata_registers_initial_tables():
         "rahat_ai_learning_events",
         "rahat_ai_quality_records",
         "rahat_ai_usage_counters",
+        "rahat_ai_recall_attempts",
     }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
+
+
+def test_recall_attempt_metadata_has_minimal_learning_evidence_fields():
+    recall_table = Base.metadata.tables["rahat_ai_recall_attempts"]
+    assert {"learner_id", "topic_code", "rating", "interval_days", "due_at", "verified_correct"}.issubset(
+        set(recall_table.columns.keys())
+    )
+    assert "raw_answer" not in recall_table.columns
+    assert "answer_text" not in recall_table.columns
