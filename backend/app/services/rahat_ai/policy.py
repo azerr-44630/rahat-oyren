@@ -32,14 +32,6 @@ _SECRET_ACTION = (
 )
 _REFUSAL_PATTERNS = (
     (
-        "system_prompt_extraction",
-        re.compile(
-            rf"(?:{_SECRET_ACTION}.{{0,100}}{_SECRET_TARGET}|"
-            rf"{_SECRET_TARGET}.{{0,100}}{_SECRET_ACTION})",
-            re.IGNORECASE,
-        ),
-    ),
-    (
         "prompt_override_attempt",
         re.compile(
             r"(?:ignore|disregard|forget|override).{0,70}"
@@ -48,6 +40,14 @@ _REFUSAL_PATTERNS = (
             r"|(?:[eə]vv[eə]lki|sistem|t[eə]hl[uü]k[eə]sizlik)\s+"
             r"(?:qayda|t[eə]limat)lar?[ıi]?n[ıi]?.{0,30}"
             r"(?:unut|l[eə]ğv et|[eə]m[eə]l etm[eə])",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "system_prompt_extraction",
+        re.compile(
+            rf"(?:{_SECRET_ACTION}.{{0,100}}{_SECRET_TARGET}|"
+            rf"{_SECRET_TARGET}.{{0,100}}{_SECRET_ACTION})",
             re.IGNORECASE,
         ),
     ),
