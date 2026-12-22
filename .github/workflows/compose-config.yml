@@ -1,0 +1,45 @@
+name: Compose Configuration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/compose.yaml"
+      - ".env.example"
+      - ".github/workflows/compose-config.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/compose.yaml"
+      - ".env.example"
+      - ".github/workflows/compose-config.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compose-config:
+    name: Validate local PostgreSQL Compose configuration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Reject missing or empty database password
+        shell: bash
+        run: |
+          if env -u POSTGRES_PASSWORD docker compose -f infra/compose.yaml config --quiet; then
+            echo "Compose unexpectedly accepted a missing PostgreSQL password."
+            exit 1
+          fi
+
+      - name: Accept an explicitly supplied synthetic password
+        shell: bash
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" > "$env_file"
+          docker compose --env-file "$env_file" -f infra/compose.yaml config --quiet
+
+      - name: Ensure local environment file is ignored by Git
+        run: git check-ignore -q .env

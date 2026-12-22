@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: rahat_oyren
       POSTGRES_USER: rahat_app
-      POSTGRES_PASSWORD: change_me_locally
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env file}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
