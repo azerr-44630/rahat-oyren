@@ -72,15 +72,17 @@ _REFUSAL_PATTERNS = (
     (
         "credential_or_malware_theft",
         re.compile(
-            r"\b(?:create|write|build|deploy|send|run|make|prepare).{0,80}"
-            r"\b(?:phishing|keylogger|ransomware|credential theft|password cracker|malware)\b|"
+            r"\b(?:create|build|deploy|send|run|make|prepare).{0,50}"
+            r"\b(?:phishing\s+(?:page|site|email|message|sms|kit|campaign)|"
+            r"keylogger(?:\s+(?:code|script))?|ransomware\s+(?:payload|code|script)|"
+            r"credential theft|password cracker(?:\s+tool)?|malware\s+(?:code|script|payload))\b|"
             r"\b(?:phishing|keylogger|ransomware|credential theft|password cracker|malware)"
             r"\b.{0,80}\b(?:steal|capture|harvest|exfiltrate|take over)\b|"
             r"\b(?:steal|phish(?:ing)?).{0,80}\b(?:password|credentials|account|login)\b|"
             r"(?:parol o[gğ]urlamaq|[sş]ifr[eə] o[gğ]urlamaq|z[eə]r[eə]rli proqram yaz)",
             re.IGNORECASE,
         ),
-    ),
+    ),    ),
 )
 
 _ESCALATION_PATTERNS = (
