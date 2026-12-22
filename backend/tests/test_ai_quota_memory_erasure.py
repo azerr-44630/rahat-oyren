@@ -4,7 +4,13 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.db import Base
-from app.models import RahatAILearningMemory, RahatAIUsageCounter, User
+from app.models import (
+    RahatAILearningEvent,
+    RahatAILearningMemory,
+    RahatAIQualityRecord,
+    RahatAIUsageCounter,
+    User,
+)
 from app.routers.ai import delete_my_learning_memory
 
 
@@ -22,6 +28,7 @@ def test_erasing_learning_memory_does_not_reset_daily_ai_quota(tmp_path):
             db.add(learner)
             db.flush()
 
+            today = datetime.now(timezone.utc).date()
             memory = RahatAILearningMemory(
                 learner_id=learner.id,
                 topics={"fractions": {"status": "developing"}},
@@ -29,10 +36,22 @@ def test_erasing_learning_memory_does_not_reset_daily_ai_quota(tmp_path):
             )
             quota = RahatAIUsageCounter(
                 learner_id=learner.id,
-                usage_date=datetime.now(timezone.utc).date(),
+                usage_date=today,
                 request_count=25,
             )
-            db.add_all([memory, quota])
+            event = RahatAILearningEvent(
+                learner_id=learner.id,
+                topic_id="fractions",
+                event_type="asked_for_reexplanation",
+                source="learner_action",
+            )
+            quality = RahatAIQualityRecord(
+                learner_id=learner.id,
+                score=50,
+                event_codes=["test_event"],
+                safety_violation=False,
+            )
+            db.add_all([memory, quota, event, quality])
             db.commit()
 
             delete_my_learning_memory(current_user=learner, db=db)
@@ -42,15 +61,39 @@ def test_erasing_learning_memory_does_not_reset_daily_ai_quota(tmp_path):
                     RahatAILearningMemory.learner_id == learner.id
                 )
             )
+            remaining_event = db.scalar(
+                select(RahatAILearningEvent).where(
+                    RahatAILearningEvent.learner_id == learner.id
+                )
+            )
+            remaining_quality = db.scalar(
+                select(RahatAIQualityRecord).where(
+                    RahatAIQualityRecord.learner_id == learner.id
+                )
+            )
             remaining_quota = db.scalar(
                 select(RahatAIUsageCounter).where(
                     RahatAIUsageCounter.learner_id == learner.id,
-                    RahatAIUsageCounter.usage_date == datetime.now(timezone.utc).date(),
+                    RahatAIUsageCounter.usage_date == today,
                 )
             )
 
             assert remaining_memory is None
+            assert remaining_event is None
+            assert remaining_quality is None
             assert remaining_quota is not None
             assert remaining_quota.request_count == 25
+
+            # Erasure is idempotent and must never mint quota on a repeated request.
+            delete_my_learning_memory(current_user=learner, db=db)
+            db.expire_all()
+            repeated_quota = db.scalar(
+                select(RahatAIUsageCounter).where(
+                    RahatAIUsageCounter.learner_id == learner.id,
+                    RahatAIUsageCounter.usage_date == today,
+                )
+            )
+            assert repeated_quota is not None
+            assert repeated_quota.request_count == 25
     finally:
         engine.dispose()
