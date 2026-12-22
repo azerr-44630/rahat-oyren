@@ -96,7 +96,12 @@ def generate_tutor_answer(
     ]
     # Apply deterministic policy checks before any provider call. Check prior learner
     # turns too: browser-supplied history is untrusted and may contain an injection.
-    for candidate in prior_user_messages + [clean_message]:
+    untrusted_learning_values = [topic_id] + [
+        value
+        for value in memory.learner_stated_interests
+        if isinstance(value, str) and value.strip()
+    ]
+    for candidate in prior_user_messages + untrusted_learning_values + [clean_message]:
         decision = evaluate_request(candidate)
         if decision.action == PolicyAction.ESCALATE:
             raise AIContentSafetyError(
