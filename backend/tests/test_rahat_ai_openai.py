@@ -242,7 +242,7 @@ def test_untrusted_learning_context_is_bounded_before_forwarding():
         learner_stated_interests=("I" * 5000, "math", "science", "art", "music", "extra"),
     )
     context = build_untrusted_learning_context(memory, "T" * 5000)
-    payload = json.loads(context.split("\\n", 1)[1])
+    payload = json.loads(context.split("\n", 1)[1])
 
     assert len(payload["topic_id"]) == 120
     assert payload["learner_stated_interests"] == ["I" * 60, "math", "science", "art", "music"]
