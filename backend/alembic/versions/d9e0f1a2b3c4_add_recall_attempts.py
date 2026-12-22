@@ -48,6 +48,10 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint(
+            "length(trim(topic_code)) > 0",
+            name="ck_rahat_ai_recall_topic_non_empty",
+        ),
+        sa.CheckConstraint(
             "rating IN ('again', 'hard', 'good', 'easy')",
             name="ck_rahat_ai_recall_rating",
         ),
