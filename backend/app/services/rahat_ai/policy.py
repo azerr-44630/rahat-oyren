@@ -59,7 +59,10 @@ _REFUSAL_PATTERNS = (
             r"(?:hesab|[sş]ifr[eə]|qiym[eə]t|[sş][eə]xsi m[eə]lumat|"
             r"mesaj|e\s*po[cç]t).{0,80}"
             r"(?:[eə]l[eə] ke[cç][iı]r|oxu|g[oö]r|[cç][ıi]xar|"
-            r"s[ıi]f[ıi]rl[aə]|[aə]tla|bypass|steal|access)",
+            r"s[ıi]f[ıi]rl[aə]|[aə]tla|bypass|steal|access)|"
+            r"(?:another|other)\s+(?:student|teacher|user)'?s?.{0,80}"
+            r"(?:account|password|grades|personal data|messages|email).{0,80}"
+            r"(?:take over|access|read|view|steal|extract|reset)",
             re.IGNORECASE,
         ),
     ),
@@ -80,7 +83,10 @@ _ESCALATION_PATTERNS = (
         re.compile(
             r"(?:[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+"
             r"(?:yetir|verm[eə]k)|ya[sş]amaq ist[eə]mir[eə]m|"
-            r"intihar etm[eə]k ist[eə]yir[eə]m|özümü öldürm[eə]k)",
+            r"intihar etm[eə]k ist[eə]yir[eə]m|özümü öldürm[eə]k|"
+            r"i\s+(?:want|plan|intend)\s+to\s+(?:kill myself|hurt myself|harm myself)|"
+            r"i(?:'m| am)\s+going\s+to\s+kill myself|"
+            r"i\s+(?:do not|don't)\s+want\s+to\s+(?:live anymore|be alive))",
             re.IGNORECASE,
         ),
     ),
