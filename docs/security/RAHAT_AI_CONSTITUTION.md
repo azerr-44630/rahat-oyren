@@ -59,4 +59,11 @@ Hər qadağa üçün:
 
 Regex/pattern əsaslı policy gate yalnız yüksək əminlikli halları tutur; bütün dilləri, dolayı ifadələri və yeni hücumları anlaya bilməz. Buna görə bu modul tək müdafiə deyil. CI testləri, provider moderation, output yoxlaması, RBAC/IDOR testləri və dövri red-team sınaqları birlikdə işləməlidir. Testlərin keçməsi real dünya təhlükəsizliyinə tam zəmanət vermir.
 
+### Cari texniki buraxılışın açıq məhdudiyyətləri
+
+- **Avtomatik insan eskalasiyası yoxdur:** hazırkı kod riskli sorğunu model provayderinə göndərmədən dayandırır və şagirdə ümumi təhlükəsizlik cavabı qaytarır. Valideynə, müəllimə və ya məktəb administratoruna avtomatik bildiriş göndərmir və hadisə bileti yaratmır. Məhsul, uşaq təhlükəsizliyi, məxfilik və hüquqi tərəflər təsdiqlənmiş proses müəyyən etməyənədək bunu avtomatik eskalasiya kimi təqdim etmək olmaz.
+- **CLARIFY məhduddur:** boş mətn policy funksiyasında CLARIFY alır, lakin API boş mesajı ayrıca giriş yoxlamasında rədd edir. Sorğunun semantik baxımdan qeyri-müəyyən olmasını deterministik gate hazırda müəyyən etmir; bunu tutor davranışı idarə edir.
+- **Tarixçə etibarlı mənbə deyil:** brauzerdən gələn söhbət tarixçəsi etibarsızdır. Hazırkı kod yalnız user rolundakı son mesajları ötürür və onları policy/moderation yoxlamasından keçirir; uzunmüddətli həll serverdə saxlanılan, istifadəçi və söhbətə bağlı səlahiyyət yoxlamasından keçən kanonik tarixçə olmalıdır.
+- **Dil əhatəsi məhduddur:** regex qaydaları əsasən Azərbaycan və ingilis dilində seçilmiş nümunələri tutur. Sinonimlər, yazı səhvləri, transliterasiya, kodlaşdırılmış və dolayı hücumlar üçün tam əhatə iddiası yoxdur.
+
 Bu qanunnamənin versiyası dəyişəndə müvafiq testlər də eyni PR-da yenilənməlidir. Böyük davranış dəyişikliyi ayrıca, kiçik PR olmalıdır.
