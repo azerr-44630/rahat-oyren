@@ -38,7 +38,7 @@ jobs:
         run: |
           env_file="$(mktemp)"
           trap 'rm -f "$env_file"' EXIT
-          printf 'POSTGRES_PASSWORD=%s\\n' "$(openssl rand -hex 32)" > "$env_file"
+          printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" > "$env_file"
           docker compose --env-file "$env_file" -f infra/compose.yaml config --quiet
 
       - name: Ensure local environment file is ignored by Git
