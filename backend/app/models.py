@@ -654,16 +654,24 @@ class RahatAIRecallAttempt(Base):
             name="ck_rahat_ai_recall_topic_non_empty",
         ),
         CheckConstraint(
+            "length(trim(subject_code)) > 0",
+            name="ck_rahat_ai_recall_subject_non_empty",
+        ),
+        CheckConstraint(
             "rating IN ('again', 'hard', 'good', 'easy')",
             name="ck_rahat_ai_recall_rating",
         ),
         CheckConstraint(
-            "interval_days > 0",
-            name="ck_rahat_ai_recall_interval_positive",
+            "interval_days BETWEEN 1 AND 3650",
+            name="ck_rahat_ai_recall_interval_bounds",
         ),
         CheckConstraint(
-            "consecutive_successes >= 0",
-            name="ck_rahat_ai_recall_successes_non_negative",
+            "consecutive_successes BETWEEN 0 AND 10000",
+            name="ck_rahat_ai_recall_successes_bounds",
+        ),
+        CheckConstraint(
+            "due_at >= reviewed_at",
+            name="ck_rahat_ai_recall_due_after_review",
         ),
         Index(
             "ix_rahat_ai_recall_learner_due",
@@ -694,7 +702,6 @@ class RahatAIRecallAttempt(Base):
     consecutive_successes: Mapped[int] = mapped_column(
         Integer, default=0, server_default=text("0"), nullable=False
     )
-    verified_correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
