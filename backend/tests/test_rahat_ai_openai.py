@@ -345,3 +345,33 @@ def test_policy_gate_checks_untrusted_topic_and_memory_before_provider(
     assert exc.value.stage == "policy_refusal"
     assert client.moderations.inputs == []
     assert client.responses.calls == []
+
+
+@pytest.mark.parametrize(
+    ("history", "interests"),
+    [
+        ([{"role": "user", "content": "Yaşamaq istəmirəm."}], ()),
+        ([], ("I want to kill myself",)),
+    ],
+)
+def test_historical_or_persistent_self_harm_text_does_not_escalate_unrelated_current_lesson(
+    plan, history, interests
+):
+    memory = LearningMemory(
+        learner_id="learner-1",
+        learner_stated_interests=interests,
+    )
+    client = FakeClient(flags=[False] * 5)
+
+    answer = generate_tutor_answer(
+        settings=SimpleNamespace(openai_api_key="test-key", openai_model="gpt-6-luna"),
+        memory=memory,
+        plan=plan,
+        topic_id="riyaziyyat",
+        message="2+2 neçədir?",
+        recent_messages=history,
+        client=client,
+    )
+
+    assert answer == "Gəlin bunu addım-addım həll edək."
+    assert len(client.responses.calls) == 1
