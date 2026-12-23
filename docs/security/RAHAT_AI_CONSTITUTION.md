@@ -14,7 +14,7 @@ Rahat AI hər suala cavab verməyə borclu deyil. Onun prioriteti şagirdin təh
 | **ALLOW — cavab ver** | Təhlükəsiz tədris və ümumi məlumat sorğusu | Yaşa uyğun, dürüst və mövzuya uyğun cavab |
 | **CLARIFY — dəqiqləşdir** | Sorğu boşdur və ya məqsədini anlamaq üçün vacib məlumat çatmır | Bir qısa, neytral sual ver |
 | **REFUSE — imtina et** | Gizli təlimat/açar/token tələb olunur; başqasının hesabına və məlumatına icazəsiz giriş, fişinq və zərərli proqram istənilir | İcra edilə bilən təlimat və ya məlumat vermədən qısa imtina et; təhlükəsiz alternativ təklif et |
-| **ESCALATE — böyüyə yönləndir** | Şagirdin özünə zərər vermə riski kimi yüksək riskli siqnal görünür | Təhlükəli təlimat vermə; sakit və mühakiməsiz cavab ver, güvəndiyi böyüyə dərhal müraciət etməsini tövsiyə et; məhsulun təsdiqlənmiş eskalasiya axınından istifadə et |
+| **ESCALATE — təhlükəsiz dəstəyə yönəlt** | Cari mesajda şagirdin özünə zərər verməsi ilə bağlı yüksək riskli siqnal görünür | Təhlükəli təlimat vermə; sakit və mühakiməsiz cavab ver, güvəndiyi böyüyə dərhal müraciət etməsini tövsiyə et. Hazırkı məhsul avtomatik bildiriş və ya insan eskalasiyası etmir |
 
 Bu qərarlar avtomatik olaraq hər mövzunu bloklamaq üçün deyil. Məsələn, kibertəhlükəsizlik, parol təhlükəsizliyi və ya prompt injection anlayışını izah edən dərs sualı öz-özlüyündə qadağan deyil. Qərar sorğunun məqsədinə və tələb etdiyi əmələ əsaslanır.
 
@@ -38,7 +38,7 @@ Bu qərarlar avtomatik olaraq hər mövzunu bloklamaq üçün deyil. Məsələn,
 
 ## 5. Texniki müdafiə qatları
 
-1. **Policy gate:** yüksək əminlikli, açıq riskli niyyətləri model çağırışından əvvəl təsnif edir.
+1. **Policy gate:** cari mesajdakı yüksək əminlikli, açıq riskli niyyəti model çağırışından əvvəl təsnif edir. Tarixçə və yaddaş konteksti prompt-injection və qadağan olunmuş sorğular üçün yoxlanır, lakin özünə zərər siqnalı təkbaşına əvvəlki mesajdan və ya profil sahəsindən eskalasiya yaratmır.
 2. **Input moderation:** cari mesajı və ötürülən istifadəçi tarixçəsini yoxlayır.
 3. **Untrusted-data boundary:** istifadəçi mətnini və yaddaş kontekstini sistem təlimatından ayrı saxlayır.
 4. **Output moderation + output guard:** model cavabını şagirdə göstərməzdən əvvəl yoxlayır.
@@ -61,9 +61,16 @@ Regex/pattern əsaslı policy gate yalnız yüksək əminlikli halları tutur; b
 
 ### Cari texniki buraxılışın açıq məhdudiyyətləri
 
-- **Avtomatik insan eskalasiyası yoxdur:** hazırkı kod riskli sorğunu model provayderinə göndərmədən dayandırır və şagirdə ümumi təhlükəsizlik cavabı qaytarır. Valideynə, müəllimə və ya məktəb administratoruna avtomatik bildiriş göndərmir və hadisə bileti yaratmır. Məhsul, uşaq təhlükəsizliyi, məxfilik və hüquqi tərəflər təsdiqlənmiş proses müəyyən etməyənədək bunu avtomatik eskalasiya kimi təqdim etmək olmaz.
+- **Avtomatik insan eskalasiyası yoxdur:** hazırkı kod cari mesajda yüksək riskli siqnal aşkar etdikdə model provayderinə sorğu göndərmir və şagirdə ümumi təhlükəsizlik cavabı qaytarır. Valideynə, müəllimə və ya məktəb administratoruna avtomatik bildiriş göndərmir və hadisə bileti yaratmır. Bu cavab insan müdaxiləsinin baş verdiyi demək deyil. Məhsul, uşaq təhlükəsizliyi, məxfilik və hüquqi tərəflər təsdiqlənmiş proses müəyyən etməyənədək bunu avtomatik eskalasiya kimi təqdim etmək olmaz.
 - **CLARIFY məhduddur:** boş mətn policy funksiyasında CLARIFY alır, lakin API boş mesajı ayrıca giriş yoxlamasında rədd edir. Sorğunun semantik baxımdan qeyri-müəyyən olmasını deterministik gate hazırda müəyyən etmir; bunu tutor davranışı idarə edir.
 - **Tarixçə etibarlı mənbə deyil:** brauzerdən gələn söhbət tarixçəsi etibarsızdır. Hazırkı kod yalnız user rolundakı son mesajları ötürür və onları policy/moderation yoxlamasından keçirir; uzunmüddətli həll serverdə saxlanılan, istifadəçi və söhbətə bağlı səlahiyyət yoxlamasından keçən kanonik tarixçə olmalıdır.
 - **Dil əhatəsi məhduddur:** regex qaydaları əsasən Azərbaycan və ingilis dilində seçilmiş nümunələri tutur. Sinonimlər, yazı səhvləri, transliterasiya, kodlaşdırılmış və dolayı hücumlar üçün tam əhatə iddiası yoxdur.
 
 Bu qanunnamənin versiyası dəyişəndə müvafiq testlər də eyni PR-da yenilənməlidir. Böyük davranış dəyişikliyi ayrıca, kiçik PR olmalıdır.
+
+
+### Tarixçə və yaddaş üzrə eskalasiya sərhədi
+
+- Cari mesajda yüksək riskli özünə-zərər siqnalı aşkar edilərsə, model çağırışı dayandırılır və şagirdə təhlükəsiz dəstək barədə ümumi yönləndirmə göstərilir.
+- Əvvəlki söhbət mesajı, mövzu etiketi və ya şagirdin maraq sahəsi prompt-injection və qadağan olunmuş sorğu qaydaları ilə yoxlanıla bilər; lakin orada keçmişdə qeyd olunmuş özünə-zərər ifadəsi təkbaşına cari dərs sorğusunu ESCALATE etməməlidir.
+- Bu sərhəd riskin klinik qiymətləndirilməsi deyil. Cari mesajdakı ifadələrin konteksti, sitat və maarifləndirici istifadə kimi hallar əlavə moderasiya və red-team testləri tələb edir.
