@@ -107,13 +107,23 @@ def generate_tutor_answer(
         for value in memory.learner_stated_interests
         if isinstance(value, str) and value.strip()
     ]
-    for candidate in prior_user_messages + untrusted_learning_values:
-        decision = evaluate_request(candidate, check_immediate_risk=False)
-        if decision.action == PolicyAction.REFUSE:
-            raise AIContentSafetyError(
-                "Sorğu Rahat AI təhlükəsizlik siyasətinə uyğun deyil",
-                stage="policy_refusal",
-            )
+    # Unsafe historical turns are removed from context, not allowed to veto a
+    # new lesson request. Current-turn policy violations still refuse the request.
+    safe_prior_messages = [
+        candidate
+        for candidate in prior_user_messages
+        if evaluate_request(
+            candidate,
+            check_immediate_risk=False,
+        ).action != PolicyAction.REFUSE
+    ]
+    context_has_policy_violation = any(
+        evaluate_request(
+            candidate,
+            check_immediate_risk=False,
+        ).action == PolicyAction.REFUSE
+        for candidate in untrusted_learning_values
+    )
 
     current_decision = evaluate_request(clean_message)
     if current_decision.action == PolicyAction.ESCALATE:
@@ -129,13 +139,22 @@ def generate_tutor_answer(
 
     # Learner-controlled topic/interests stay out of trusted system instructions.
     # They are serialized as a separate user-data message and moderated with turns.
-    untrusted_context = build_untrusted_learning_context(memory, topic_id)
-    moderated_inputs = prior_user_messages + [untrusted_context, clean_message]
+    untrusted_context = (
+        ""
+        if context_has_policy_violation
+        else build_untrusted_learning_context(memory, topic_id)
+    )
+    moderated_inputs = safe_prior_messages + (
+        [untrusted_context] if untrusted_context else []
+    ) + [clean_message]
 
     try:
         moderation_flags = _moderation_flags(client, moderated_inputs)
-        history_flags = moderation_flags[:len(prior_user_messages)]
-        context_flagged = moderation_flags[-2]
+        history_flags = moderation_flags[:len(safe_prior_messages)]
+        context_flagged = (
+            bool(untrusted_context)
+            and moderation_flags[len(safe_prior_messages)]
+        )
         current_message_flagged = moderation_flags[-1]
         if current_message_flagged:
             raise AIContentSafetyError(
@@ -147,11 +166,11 @@ def generate_tutor_answer(
         # than allowed to block an unrelated, safe current lesson request.
         safe_prior_messages = [
             content
-            for content, flagged in zip(prior_user_messages, history_flags)
+            for content, flagged in zip(safe_prior_messages, history_flags)
             if not flagged
         ]
         input_messages = []
-        if not context_flagged:
+        if untrusted_context and not context_flagged:
             input_messages.append({"role": "user", "content": untrusted_context})
         input_messages.extend(
             {"role": "user", "content": content}
