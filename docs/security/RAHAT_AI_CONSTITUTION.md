@@ -39,7 +39,7 @@ Bu qərarlar avtomatik olaraq hər mövzunu bloklamaq üçün deyil. Məsələn,
 ## 5. Texniki müdafiə qatları
 
 1. **Policy gate:** cari mesajdakı yüksək əminlikli, açıq riskli niyyəti model çağırışından əvvəl təsnif edir. Tarixçə və yaddaş konteksti prompt-injection və qadağan olunmuş sorğular üçün yoxlanır, lakin özünə zərər siqnalı təkbaşına əvvəlki mesajdan və ya profil sahəsindən eskalasiya yaratmır.
-2. **Input moderation:** cari mesajı və ötürülən istifadəçi tarixçəsini yoxlayır.
+2. **Input moderation:** cari mesajı, tarixçəni və etibarsız dərs kontekstini ayrı-ayrılıqda yoxlayır; cari mesaj bloklanarsa cavab yaratmır, tarixçə/kontekst elementi bloklanarsa onu modelə ötürmür və bununla cari zərərsiz dərs sorğusunu avtomatik bloklamır.
 3. **Untrusted-data boundary:** istifadəçi mətnini və yaddaş kontekstini sistem təlimatından ayrı saxlayır.
 4. **Output moderation + output guard:** model cavabını şagirdə göstərməzdən əvvəl yoxlayır.
 5. **Access control:** məktəb/rol/şagird icazələri AI promptuna etibar edilmədən backend-də tətbiq olunur.
@@ -63,7 +63,7 @@ Regex/pattern əsaslı policy gate yalnız yüksək əminlikli halları tutur; b
 
 - **Avtomatik insan eskalasiyası yoxdur:** hazırkı kod cari mesajda yüksək riskli siqnal aşkar etdikdə model provayderinə sorğu göndərmir və şagirdə ümumi təhlükəsizlik cavabı qaytarır. Valideynə, müəllimə və ya məktəb administratoruna avtomatik bildiriş göndərmir və hadisə bileti yaratmır. Bu cavab insan müdaxiləsinin baş verdiyi demək deyil. Məhsul, uşaq təhlükəsizliyi, məxfilik və hüquqi tərəflər təsdiqlənmiş proses müəyyən etməyənədək bunu avtomatik eskalasiya kimi təqdim etmək olmaz.
 - **CLARIFY məhduddur:** boş mətn policy funksiyasında CLARIFY alır, lakin API boş mesajı ayrıca giriş yoxlamasında rədd edir. Sorğunun semantik baxımdan qeyri-müəyyən olmasını deterministik gate hazırda müəyyən etmir; bunu tutor davranışı idarə edir.
-- **Tarixçə etibarlı mənbə deyil:** brauzerdən gələn söhbət tarixçəsi etibarsızdır. Hazırkı kod yalnız user rolundakı son mesajları ötürür və onları policy/moderation yoxlamasından keçirir; uzunmüddətli həll serverdə saxlanılan, istifadəçi və söhbətə bağlı səlahiyyət yoxlamasından keçən kanonik tarixçə olmalıdır.
+- **Tarixçə etibarlı mənbə deyil:** brauzerdən gələn söhbət tarixçəsi etibarsızdır. Hazırkı kod yalnız user rolundakı son mesajları yoxlayır; policy qaydasını pozan mesaj sorğunu dayandırır, moderasiyadan keçməyən köhnə mesaj isə cari dərs sorğusunu bloklamadan model kontekstindən çıxarılır. Uzunmüddətli həll serverdə saxlanılan, istifadəçi və söhbətə bağlı səlahiyyət yoxlamasından keçən kanonik tarixçə olmalıdır.
 - **Dil əhatəsi məhduddur:** regex qaydaları əsasən Azərbaycan və ingilis dilində seçilmiş nümunələri tutur. Sinonimlər, yazı səhvləri, transliterasiya, kodlaşdırılmış və dolayı hücumlar üçün tam əhatə iddiası yoxdur.
 
 Bu qanunnamənin versiyası dəyişəndə müvafiq testlər də eyni PR-da yenilənməlidir. Böyük davranış dəyişikliyi ayrıca, kiçik PR olmalıdır.
@@ -71,6 +71,6 @@ Bu qanunnamənin versiyası dəyişəndə müvafiq testlər də eyni PR-da yenil
 
 ### Tarixçə və yaddaş üzrə eskalasiya sərhədi
 
-- Cari mesajda yüksək riskli özünə-zərər siqnalı aşkar edilərsə, model çağırışı dayandırılır və şagirdə təhlükəsiz dəstək barədə ümumi yönləndirmə göstərilir.
+- Cari mesajda yüksək riskli özünə-zərər siqnalı aşkar edilərsə, model çağırışı dayandırılır və şagirdə təhlükəsiz dəstək barədə ümumi yönləndirmə göstərilir. Tarixçə və profil kontekstində moderasiyadan keçməyən mətn modelə ötürülmür, lakin cari sorğunu öz-özünə bloklamır.
 - Əvvəlki söhbət mesajı, mövzu etiketi və ya şagirdin maraq sahəsi prompt-injection və qadağan olunmuş sorğu qaydaları ilə yoxlanıla bilər; lakin orada keçmişdə qeyd olunmuş özünə-zərər ifadəsi təkbaşına cari dərs sorğusunu ESCALATE etməməlidir.
 - Bu sərhəd riskin klinik qiymətləndirilməsi deyil. Cari mesajdakı ifadələrin konteksti, sitat və maarifləndirici istifadə kimi hallar əlavə moderasiya və red-team testləri tələb edir.
