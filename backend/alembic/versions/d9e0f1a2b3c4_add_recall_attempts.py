@@ -38,7 +38,6 @@ def upgrade() -> None:
             server_default=sa.text("0"),
             nullable=False,
         ),
-        sa.Column("verified_correct", sa.Boolean(), nullable=True),
         sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("due_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column(
@@ -52,16 +51,24 @@ def upgrade() -> None:
             name="ck_rahat_ai_recall_topic_non_empty",
         ),
         sa.CheckConstraint(
+            "length(trim(subject_code)) > 0",
+            name="ck_rahat_ai_recall_subject_non_empty",
+        ),
+        sa.CheckConstraint(
             "rating IN ('again', 'hard', 'good', 'easy')",
             name="ck_rahat_ai_recall_rating",
         ),
         sa.CheckConstraint(
-            "interval_days > 0",
-            name="ck_rahat_ai_recall_interval_positive",
+            "interval_days BETWEEN 1 AND 3650",
+            name="ck_rahat_ai_recall_interval_bounds",
         ),
         sa.CheckConstraint(
-            "consecutive_successes >= 0",
-            name="ck_rahat_ai_recall_successes_non_negative",
+            "consecutive_successes BETWEEN 0 AND 10000",
+            name="ck_rahat_ai_recall_successes_bounds",
+        ),
+        sa.CheckConstraint(
+            "due_at >= reviewed_at",
+            name="ck_rahat_ai_recall_due_after_review",
         ),
         sa.ForeignKeyConstraint(
             ["learner_id"], ["users.id"], ondelete="CASCADE"
