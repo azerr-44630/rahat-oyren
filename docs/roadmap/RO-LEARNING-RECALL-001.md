@@ -13,7 +13,8 @@
 - `RecallRating`: `again`, `hard`, `good`, `easy` qiymətləndirmələri.
 - Əvvəlki intervala əsaslanan deterministik növbəti təkrar vaxtı.
 - Uğursuz xatırlamada uğur ardıcıllığının sıfırlanması.
-- Saat qurşağı olmayan tarixlərin və mənfi interval/ardıcıllıq dəyərlərinin rəddi.
+- Saat qurşağı olmayan tarixlərin və etibarsız interval/ardıcıllıq dəyərlərinin rəddi.
+- Təkrar intervalının maksimum 3650 günlə məhdudlaşdırılması; uğur sayğacının 10000-də doyurulması.
 - Provider-dən və AI modelindən asılı olmayan saf domen funksiyası.
 
 ## İlkin interval qaydası
@@ -25,7 +26,7 @@
 | Good | 2 gün | əvvəlki interval × 2 |
 | Easy | 4 gün | əvvəlki interval × 2.5 |
 
-Bunlar elmi cəhətdən universal optimal intervallar deyil; sınaq üçün başlanğıc heuristikadır. Pilot nəticələrinə əsasən müəllim rəyi və real xatırlama göstəriciləri ilə kalibrasiya edilməlidir.
+Bunlar elmi cəhətdən universal optimal intervallar deyil; sınaq üçün başlanğıc heuristikadır. Pilot nəticələrinə əsasən müəllim rəyi və real xatırlama göstəriciləri ilə kalibrasiya edilməlidir. 3650 günlük limit texniki qoruyucu həddir, pedaqoji tövsiyə deyil.
 
 ## Qəti məhdudiyyətlər
 
@@ -51,6 +52,7 @@ Bu dəyişiklik hələ tam təkrar modulu deyil:
 
 - Təkrar planı eyni girişlə həmişə eyni nəticəni verir.
 - Vaxt hesablaması timezone-aware olur.
+- Interval və ardıcıllıq dəyərləri müəyyən edilmiş sərhədlər daxilində qalır.
 - Şagird yalnız öz təkrar qeydlərinə çıxış əldə edir; müəllim yalnız səlahiyyətli sinif/təşkilat məlumatını görür.
 - Özünüqiymətləndirmə mənimsəmə statusunu təkbaşına dəyişmir.
 - Testlər uğurlu, uğursuz, gecikmiş və təkrar cəhd ssenarilərini əhatə edir.
