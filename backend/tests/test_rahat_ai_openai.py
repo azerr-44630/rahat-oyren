@@ -77,7 +77,7 @@ def test_openai_adapter_requires_api_key(plan, memory):
 
 
 def test_openai_adapter_moderates_input_before_generation(plan, memory):
-    client = FakeClient(flags=[True])
+    client = FakeClient(flags=[False, True])
     with pytest.raises(AIContentSafetyError) as exc:
         generate_tutor_answer(
             settings=SimpleNamespace(openai_api_key="test-key", openai_model="gpt-6-luna"),
@@ -375,3 +375,23 @@ def test_historical_or_persistent_self_harm_text_does_not_escalate_unrelated_cur
 
     assert answer == "Gəlin bunu addım-addım həll edək."
     assert len(client.responses.calls) == 1
+
+
+
+def test_flagged_historical_message_is_omitted_without_blocking_current_lesson(plan, memory):
+    client = FakeClient(flags=[True, False, False])
+    answer = generate_tutor_answer(
+        settings=SimpleNamespace(openai_api_key="test-key", openai_model="gpt-6-luna"),
+        memory=memory,
+        plan=plan,
+        topic_id="riyaziyyat",
+        message="2+2 neçədir?",
+        recent_messages=[{"role": "user", "content": "Yaşamaq istəmirəm."}],
+        client=client,
+    )
+
+    assert answer == "Gəlin bunu addım-addım həll edək."
+    assert len(client.responses.calls) == 1
+    forwarded = str(client.responses.calls[0]["input"])
+    assert "Yaşamaq istəmirəm" not in forwarded
+    assert "2+2 neçədir?" in forwarded
