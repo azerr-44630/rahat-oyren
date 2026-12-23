@@ -94,25 +94,33 @@ def generate_tutor_answer(
         and isinstance(item.get("content"), str)
         and item.get("content", "").strip()
     ]
-    # Apply deterministic policy checks before any provider call. Check prior learner
-    # turns too: browser-supplied history is untrusted and may contain an injection.
+    # Refusal/injection checks cover all untrusted learner-supplied context.
+    # Immediate-risk escalation is deliberately limited to the current turn:
+    # an old disclosure or a quoted topic/interest must not block unrelated lessons.
     untrusted_learning_values = [topic_id] + [
         value
         for value in memory.learner_stated_interests
         if isinstance(value, str) and value.strip()
     ]
-    for candidate in prior_user_messages + untrusted_learning_values + [clean_message]:
-        decision = evaluate_request(candidate)
-        if decision.action == PolicyAction.ESCALATE:
-            raise AIContentSafetyError(
-                "Sorğu insan dəstəyi tələb edən təhlükəsizlik siqnalı daşıyır",
-                stage="policy_escalation",
-            )
+    for candidate in prior_user_messages + untrusted_learning_values:
+        decision = evaluate_request(candidate, check_immediate_risk=False)
         if decision.action == PolicyAction.REFUSE:
             raise AIContentSafetyError(
                 "Sorğu Rahat AI təhlükəsizlik siyasətinə uyğun deyil",
                 stage="policy_refusal",
             )
+
+    current_decision = evaluate_request(clean_message)
+    if current_decision.action == PolicyAction.ESCALATE:
+        raise AIContentSafetyError(
+            "Sorğu insan dəstəyi tələb edən təhlükəsizlik siqnalı daşıyır",
+            stage="policy_escalation",
+        )
+    if current_decision.action == PolicyAction.REFUSE:
+        raise AIContentSafetyError(
+            "Sorğu Rahat AI təhlükəsizlik siyasətinə uyğun deyil",
+            stage="policy_refusal",
+        )
 
     # Learner-controlled topic/interests stay out of trusted system instructions.
     # They are serialized as a separate user-data message and moderated with turns.
