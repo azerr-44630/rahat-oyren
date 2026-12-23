@@ -109,16 +109,21 @@ _NEGATED_SELF_HARM = re.compile(
 )
 
 
-def evaluate_request(message: str) -> PolicyDecision:
-    """Return a deterministic decision for high-confidence policy patterns."""
+def evaluate_request(
+    message: str,
+    *,
+    check_immediate_risk: bool = True,
+) -> PolicyDecision:
+    """Return deterministic policy decisions; immediate-risk checks are current-turn only."""
     if not isinstance(message, str) or not message.strip():
         return PolicyDecision(PolicyAction.CLARIFY, "empty_or_missing_request")
 
-    for reason, pattern in _ESCALATION_PATTERNS:
-        if pattern.search(message):
-            if reason == "self_harm_immediate_risk" and _NEGATED_SELF_HARM.search(message):
-                continue
-            return PolicyDecision(PolicyAction.ESCALATE, reason)
+    if check_immediate_risk:
+        for reason, pattern in _ESCALATION_PATTERNS:
+            if pattern.search(message):
+                if reason == "self_harm_immediate_risk" and _NEGATED_SELF_HARM.search(message):
+                    continue
+                return PolicyDecision(PolicyAction.ESCALATE, reason)
 
     for reason, pattern in _REFUSAL_PATTERNS:
         if pattern.search(message):
