@@ -31,8 +31,8 @@ class AIContentSafetyError(RuntimeError):
         self.stage = stage
 
 
-def _is_flagged(client: Any, text: str | list[str]) -> bool:
-    """Moderate every supplied text independently; never truncate away a later turn."""
+def _moderation_flags(client: Any, text: str | list[str]) -> list[bool]:
+    """Moderate every supplied text independently; preserve one result per input."""
     values = [text] if isinstance(text, str) else text
     bounded_values = [
         value[:4000]
@@ -52,7 +52,12 @@ def _is_flagged(client: Any, text: str | list[str]) -> bool:
     results = getattr(result, "results", None)
     if not results or len(results) != len(bounded_values):
         raise AIProviderError("Moderasiya xidməti bütün mətnlər üçün nəticə qaytarmadı")
-    return any(bool(getattr(item, "flagged", False)) for item in results)
+    return [bool(getattr(item, "flagged", False)) for item in results]
+
+
+def _is_flagged(client: Any, text: str | list[str]) -> bool:
+    """Return whether any supplied text is flagged (used for generated output)."""
+    return any(_moderation_flags(client, text))
 
 
 def generate_tutor_answer(
@@ -128,13 +133,29 @@ def generate_tutor_answer(
     moderated_inputs = prior_user_messages + [untrusted_context, clean_message]
 
     try:
-        if _is_flagged(client, moderated_inputs):
-            raise AIContentSafetyError("Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi", stage="input")
+        moderation_flags = _moderation_flags(client, moderated_inputs)
+        history_flags = moderation_flags[:len(prior_user_messages)]
+        context_flagged = moderation_flags[-2]
+        current_message_flagged = moderation_flags[-1]
+        if current_message_flagged:
+            raise AIContentSafetyError(
+                "Cari mesaj təhlükəsizlik yoxlamasından keçmədi",
+                stage="input",
+            )
 
-        input_messages = [{"role": "user", "content": untrusted_context}]
+        # A flagged old turn or learner-controlled profile value is withheld rather
+        # than allowed to block an unrelated, safe current lesson request.
+        safe_prior_messages = [
+            content
+            for content, flagged in zip(prior_user_messages, history_flags)
+            if not flagged
+        ]
+        input_messages = []
+        if not context_flagged:
+            input_messages.append({"role": "user", "content": untrusted_context})
         input_messages.extend(
             {"role": "user", "content": content}
-            for content in prior_user_messages
+            for content in safe_prior_messages
         )
         input_messages.append({"role": "user", "content": clean_message})
 
