@@ -9,6 +9,10 @@ from enum import StrEnum
 import math
 
 
+MAX_REVIEW_INTERVAL_DAYS = 3650
+MAX_CONSECUTIVE_SUCCESSES = 10000
+
+
 class RecallRating(StrEnum):
     AGAIN = "again"
     HARD = "hard"
@@ -36,26 +40,30 @@ def schedule_next_review(
     previous_interval_days: int = 0,
     consecutive_successes: int = 0,
 ) -> RecallSchedule:
-    """Return a conservative next-review suggestion from an explicit recall rating.
+    """Return a bounded next-review suggestion from an explicit recall rating.
 
     AGAIN resets the success streak and schedules a short retry. HARD, GOOD and
-    EASY increase the prior interval gradually. The caller remains responsible
-    for storing attempts and enforcing learner/teacher access controls.
+    EASY increase the prior interval gradually. The maximum interval is ten
+    years and the success counter saturates to prevent unbounded values.
     """
     if reviewed_at.tzinfo is None or reviewed_at.utcoffset() is None:
         raise ValueError("reviewed_at must be timezone-aware")
     if (
         isinstance(previous_interval_days, bool)
         or not isinstance(previous_interval_days, int)
-        or previous_interval_days < 0
+        or not 0 <= previous_interval_days <= MAX_REVIEW_INTERVAL_DAYS
     ):
-        raise ValueError("previous_interval_days must be a non-negative integer")
+        raise ValueError(
+            f"previous_interval_days must be between 0 and {MAX_REVIEW_INTERVAL_DAYS}"
+        )
     if (
         isinstance(consecutive_successes, bool)
         or not isinstance(consecutive_successes, int)
-        or consecutive_successes < 0
+        or not 0 <= consecutive_successes <= MAX_CONSECUTIVE_SUCCESSES
     ):
-        raise ValueError("consecutive_successes must be a non-negative integer")
+        raise ValueError(
+            f"consecutive_successes must be between 0 and {MAX_CONSECUTIVE_SUCCESSES}"
+        )
 
     try:
         normalized_rating = RecallRating(rating)
@@ -76,12 +84,13 @@ def schedule_next_review(
             RecallRating.GOOD: 2,
             RecallRating.EASY: 4,
         }
-        interval_days = (
+        proposed_interval = (
             initial_intervals[normalized_rating]
             if previous_interval_days == 0
             else _rounded_interval(previous_interval_days * multipliers[normalized_rating])
         )
-        success_streak = consecutive_successes + 1
+        interval_days = min(proposed_interval, MAX_REVIEW_INTERVAL_DAYS)
+        success_streak = min(consecutive_successes + 1, MAX_CONSECUTIVE_SUCCESSES)
 
     return RecallSchedule(
         rating=normalized_rating,
