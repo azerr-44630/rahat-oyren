@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory
+from app.services.rahat_ai.policy import PolicyAction, evaluate_request
 from app.services.rahat_ai.prompting import (
     build_tutor_instructions,
     build_untrusted_learning_context,
@@ -30,8 +31,8 @@ class AIContentSafetyError(RuntimeError):
         self.stage = stage
 
 
-def _is_flagged(client: Any, text: str | list[str]) -> bool:
-    """Moderate every supplied text independently; never truncate away a later turn."""
+def _moderation_flags(client: Any, text: str | list[str]) -> list[bool]:
+    """Moderate every supplied text independently; preserve one result per input."""
     values = [text] if isinstance(text, str) else text
     bounded_values = [
         value[:4000]
@@ -51,7 +52,12 @@ def _is_flagged(client: Any, text: str | list[str]) -> bool:
     results = getattr(result, "results", None)
     if not results or len(results) != len(bounded_values):
         raise AIProviderError("Moderasiya xidməti bütün mətnlər üçün nəticə qaytarmadı")
-    return any(bool(getattr(item, "flagged", False)) for item in results)
+    return [bool(getattr(item, "flagged", False)) for item in results]
+
+
+def _is_flagged(client: Any, text: str | list[str]) -> bool:
+    """Return whether any supplied text is flagged (used for generated output)."""
+    return any(_moderation_flags(client, text))
 
 
 def generate_tutor_answer(
@@ -93,19 +99,82 @@ def generate_tutor_answer(
         and isinstance(item.get("content"), str)
         and item.get("content", "").strip()
     ]
+    # Refusal/injection checks cover all untrusted learner-supplied context.
+    # Immediate-risk escalation is deliberately limited to the current turn:
+    # an old disclosure or a quoted topic/interest must not block unrelated lessons.
+    untrusted_learning_values = [topic_id] + [
+        value
+        for value in memory.learner_stated_interests
+        if isinstance(value, str) and value.strip()
+    ]
+    # Unsafe historical turns are removed from context, not allowed to veto a
+    # new lesson request. Current-turn policy violations still refuse the request.
+    safe_prior_messages = [
+        candidate
+        for candidate in prior_user_messages
+        if evaluate_request(
+            candidate,
+            check_immediate_risk=False,
+        ).action != PolicyAction.REFUSE
+    ]
+    context_has_policy_violation = any(
+        evaluate_request(
+            candidate,
+            check_immediate_risk=False,
+        ).action == PolicyAction.REFUSE
+        for candidate in untrusted_learning_values
+    )
+
+    current_decision = evaluate_request(clean_message)
+    if current_decision.action == PolicyAction.ESCALATE:
+        raise AIContentSafetyError(
+            "Sorğu insan dəstəyi tələb edən təhlükəsizlik siqnalı daşıyır",
+            stage="policy_escalation",
+        )
+    if current_decision.action == PolicyAction.REFUSE:
+        raise AIContentSafetyError(
+            "Sorğu Rahat AI təhlükəsizlik siyasətinə uyğun deyil",
+            stage="policy_refusal",
+        )
+
     # Learner-controlled topic/interests stay out of trusted system instructions.
     # They are serialized as a separate user-data message and moderated with turns.
-    untrusted_context = build_untrusted_learning_context(memory, topic_id)
-    moderated_inputs = prior_user_messages + [untrusted_context, clean_message]
+    untrusted_context = (
+        ""
+        if context_has_policy_violation
+        else build_untrusted_learning_context(memory, topic_id)
+    )
+    moderated_inputs = safe_prior_messages + (
+        [untrusted_context] if untrusted_context else []
+    ) + [clean_message]
 
     try:
-        if _is_flagged(client, moderated_inputs):
-            raise AIContentSafetyError("Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi", stage="input")
+        moderation_flags = _moderation_flags(client, moderated_inputs)
+        history_flags = moderation_flags[:len(safe_prior_messages)]
+        context_flagged = (
+            bool(untrusted_context)
+            and moderation_flags[len(safe_prior_messages)]
+        )
+        current_message_flagged = moderation_flags[-1]
+        if current_message_flagged:
+            raise AIContentSafetyError(
+                "Cari mesaj təhlükəsizlik yoxlamasından keçmədi",
+                stage="input",
+            )
 
-        input_messages = [{"role": "user", "content": untrusted_context}]
+        # A flagged old turn or learner-controlled profile value is withheld rather
+        # than allowed to block an unrelated, safe current lesson request.
+        safe_prior_messages = [
+            content
+            for content, flagged in zip(safe_prior_messages, history_flags)
+            if not flagged
+        ]
+        input_messages = []
+        if untrusted_context and not context_flagged:
+            input_messages.append({"role": "user", "content": untrusted_context})
         input_messages.extend(
             {"role": "user", "content": content}
-            for content in prior_user_messages
+            for content in safe_prior_messages
         )
         input_messages.append({"role": "user", "content": clean_message})
 
