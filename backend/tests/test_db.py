@@ -68,5 +68,23 @@ def test_metadata_registers_initial_tables():
         "rahat_ai_learning_events",
         "rahat_ai_quality_records",
         "rahat_ai_usage_counters",
+        "rahat_ai_recall_attempts",
     }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
+
+
+def test_recall_attempt_metadata_has_minimal_non_answer_fields_and_db_bounds():
+    recall_table = Base.metadata.tables["rahat_ai_recall_attempts"]
+    assert {
+        "learner_id", "subject_code", "topic_code", "rating",
+        "interval_days", "consecutive_successes", "reviewed_at", "due_at",
+    }.issubset(set(recall_table.columns.keys()))
+    assert "verified_correct" not in recall_table.columns
+    assert "raw_answer" not in recall_table.columns
+    assert "answer_text" not in recall_table.columns
+
+    constraints = {constraint.name for constraint in recall_table.constraints}
+    assert "ck_rahat_ai_recall_subject_non_empty" in constraints
+    assert "ck_rahat_ai_recall_interval_bounds" in constraints
+    assert "ck_rahat_ai_recall_successes_bounds" in constraints
+    assert "ck_rahat_ai_recall_due_after_review" in constraints

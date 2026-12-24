@@ -638,3 +638,72 @@ class RahatAIUsageCounter(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class RahatAIRecallAttempt(Base):
+    """Append-only learner recall attempt and its resulting review schedule.
+
+    Raw answers are deliberately not stored here. Self-reported ratings are
+    distinct from server-verified correctness.
+    """
+
+    __tablename__ = "rahat_ai_recall_attempts"
+    __table_args__ = (
+        CheckConstraint(
+            "length(trim(topic_code)) > 0",
+            name="ck_rahat_ai_recall_topic_non_empty",
+        ),
+        CheckConstraint(
+            "length(trim(subject_code)) > 0",
+            name="ck_rahat_ai_recall_subject_non_empty",
+        ),
+        CheckConstraint(
+            "rating IN ('again', 'hard', 'good', 'easy')",
+            name="ck_rahat_ai_recall_rating",
+        ),
+        CheckConstraint(
+            "interval_days BETWEEN 1 AND 3650",
+            name="ck_rahat_ai_recall_interval_bounds",
+        ),
+        CheckConstraint(
+            "consecutive_successes BETWEEN 0 AND 10000",
+            name="ck_rahat_ai_recall_successes_bounds",
+        ),
+        CheckConstraint(
+            "due_at >= reviewed_at",
+            name="ck_rahat_ai_recall_due_after_review",
+        ),
+        Index(
+            "ix_rahat_ai_recall_learner_due",
+            "learner_id",
+            "due_at",
+        ),
+        Index(
+            "ix_rahat_ai_recall_learner_topic_reviewed",
+            "learner_id",
+            "topic_code",
+            "reviewed_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    topic_code: Mapped[str] = mapped_column(String(120), nullable=False)
+    subject_code: Mapped[str] = mapped_column(
+        String(50), default="az-math", server_default="az-math", nullable=False
+    )
+    source_assignment_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("assignments.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    rating: Mapped[str] = mapped_column(String(16), nullable=False)
+    interval_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    consecutive_successes: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0"), nullable=False
+    )
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

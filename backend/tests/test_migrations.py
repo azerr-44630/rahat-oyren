@@ -28,6 +28,7 @@ EXPECTED_TABLES = {
     "rahat_ai_usage_counters",
     "auth_rate_limit_buckets",
     "question_bank_items",
+    "rahat_ai_recall_attempts",
 }
 
 
@@ -127,6 +128,21 @@ def test_alembic_upgrade_and_downgrade_cycle(
         assert EXPECTED_TABLES.issubset(tables_after_upgrade)
         user_columns = {column["name"] for column in inspector.get_columns("users")}
         assert "auth_version" in user_columns
+
+        recall_columns = {
+            column["name"] for column in inspector.get_columns("rahat_ai_recall_attempts")
+        }
+        assert "verified_correct" not in recall_columns
+        recall_checks = {
+            item["name"]
+            for item in inspector.get_check_constraints("rahat_ai_recall_attempts")
+        }
+        assert {
+            "ck_rahat_ai_recall_subject_non_empty",
+            "ck_rahat_ai_recall_interval_bounds",
+            "ck_rahat_ai_recall_successes_bounds",
+            "ck_rahat_ai_recall_due_after_review",
+        }.issubset(recall_checks)
 
         downgrade_res = _run_alembic(
             ["downgrade", "base"],
