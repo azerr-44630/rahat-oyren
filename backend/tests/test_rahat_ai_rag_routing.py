@@ -12,7 +12,7 @@ from app.services.rahat_ai.corpus import (
     export_verified_jsonl,
 )
 from app.services.rahat_ai.learning_engine import EvidenceStatus, estimate_posterior
-from app.services.rahat_ai.retrieval import RetrievedEvidence, VerifiedRAGIndex
+from app.services.rahat_ai.retrieval import RetrievedEvidence, VerifiedRAGIndex, _tokens
 from app.services.rahat_ai.routing import (
     _exact_match_evidence,
     generate_routed_tutor_answer,
@@ -205,3 +205,7 @@ def test_local_model_never_runs_without_calibrated_answer_validator():
     )
     assert result.route == "fallback"
     assert result.fallback_reason == "answer_validator_not_calibrated"
+
+
+def test_rag_tokenizer_preserves_math_numbers_and_variables():
+    assert _tokens("1/2 + 1/3 = x") == ["1", "2", "1", "3", "x"]
