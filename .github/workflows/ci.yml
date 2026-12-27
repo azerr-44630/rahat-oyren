@@ -87,7 +87,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements.txt
           python -m pip install -r training/requirements.txt
-          python -m pip install -r training/model-requirements.txt
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r training/model-requirements.txt
 
       - name: Compile training utilities
         run: python -m compileall -q training
