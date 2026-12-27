@@ -77,6 +77,7 @@ def _export(tmp_path):
 def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_path):
     dataset = _export(tmp_path)
     index = VerifiedRAGIndex.from_verified_export(dataset)
+    assert VerifiedRAGIndex.from_verified_export(dataset) is index
     results = index.retrieve("kəsrləri toplayırıq məxrəclər surətləri", top_k=5)
 
     assert len(results) == 1
