@@ -25,15 +25,6 @@ from app.services.rahat_ai.corpus import (
 )
 
 
-PROVENANCE_FIELDS = (
-    "provider",
-    "model",
-    "model_version",
-    "generation_id",
-    "generated_at",
-    "prompt_template_sha256",
-    "license_evidence_reference",
-)
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -191,7 +182,8 @@ def apply_rule_audit(
             value = provenance.get(field)
             if not isinstance(value, str) or not value.strip():
                 issues.append(f"missing_teacher_llm_{field}")
-        if not provenance.get("license_evidence_reference"):
+        license_evidence = provenance.get("license_evidence_reference")
+        if not isinstance(license_evidence, str) or not license_evidence.strip():
             issues.append("missing_license_evidence_reference")
         if not isinstance(provenance.get("prompt_template_sha256"), str) or not SHA256_PATTERN.fullmatch(
             provenance.get("prompt_template_sha256", "")
@@ -324,6 +316,11 @@ def apply_human_review(
             or license_history[-1] != license_review
             or not isinstance(provenance, dict)
             or license_review.get("evidence_reference") != provenance.get("license_evidence_reference")
+            or not isinstance(license_review.get("reviewer"), str)
+            or not license_review.get("reviewer").strip()
+            or not isinstance(license_review.get("audit_reference"), str)
+            or not license_review.get("audit_reference").strip()
+            or not _aware_timestamp(license_review.get("audited_at"), "license_review.audited_at")
         ):
             raise TeacherCollectionError("verified üçün ayrıca təsdiqlənmiş lisenziya auditi tələb olunur")
         rule_history = record.metadata.get("rule_audit_history")
