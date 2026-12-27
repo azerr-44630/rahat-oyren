@@ -8,6 +8,7 @@ import hashlib
 import json
 
 from app.services.rahat_ai.corpus import CorpusRecord, manifest_path_for, read_jsonl, verify_export
+from training.rahat_ai.text_format import format_training_text
 
 
 class EncodingLike(Protocol):
@@ -93,8 +94,7 @@ def measure_records(
     record_count = 0
 
     for record in records:
-        pieces = [piece for piece in (record.context, record.prompt, record.target) if piece]
-        text = "\n".join(pieces)
+        text = format_training_text(record.prompt, record.target, record.context)
         ids = list(tokenizer.encode(text).ids)
         length = len(ids)
         unknown_count = sum(token_id == unknown_id for token_id in ids) if unknown_id is not None else 0

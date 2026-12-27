@@ -10,6 +10,7 @@ import tempfile
 from typing import Iterator
 
 from app.services.rahat_ai.corpus import manifest_path_for, read_jsonl, verify_export
+from training.rahat_ai.text_format import format_training_text
 
 
 SPECIAL_TOKENS = ("[PAD]", "[UNK]", "[BOS]", "[EOS]")
@@ -31,8 +32,7 @@ def _training_texts(dataset_path: Path, count: dict[str, int]) -> Iterator[str]:
     for record in read_jsonl(dataset_path):
         if record.split != "train":
             continue
-        pieces = [piece for piece in (record.context, record.prompt, record.target) if piece]
-        text = "\n".join(pieces)
+        text = format_training_text(record.prompt, record.target, record.context)
         if text.strip():
             count["records"] += 1
             yield text
