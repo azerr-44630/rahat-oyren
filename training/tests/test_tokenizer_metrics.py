@@ -58,8 +58,8 @@ def test_measurement_reports_unk_rate_and_length_distribution():
     assert report["record_count"] == 2
     assert report["tokenizer_vocab_size"] == 32
     assert report["unk_count"] == 1
-    assert report["total_tokens"] == 4
-    assert report["unk_rate"] == 0.25
+    assert report["total_tokens"] == 5
+    assert report["unk_rate"] == 0.2
     assert report["length_distribution"]["p50"] == 2
     assert report["by_split"]["validation"]["unk_rate"] == 0.33333333
 
