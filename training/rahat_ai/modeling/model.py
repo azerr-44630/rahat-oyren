@@ -109,7 +109,7 @@ class TinyCausalLM(nn.Module):
     def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
         if input_ids.ndim != 2:
             raise ValueError("input_ids [batch, sequence] ölçülü tensor olmalıdır")
-        batch_size, sequence_length = input_ids.shape
+        sequence_length = input_ids.shape[1]
         if sequence_length <= 0 or sequence_length > self.config.max_seq_len:
             raise ValueError("sequence length model context limitini aşır")
         positions = torch.arange(sequence_length, device=input_ids.device).unsqueeze(0)
