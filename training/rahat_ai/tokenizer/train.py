@@ -10,7 +10,7 @@ import tempfile
 from typing import Iterator
 
 from app.services.rahat_ai.corpus import manifest_path_for, read_jsonl, verify_export
-from training.rahat_ai.text_format import format_training_text
+from app.services.rahat_ai.text_format import format_training_text
 
 
 SPECIAL_TOKENS = ("[PAD]", "[UNK]", "[BOS]", "[EOS]")
