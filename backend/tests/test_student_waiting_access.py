@@ -6,7 +6,7 @@ from app.config import Settings
 from app.db import Base
 from app.deps import hash_password
 from app.main import create_app
-from app.models import User
+from app.models import RahatAIQualityRecord, User
 from app.services.rahat_ai.retrieval import RetrievedEvidence
 from app.services.rahat_ai.routing import RoutedAnswer
 import app.models  # noqa: F401
@@ -133,6 +133,14 @@ def test_student_without_school_membership_can_use_chat_route_with_stubbed_provi
         )
         assert feedback.status_code == 200
         assert feedback.json()["review_status"] == "pending_review"
+        with Session(app.state.db_engine) as audit_db:
+            feedback_record = audit_db.get(
+                RahatAIQualityRecord,
+                uuid.UUID(request_id),
+            )
+            assert "feedback_pending_review" in feedback_record.event_codes
+            assert "feedback_rating:incorrect" in feedback_record.event_codes
+            assert "knowledge_status:disputed" in feedback_record.event_codes
 
         duplicate_feedback = client.post(
             "/api/v1/ai/chat/feedback",
