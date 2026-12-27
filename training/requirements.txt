@@ -1,0 +1,2 @@
+# Optional offline tokenizer tooling; not installed in the FastAPI runtime.
+tokenizers>=0.21,<1.0
