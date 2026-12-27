@@ -120,5 +120,23 @@ def test_student_without_school_membership_can_use_chat_route_with_stubbed_provi
         )
         assert chat.status_code == 200
         assert chat.json()["answer"] == "Gəlin vurma cədvəlini addım-addım öyrənək."
+        assert chat.json()["route"] == "fallback"
+        assert chat.json()["sources"] == []
+        request_id = chat.json()["request_id"]
+
+        feedback = client.post(
+            "/api/v1/ai/chat/feedback",
+            headers=headers,
+            json={"request_id": request_id, "rating": "incorrect"},
+        )
+        assert feedback.status_code == 200
+        assert feedback.json()["review_status"] == "pending_review"
+
+        duplicate_feedback = client.post(
+            "/api/v1/ai/chat/feedback",
+            headers=headers,
+            json={"request_id": request_id, "rating": "correct"},
+        )
+        assert duplicate_feedback.status_code == 409
 
     app.state.db_engine.dispose()
