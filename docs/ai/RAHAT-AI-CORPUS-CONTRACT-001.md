@@ -83,3 +83,28 @@ later stages.
 
 Audit manifest generation, export gate, tokenizer training/metrics,
 unk_rate/truncation measurements, and model training remain out of scope.
+
+
+## Minimal JSONL example
+
+```json
+{
+  "record_id": "az-math-001",
+  "prompt": "2 + 2 neçədir?",
+  "target": "4",
+  "source_id": "verified-source-id",
+  "topic_id": "arithmetic",
+  "lesson_id": "addition-01",
+  "group_id": "addition-lesson-01",
+  "split": "train",
+  "source_type": "human",
+  "license": {"spdx_id": "CC-BY-4.0", "version": "4.0"},
+  "review": {"status": "pending_review"},
+  "language": "az",
+  "metadata": {}
+}
+```
+
+The example is an ingestion shape only, not a claim that the placeholder source
+or lesson content has been licensed or approved. The validator's report must be
+valid before a later export gate can consider any record.
