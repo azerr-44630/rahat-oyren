@@ -19,6 +19,9 @@ from app.models import (
 from app.schemas import (
     RahatAIChatRequest,
     RahatAIChatResponse,
+    RahatAIFeedbackRequest,
+    RahatAIFeedbackResponse,
+    RahatAISourceRead,
     RahatAILearningSignalCreate,
     RahatAIMemoryUpdate,
     RahatAIPlanRequest,
@@ -34,6 +37,7 @@ from app.services.rahat_ai.openai_service import (
 )
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
+from app.services.rahat_ai.routing import generate_routed_tutor_answer
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.storage import domain_to_memory_record, memory_record_to_domain
@@ -285,27 +289,33 @@ def chat_with_rahat_ai(
 
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
     _consume_daily_quota(db, current_user, getattr(settings, "ai_daily_request_limit", 25))
+    request_id = uuid.uuid4()
     try:
-        answer = generate_tutor_answer(
+        routed = generate_routed_tutor_answer(
             settings=settings,
             memory=memory,
             plan=plan,
             topic_id=topic_id,
             message=payload.message,
             recent_messages=[item.model_dump() for item in payload.recent_messages],
+            fallback_generator=generate_tutor_answer,
         )
     except AIConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except AIContentSafetyError as exc:
-        if exc.stage == "output":
-            quality = calculate_internal_score([QualityEvent.SAFETY_VIOLATION])
-            db.add(RahatAIQualityRecord(
-                learner_id=current_user.id,
-                score=quality.score,
-                event_codes=["generated_output_moderated"],
-                safety_violation=True,
-            ))
-            db.commit()
+        event_code = "generated_output_moderated" if exc.stage == "output" else "learner_input_moderated"
+        safety_violation = exc.stage == "output"
+        quality = calculate_internal_score(
+            [QualityEvent.SAFETY_VIOLATION] if safety_violation else []
+        )
+        db.add(RahatAIQualityRecord(
+            id=request_id,
+            learner_id=current_user.id,
+            score=quality.score,
+            event_codes=[event_code, "route_blocked"],
+            safety_violation=safety_violation,
+        ))
+        db.commit()
         answer = (
             "Bu mesaj üçün təhlükəsiz cavab hazırlaya bilmədim. "
             "Dərs sualını başqa cür ifadə edib yenidən sınaya bilərik. "
@@ -319,17 +329,42 @@ def chat_with_rahat_ai(
             use_humor=False,
             next_step="Mövzunu təhlükəsiz və dərsə uyğun formada yenidən ifadə et.",
             decision_map=decision_map,
+            request_id=request_id,
+            route="blocked",
+            fallback_reason=event_code,
         )
     except AIProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+    answer = routed.answer
     safety = check_message(answer)
+    route_name = routed.route
+    fallback_reason = routed.fallback_reason
+    sources = [
+        RahatAISourceRead(
+            record_id=item.record_id,
+            source_id=item.source_id,
+            source_reference=item.source_reference,
+            topic_id=item.topic_id,
+            lesson_id=item.lesson_id,
+            license_id=item.license_id,
+            license_version=item.license_version,
+            review_audit_reference=item.review_audit_reference,
+            reviewed_by=item.reviewed_by,
+            reviewed_at=item.reviewed_at,
+            retrieval_score=item.retrieval_score,
+        )
+        for item in routed.sources
+    ]
     if not safety.allowed:
         quality_events = [QualityEvent.SAFETY_VIOLATION]
         answer = (
             "Bu cavabı uyğun və hörmətli formada təqdim edə bilmədim. "
             "Gəlin mövzunu başqa, daha sadə nümunə ilə öyrənək."
         )
+        route_name = "blocked"
+        fallback_reason = "basic_safety_guard_rejected"
+        sources = []
     else:
         quality_events = [QualityEvent.RESPECTFUL_RESPONSE]
         if "previous_learning_record" in decision_map["evidence_codes"]:
@@ -340,10 +375,14 @@ def chat_with_rahat_ai(
     updated_memory = record_topic_discussed(memory, topic_id)
     domain_to_memory_record(updated_memory, record)
     quality = calculate_internal_score(quality_events)
+    audit_codes = list(routed.audit_codes)
+    if route_name == "blocked":
+        audit_codes.append("route_blocked")
     db.add(RahatAIQualityRecord(
+        id=request_id,
         learner_id=current_user.id,
         score=quality.score,
-        event_codes=[event.value for event in quality_events],
+        event_codes=[event.value for event in quality_events] + audit_codes,
         safety_violation=quality.safety_violation,
     ))
     db.commit()
@@ -353,9 +392,52 @@ def chat_with_rahat_ai(
         topic_id=topic_id,
         support_need=plan.support_need.value,
         explanation_style=plan.explanation_style,
-        use_humor=plan.use_humor,
+        use_humor=plan.use_humor if route_name != "blocked" else False,
         next_step=plan.next_step,
         decision_map=decision_map,
+        request_id=request_id,
+        route=route_name,
+        posterior=routed.posterior,
+        sources=sources,
+        fallback_reason=fallback_reason,
+    )
+
+
+@router.post("/chat/feedback", response_model=RahatAIFeedbackResponse)
+def submit_rahat_ai_feedback(
+    payload: RahatAIFeedbackRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Place learner feedback in pending_review; never send it directly to training."""
+    _require_student(current_user)
+    record = db.scalar(
+        select(RahatAIQualityRecord).where(
+            RahatAIQualityRecord.id == payload.request_id,
+            RahatAIQualityRecord.learner_id == current_user.id,
+        )
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="AI cavab qeydi tapılmadı")
+    codes = list(record.event_codes or [])
+    if "route_blocked" in codes or not any(
+        code in {"route_local", "route_fallback"} for code in codes
+    ):
+        raise HTTPException(status_code=409, detail="Bu cavab üçün rəy qəbul edilmir")
+    if "feedback_pending_review" in codes:
+        raise HTTPException(status_code=409, detail="Bu cavab üçün rəy artıq göndərilib")
+
+    codes.extend((
+        "feedback_pending_review",
+        f"feedback_rating:{payload.rating}",
+        f"feedback_submitted_at:{datetime.now(timezone.utc).isoformat()}",
+    ))
+    record.event_codes = codes
+    db.commit()
+    return RahatAIFeedbackResponse(
+        request_id=payload.request_id,
+        accepted=True,
+        review_status="pending_review",
     )
 
 
