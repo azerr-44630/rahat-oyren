@@ -165,17 +165,17 @@ def test_exact_match_validator_produces_evidence_only_for_target_spans():
     ) == []
 
 
-def test_correlated_retrieval_evidence_is_counted_once_by_group():
+def test_correlated_retrieval_evidence_is_counted_once_by_source():
     first = RetrievedEvidence(
-        record_id="r1", source_id="s1", topic_id="fractions", lesson_id="l1",
-        group_id="same-group", license_id="CC-BY-4.0", license_version="4.0",
+        record_id="r1", source_id="same-source", topic_id="fractions", lesson_id="l1",
+        group_id="group-1", license_id="CC-BY-4.0", license_version="4.0",
         review_audit_reference="a1", reviewed_by="teacher",
         reviewed_at="2026-12-27T12:00:00+04:00",
         prompt="Sual", target="Eyni cavab", context=None, retrieval_score=1.0,
     )
     second = RetrievedEvidence(
-        record_id="r2", source_id="s2", topic_id="fractions", lesson_id="l1",
-        group_id="same-group", license_id="CC-BY-4.0", license_version="4.0",
+        record_id="r2", source_id="same-source", topic_id="fractions", lesson_id="l1",
+        group_id="group-2", license_id="CC-BY-4.0", license_version="4.0",
         review_audit_reference="a2", reviewed_by="teacher",
         reviewed_at="2026-12-27T12:00:00+04:00",
         prompt="Başqa sual", target="Eyni cavab", context=None, retrieval_score=0.9,
