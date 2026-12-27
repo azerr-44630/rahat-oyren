@@ -8,7 +8,10 @@ topic/lesson/group IDs, license information, human review reference, and an
 optional source reference.
 
 The first implementation uses BM25 lexical retrieval to avoid adding an
-unreviewed embedding model or vector database dependency. Azerbaijani text is
+unreviewed embedding model or vector database dependency. The default index
+uses the `train` split only; validation and test records remain held out from
+retrieval as well as gradient updates. An explicit alternate split set is
+available only for controlled evaluation tooling. Azerbaijani text is
 NFC-normalized before tokenization; numeric and common algebra variable tokens
 are retained. Results are deduplicated by `group_id`, so multiple examples
 from the same lesson/source group are not treated as independent evidence.
