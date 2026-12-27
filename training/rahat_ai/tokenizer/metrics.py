@@ -8,7 +8,7 @@ import hashlib
 import json
 
 from app.services.rahat_ai.corpus import CorpusRecord, manifest_path_for, read_jsonl, verify_export
-from training.rahat_ai.text_format import format_training_text
+from app.services.rahat_ai.text_format import format_training_text
 
 
 class EncodingLike(Protocol):
