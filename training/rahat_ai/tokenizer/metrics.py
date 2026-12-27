@@ -7,7 +7,7 @@ from typing import Any, Iterable, Protocol
 import hashlib
 import json
 
-from app.services.rahat_ai.corpus import CorpusRecord, read_jsonl, verify_export
+from app.services.rahat_ai.corpus import CorpusRecord, manifest_path_for, read_jsonl, verify_export
 
 
 class EncodingLike(Protocol):
@@ -181,6 +181,7 @@ def measure_exported_corpus(
     report = measure_records(read_jsonl(dataset), tokenizer, max_tokens=max_tokens)
     report.update({
         "dataset_sha256": corpus_manifest.dataset_sha256,
+        "corpus_manifest_sha256": _sha256_file(manifest_path_for(dataset)),
         "corpus_schema_version": corpus_manifest.corpus_schema_version,
         "normalization_contract_version": corpus_manifest.normalization_contract_version,
         "tokenizer_sha256": _sha256_file(tokenizer_file),
