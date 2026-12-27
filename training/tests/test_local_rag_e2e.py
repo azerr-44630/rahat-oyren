@@ -122,7 +122,9 @@ def test_small_verified_corpus_runs_through_train_rag_probability_and_route(
     assert routed.evidence_ids == ("train-mul-1",)
     assert routed.sources[0].review_audit_reference == "review-train-mul-1"
     assert any(code.startswith("dataset_sha256:") for code in routed.audit_codes)
+    assert any(code.startswith("corpus_manifest_sha256:") for code in routed.audit_codes)
     assert any(code.startswith("tokenizer_sha256:") for code in routed.audit_codes)
+    assert any(code.startswith("tokenizer_manifest_sha256:") for code in routed.audit_codes)
     assert any(code.startswith("checkpoint_sha256:") for code in routed.audit_codes)
     assert any(code.startswith("candidate_sha256:") for code in routed.audit_codes)
     assert "knowledge_status:active" in routed.audit_codes
