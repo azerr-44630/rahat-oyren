@@ -151,6 +151,12 @@ def test_exact_match_validator_produces_evidence_only_for_target_spans():
         [retrieved],
         likelihood_ratio=100.0,
     ) == []
+    # A single generic trailing word is not enough to establish a grounded answer.
+    assert _exact_match_evidence(
+        "toplayırıq",
+        [retrieved],
+        likelihood_ratio=100.0,
+    ) == []
 
 
 def test_correlated_retrieval_evidence_is_counted_once_by_group():
