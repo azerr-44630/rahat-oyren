@@ -19,7 +19,7 @@ from torch.utils.data import DataLoader, Dataset
 
 from app.services.rahat_ai.corpus import manifest_path_for, read_jsonl, verify_export
 from training.rahat_ai.tokenizer.metrics import verify_tokenizer_artifact
-from training.rahat_ai.text_format import format_training_text
+from app.services.rahat_ai.text_format import format_training_text
 from .model import TinyCausalLM, TinyCausalLMConfig
 
 

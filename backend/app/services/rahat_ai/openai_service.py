@@ -54,6 +54,28 @@ def _is_flagged(client: Any, text: str | list[str]) -> bool:
     return any(bool(getattr(item, "flagged", False)) for item in results)
 
 
+def create_openai_client(settings: Any) -> Any:
+    """Create the shared moderation/fallback client without exposing credentials."""
+    api_key = getattr(settings, "openai_api_key", None)
+    if not api_key:
+        raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
+    try:
+        from openai import OpenAI
+        return OpenAI(
+            api_key=api_key,
+            timeout=getattr(settings, "openai_timeout_seconds", 30),
+            max_retries=1,
+        )
+    except Exception as exc:
+        logger.exception("OpenAI client initialization failed")
+        raise AIProviderError("AI xidməti başladılmadı") from exc
+
+
+def moderate_texts(client: Any, text: str | list[str]) -> bool:
+    """Public moderation hook for both local candidates and provider fallback."""
+    return _is_flagged(client, text)
+
+
 def generate_tutor_answer(
     *,
     settings: Any,
@@ -69,16 +91,7 @@ def generate_tutor_answer(
     if not api_key:
         raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
     if client is None:
-        try:
-            from openai import OpenAI
-            client = OpenAI(
-                api_key=api_key,
-                timeout=getattr(settings, "openai_timeout_seconds", 30),
-                max_retries=1,
-            )
-        except Exception as exc:
-            logger.exception("OpenAI client initialization failed")
-            raise AIProviderError("AI xidməti başladılmadı") from exc
+        client = create_openai_client(settings)
 
     clean_message = message.strip()[:3000]
     if not clean_message:

@@ -1,0 +1,3 @@
+# Optional local inference runtime; install only when local Rahat AI is enabled.
+torch>=2.3,<3.0
+tokenizers>=0.21,<1.0
