@@ -181,6 +181,7 @@ def generate_local_candidate(
         {
             "record_id": item.record_id,
             "source_id": item.source_id,
+            "source_reference": item.source_reference,
             "topic_id": item.topic_id,
             "lesson_id": item.lesson_id,
             "prompt": item.prompt,
