@@ -35,6 +35,13 @@ superseded states. A rejected claim is excluded from active use but retained
 for audit and correction history; it is not silently erased. Only strongly
 supported claims are activated by the current policy.
 
+Every status change appends an immutable transition event containing the prior
+and new status, posterior estimate, evidence IDs, and a UTC timestamp.
+Re-evaluation may move a rejected claim back to active only when the new
+evaluation is strongly supported; the rejection event remains in the history.
+Reapplying an evaluation without a status change does not create duplicate
+transition events.
+
 ## Decision model
 
 Candidate actions are ranked by expected utility:
