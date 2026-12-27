@@ -26,7 +26,6 @@ def _tokens(text: str) -> list[str]:
 class RetrievedEvidence:
     record_id: str
     source_id: str
-    source_reference: str | None
     topic_id: str
     lesson_id: str
     group_id: str
@@ -39,6 +38,7 @@ class RetrievedEvidence:
     target: str
     context: str | None
     retrieval_score: float
+    source_reference: str | None = None
 
 
 class VerifiedRAGIndex:
