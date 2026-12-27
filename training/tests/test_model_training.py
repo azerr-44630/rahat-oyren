@@ -91,6 +91,10 @@ def test_tiny_causal_lm_forward_shape_and_context_guard():
     )
     logits = model(torch.tensor([[1, 2, 3], [4, 5, 6]], dtype=torch.long))
     assert tuple(logits.shape) == (2, 3, 32)
+    model.eval()
+    first = model(torch.tensor([[1, 2, 3]], dtype=torch.long))
+    changed_future = model(torch.tensor([[1, 9, 8]], dtype=torch.long))
+    assert torch.allclose(first[:, 0, :], changed_future[:, 0, :], atol=1e-6)
     with pytest.raises(ValueError, match="context limitini"):
         model(torch.ones((1, 9), dtype=torch.long))
 
