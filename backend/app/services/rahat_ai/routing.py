@@ -106,7 +106,9 @@ def _audit_codes(
     evidence_ids: tuple[str, ...],
     ignored_ids: tuple[str, ...] = (),
     dataset_sha256: str | None = None,
+    corpus_manifest_sha256: str | None = None,
     tokenizer_sha256: str | None = None,
+    tokenizer_manifest_sha256: str | None = None,
     checkpoint_sha256: str | None = None,
     candidate: str | None = None,
     knowledge_status: KnowledgeStatus | None = None,
@@ -120,8 +122,12 @@ def _audit_codes(
     codes.extend(f"ignored_evidence:{item}" for item in ignored_ids)
     if dataset_sha256:
         codes.append(f"dataset_sha256:{dataset_sha256}")
+    if corpus_manifest_sha256:
+        codes.append(f"corpus_manifest_sha256:{corpus_manifest_sha256}")
     if tokenizer_sha256:
         codes.append(f"tokenizer_sha256:{tokenizer_sha256}")
+    if tokenizer_manifest_sha256:
+        codes.append(f"tokenizer_manifest_sha256:{tokenizer_manifest_sha256}")
     if checkpoint_sha256:
         codes.append(f"checkpoint_sha256:{checkpoint_sha256}")
     if candidate is not None:
@@ -151,7 +157,8 @@ def generate_routed_tutor_answer(
 
     def fallback(reason: str, *, posterior: float | None = None,
                  evidence_ids: tuple[str, ...] = (), ignored_ids: tuple[str, ...] = (),
-                 dataset_sha: str | None = None, tokenizer_sha: str | None = None,
+                 dataset_sha: str | None = None, corpus_manifest_sha: str | None = None,
+                 tokenizer_sha: str | None = None, tokenizer_manifest_sha: str | None = None,
                  checkpoint_sha: str | None = None, candidate: str | None = None,
                  knowledge_status: KnowledgeStatus | None = None) -> RoutedAnswer:
         kwargs = {
@@ -180,7 +187,9 @@ def generate_routed_tutor_answer(
                 evidence_ids=evidence_ids,
                 ignored_ids=ignored_ids,
                 dataset_sha256=dataset_sha,
+                corpus_manifest_sha256=corpus_manifest_sha,
                 tokenizer_sha256=tokenizer_sha,
+                tokenizer_manifest_sha256=tokenizer_manifest_sha,
                 checkpoint_sha256=checkpoint_sha,
                 candidate=candidate,
                 knowledge_status=knowledge_status,
@@ -247,14 +256,18 @@ def generate_routed_tutor_answer(
             max_new_tokens=getattr(settings, "rahat_ai_local_max_new_tokens", 96),
         )
         dataset_sha = index.dataset_sha256
+        corpus_manifest_sha = runtime.model_manifest["corpus_manifest_sha256"]
         tokenizer_sha = runtime.tokenizer_manifest["tokenizer_sha256"]
+        tokenizer_manifest_sha = runtime.model_manifest["tokenizer_manifest_sha256"]
         checkpoint_sha = runtime.model_manifest["checkpoint_sha256"]
 
         if moderate_texts(client, candidate):
             raise _FallbackRequest(
                 "local_output_moderated",
                 dataset_sha=dataset_sha,
+                corpus_manifest_sha=corpus_manifest_sha,
                 tokenizer_sha=tokenizer_sha,
+                tokenizer_manifest_sha=tokenizer_manifest_sha,
                 checkpoint_sha=checkpoint_sha,
                 candidate=candidate,
             )
@@ -314,7 +327,9 @@ def generate_routed_tutor_answer(
                     evidence_ids=used_ids,
                     ignored_ids=estimate.ignored_evidence_ids,
                     dataset_sha256=dataset_sha,
+                    corpus_manifest_sha256=corpus_manifest_sha,
                     tokenizer_sha256=tokenizer_sha,
+                    tokenizer_manifest_sha256=tokenizer_manifest_sha,
                     checkpoint_sha256=checkpoint_sha,
                     candidate=candidate,
                     knowledge_status=knowledge.status,
@@ -332,7 +347,9 @@ def generate_routed_tutor_answer(
             evidence_ids=used_ids,
             ignored_ids=estimate.ignored_evidence_ids,
             dataset_sha=dataset_sha,
+            corpus_manifest_sha=corpus_manifest_sha,
             tokenizer_sha=tokenizer_sha,
+            tokenizer_manifest_sha=tokenizer_manifest_sha,
             checkpoint_sha=checkpoint_sha,
             candidate=candidate,
             knowledge_status=knowledge.status,
