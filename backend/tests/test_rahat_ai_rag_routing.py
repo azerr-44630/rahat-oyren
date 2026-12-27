@@ -1,0 +1,211 @@
+from types import SimpleNamespace
+
+import pytest
+
+from app.services.rahat_ai.corpus import (
+    CorpusRecord,
+    LicenseRef,
+    ReviewAudit,
+    ReviewStatus,
+    SourceType,
+    export_verified_jsonl,
+)
+from app.services.rahat_ai.learning_engine import EvidenceStatus, estimate_posterior
+from app.services.rahat_ai.retrieval import RetrievedEvidence, VerifiedRAGIndex
+from app.services.rahat_ai.routing import (
+    _exact_match_evidence,
+    generate_routed_tutor_answer,
+)
+
+
+def _record(record_id, split, group_id, prompt, target, topic="fractions"):
+    return CorpusRecord(
+        record_id=record_id,
+        prompt=prompt,
+        target=target,
+        source_id=f"source-{record_id}",
+        topic_id=topic,
+        lesson_id=f"lesson-{group_id}",
+        group_id=group_id,
+        split=split,
+        source_type=SourceType.HUMAN,
+        license=LicenseRef("CC-BY-4.0", "4.0"),
+        review=ReviewAudit(
+            status=ReviewStatus.VERIFIED,
+            audited_by="teacher-reviewer",
+            audited_at="2026-12-27T12:00:00+04:00",
+            audit_method="human",
+            audit_reference=f"review-{record_id}",
+        ),
+    )
+
+
+def _export(tmp_path):
+    path = tmp_path / "rag-corpus.jsonl"
+    export_verified_jsonl(
+        [
+            _record(
+                "frac-1", "train", "fractions-group",
+                "Eyni məxrəcli kəsrləri necə toplayırıq?",
+                "Məxrəclər eynidirsə surətləri toplayırıq.",
+            ),
+            _record(
+                "frac-2", "train", "fractions-group",
+                "Kəsrlərin toplanması",
+                "Surətləri toplayıb məxrəci saxlayırıq.",
+            ),
+            _record(
+                "geometry-1", "validation", "geometry-group",
+                "Üçbucağın bucaqları",
+                "Üçbucağın daxili bucaqlarının cəmi 180 dərəcədir.",
+                topic="geometry",
+            ),
+            _record(
+                "algebra-1", "test", "algebra-group",
+                "Sadə tənlik",
+                "Bərabərliyin hər iki tərəfinə eyni əməl tətbiq olunur.",
+                topic="algebra",
+            ),
+        ],
+        path,
+        auditor="rag-test",
+    )
+    return path
+
+
+def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_path):
+    dataset = _export(tmp_path)
+    index = VerifiedRAGIndex.from_verified_export(dataset)
+    results = index.retrieve("kəsrləri toplamaq surət məxrəc", top_k=5)
+
+    assert len(results) == 1
+    assert results[0].record_id in {"frac-1", "frac-2"}
+    assert results[0].source_id.startswith("source-frac")
+    assert results[0].license_id == "CC-BY-4.0"
+    assert results[0].review_audit_reference.startswith("review-")
+    assert results[0].retrieval_score > 0
+    assert index.dataset_sha256
+
+
+def test_rag_retrieval_score_is_not_exposed_as_confidence():
+    evidence = RetrievedEvidence(
+        record_id="r1",
+        source_id="s1",
+        topic_id="fractions",
+        lesson_id="lesson-1",
+        group_id="group-1",
+        license_id="CC-BY-4.0",
+        license_version="4.0",
+        review_audit_reference="audit-1",
+        reviewed_by="teacher-1",
+        reviewed_at="2026-12-27T12:00:00+04:00",
+        prompt="Sual",
+        target="Təsdiqlənmiş cavab",
+        context=None,
+        retrieval_score=99.0,
+    )
+    assert not hasattr(evidence, "probability")
+    assert evidence.retrieval_score == 99.0
+
+
+def test_rag_rejects_unverified_records():
+    pending = _record(
+        "pending-1", "train", "pending-group",
+        "Sual", "Cavab",
+    )
+    pending = CorpusRecord(
+        **{
+            **pending.__dict__,
+            "review": ReviewAudit(status=ReviewStatus.PENDING_REVIEW),
+        }
+    )
+    with pytest.raises(ValueError, match="yalnız verified"):
+        VerifiedRAGIndex([pending], "a" * 64)
+
+
+def test_exact_match_validator_produces_evidence_only_for_target_spans():
+    retrieved = RetrievedEvidence(
+        record_id="frac-1",
+        source_id="source-frac-1",
+        topic_id="fractions",
+        lesson_id="lesson-1",
+        group_id="fractions-group",
+        license_id="CC-BY-4.0",
+        license_version="4.0",
+        review_audit_reference="review-frac-1",
+        reviewed_by="teacher",
+        reviewed_at="2026-12-27T12:00:00+04:00",
+        prompt="Kəsrləri necə toplayırıq?",
+        target="Məxrəclər eynidirsə surətləri toplayırıq.",
+        context=None,
+        retrieval_score=1.7,
+    )
+    matched = _exact_match_evidence(
+        "Surətləri toplayırıq.",
+        [retrieved],
+        likelihood_ratio=100.0,
+    )
+    estimate = estimate_posterior(0.5, matched)
+    assert len(matched) == 1
+    assert estimate.status is EvidenceStatus.SUPPORTED
+    assert estimate.used_evidence_ids == ("frac-1",)
+
+    assert _exact_match_evidence(
+        "Bütün kəsrləri vururuq.",
+        [retrieved],
+        likelihood_ratio=100.0,
+    ) == []
+
+
+def test_correlated_retrieval_evidence_is_counted_once_by_group():
+    first = RetrievedEvidence(
+        record_id="r1", source_id="s1", topic_id="fractions", lesson_id="l1",
+        group_id="same-group", license_id="CC-BY-4.0", license_version="4.0",
+        review_audit_reference="a1", reviewed_by="teacher",
+        reviewed_at="2026-12-27T12:00:00+04:00",
+        prompt="Sual", target="Eyni cavab", context=None, retrieval_score=1.0,
+    )
+    second = RetrievedEvidence(
+        record_id="r2", source_id="s2", topic_id="fractions", lesson_id="l1",
+        group_id="same-group", license_id="CC-BY-4.0", license_version="4.0",
+        review_audit_reference="a2", reviewed_by="teacher",
+        reviewed_at="2026-12-27T12:00:00+04:00",
+        prompt="Başqa sual", target="Eyni cavab", context=None, retrieval_score=0.9,
+    )
+    evidence = _exact_match_evidence("Eyni cavab", [first, second], 10.0)
+    estimate = estimate_posterior(0.5, evidence)
+    assert estimate.used_evidence_ids == ("r1",)
+    assert estimate.ignored_evidence_ids == ("r2",)
+
+
+def test_routed_answer_uses_fallback_when_local_model_is_disabled():
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(rahat_ai_local_enabled=False),
+        memory=object(),
+        plan=object(),
+        topic_id="fractions",
+        message="Kəsrləri necə toplayım?",
+        recent_messages=[],
+        fallback_generator=lambda **kwargs: "Provider fallback cavabı",
+    )
+    assert result.answer == "Provider fallback cavabı"
+    assert result.route == "fallback"
+    assert result.fallback_reason == "local_inference_disabled"
+    assert "route_fallback" in result.audit_codes
+
+
+def test_local_model_never_runs_without_calibrated_answer_validator():
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(
+            rahat_ai_local_enabled=True,
+            rahat_ai_local_exact_match_lr=None,
+        ),
+        memory=object(),
+        plan=object(),
+        topic_id="fractions",
+        message="Kəsrləri necə toplayım?",
+        recent_messages=[],
+        fallback_generator=lambda **kwargs: "Fallback",
+    )
+    assert result.route == "fallback"
+    assert result.fallback_reason == "answer_validator_not_calibrated"
