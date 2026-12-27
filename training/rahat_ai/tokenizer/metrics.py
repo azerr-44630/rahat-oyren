@@ -163,6 +163,8 @@ def _sha256_file(path: Path) -> str:
 def verify_tokenizer_artifact(
     tokenizer_path: str | Path,
     dataset_path: str | Path,
+    *,
+    corpus_manifest: Any | None = None,
 ) -> dict[str, Any]:
     """Verify tokenizer manifest hashes and its link to the supplied corpus."""
     tokenizer_file = Path(tokenizer_path)
@@ -177,7 +179,7 @@ def verify_tokenizer_artifact(
     if manifest.get("tokenizer_sha256") != _sha256_file(tokenizer_file):
         raise ValueError("tokenizer SHA-256 manifest ilə uyğun gəlmir")
 
-    corpus_manifest = verify_export(dataset)
+    corpus_manifest = corpus_manifest or verify_export(dataset)
     if manifest.get("dataset_sha256") != corpus_manifest.dataset_sha256:
         raise ValueError("tokenizer başqa corpus dataset versiyasına bağlıdır")
     expected_corpus_manifest_hash = _sha256_file(manifest_path_for(dataset))
@@ -196,7 +198,9 @@ def measure_exported_corpus(
     dataset = Path(dataset_path)
     tokenizer_file = Path(tokenizer_path)
     corpus_manifest = verify_export(dataset)
-    tokenizer_manifest = verify_tokenizer_artifact(tokenizer_file, dataset)
+    tokenizer_manifest = verify_tokenizer_artifact(
+        tokenizer_file, dataset, corpus_manifest=corpus_manifest
+    )
     try:
         from tokenizers import Tokenizer
     except ImportError as exc:
@@ -205,6 +209,8 @@ def measure_exported_corpus(
         ) from exc
 
     tokenizer = Tokenizer.from_file(str(tokenizer_file))
+    if tokenizer.get_vocab_size(with_added_tokens=True) != tokenizer_manifest.get("actual_vocab_size"):
+        raise ValueError("tokenizer vocab_size manifest ilə uyğun gəlmir")
     report = measure_records(read_jsonl(dataset), tokenizer, max_tokens=max_tokens)
     report.update({
         "dataset_sha256": corpus_manifest.dataset_sha256,
