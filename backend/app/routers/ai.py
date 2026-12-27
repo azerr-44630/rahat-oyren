@@ -435,6 +435,13 @@ def submit_rahat_ai_feedback(
         f"feedback_rating:{payload.rating}",
         f"feedback_submitted_at:{datetime.now(timezone.utc).isoformat()}",
     ))
+    if payload.rating in {"incorrect", "unclear"}:
+        # Learner feedback disputes the current claim; it does not train or
+        # silently reject the claim until a human review is completed.
+        codes.extend((
+            "knowledge_status:disputed",
+            "knowledge_dispute_source:learner_feedback",
+        ))
     record.event_codes = codes
     db.commit()
     return RahatAIFeedbackResponse(
