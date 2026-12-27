@@ -289,9 +289,9 @@ def generate_routed_tutor_answer(
         )
         used_ids = estimate.used_evidence_ids
         if estimate.status is EvidenceStatus.SUPPORTED and decision.action == "serve_local":
-            source_ids = tuple(
+            source_ids = tuple(dict.fromkeys(
                 item.source_id for item in retrieved if item.record_id in used_ids
-            )
+            ))
             return RoutedAnswer(
                 answer=candidate,
                 route="local",
