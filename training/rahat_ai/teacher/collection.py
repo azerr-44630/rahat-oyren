@@ -183,8 +183,9 @@ def apply_rule_audit(
     if not isinstance(provenance, dict):
         issues.append("missing_teacher_llm_provenance")
     else:
-        for field in PROVENANCE_FIELDS:
-            if not provenance.get(field):
+        for field in ("provider", "model", "model_version", "generation_id"):
+            value = provenance.get(field)
+            if not isinstance(value, str) or not value.strip():
                 issues.append(f"missing_teacher_llm_{field}")
         if not isinstance(provenance.get("prompt_template_sha256"), str) or not SHA256_PATTERN.fullmatch(
             provenance.get("prompt_template_sha256", "")
@@ -240,7 +241,7 @@ def apply_human_review(
         raise TeacherCollectionError("yalnız pending_review qeydi nəzərdən keçirilə bilər")
     try:
         decision = ReviewDecision(decision)
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         raise TeacherCollectionError("decision approve və ya reject olmalıdır") from exc
     reviewer = _required_text(reviewer, "reviewer")
     audit_reference = _required_text(audit_reference, "audit_reference")
@@ -371,10 +372,9 @@ def write_pending_queue(records: Iterable[CorpusRecord], destination: str | Path
             staged.flush()
             os.fsync(staged.fileno())
 
-        parsed = list(read_jsonl(staged_path))
-        if not parsed:
+        report = validate_records(read_pending_queue(staged_path))
+        if report.records_checked == 0:
             raise TeacherCollectionError("boş pending queue yaradıla bilməz")
-        report = validate_records(parsed)
         if not report.is_valid:
             codes = ", ".join(sorted({issue.code for issue in report.issues}))
             raise TeacherCollectionError(f"pending queue validasiyadan keçmədi: {codes}")
