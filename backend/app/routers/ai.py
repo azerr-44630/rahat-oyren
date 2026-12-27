@@ -372,8 +372,9 @@ def chat_with_rahat_ai(
         if plan.support_need != SupportNeed.CONTINUE:
             quality_events.append(QualityEvent.USEFUL_ADAPTATION)
 
-    updated_memory = record_topic_discussed(memory, topic_id)
-    domain_to_memory_record(updated_memory, record)
+    if safety.allowed:
+        updated_memory = record_topic_discussed(memory, topic_id)
+        domain_to_memory_record(updated_memory, record)
     quality = calculate_internal_score(quality_events)
     audit_codes = list(routed.audit_codes)
     if route_name == "blocked":
