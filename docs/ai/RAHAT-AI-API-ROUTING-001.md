@@ -55,6 +55,9 @@ The endpoint:
 - accepts one feedback submission per answer;
 - records `feedback_pending_review`, rating and timestamp in the existing
   `RahatAIQualityRecord.event_codes`;
+- marks the associated knowledge claim `disputed` when the learner reports
+  `incorrect` or `unclear`; positive feedback does not automatically promote
+  a claim to verified/active;
 - rejects blocked responses and duplicate feedback.
 
 The feedback record is a review signal only. It is not copied into a corpus,
