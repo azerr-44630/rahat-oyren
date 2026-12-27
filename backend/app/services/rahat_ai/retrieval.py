@@ -1,0 +1,129 @@
+"""BM25 retrieval restricted to hash-verified, verified-only corpus exports."""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+import math
+from pathlib import Path
+import re
+from typing import Iterable
+
+from app.services.rahat_ai.corpus import read_jsonl, verify_export
+
+
+_TOKEN_RE = re.compile(r"[^\w]+", flags=re.UNICODE)
+
+
+def _tokens(text: str) -> list[str]:
+    return [
+        token for token in _TOKEN_RE.split(text.casefold())
+        if token and len(token) > 1
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievedEvidence:
+    record_id: str
+    source_id: str
+    topic_id: str
+    lesson_id: str
+    group_id: str
+    license_id: str
+    prompt: str
+    target: str
+    context: str | None
+    retrieval_score: float
+
+
+class VerifiedRAGIndex:
+    """In-memory lexical index. Retrieval scores are relevance, not confidence."""
+
+    def __init__(self, records: Iterable[object], dataset_sha256: str) -> None:
+        self.dataset_sha256 = dataset_sha256
+        self._documents = []
+        for record in records:
+            if record.review.status.value != "verified":
+                raise ValueError("RAG indeksi yalnız verified qeydlərdən qurula bilər")
+            text = " ".join(
+                part for part in (record.context, record.prompt, record.target) if part
+            )
+            tokens = _tokens(text)
+            if not tokens:
+                continue
+            self._documents.append({
+                "record": record,
+                "tokens": tokens,
+                "term_frequencies": Counter(tokens),
+            })
+        self._document_count = len(self._documents)
+        self._average_length = (
+            sum(len(item["tokens"]) for item in self._documents) / self._document_count
+            if self._document_count else 0.0
+        )
+        self._document_frequency: Counter[str] = Counter()
+        for item in self._documents:
+            self._document_frequency.update(set(item["tokens"]))
+
+    @classmethod
+    def from_verified_export(cls, dataset_path: str | Path) -> "VerifiedRAGIndex":
+        manifest = verify_export(dataset_path)
+        return cls(read_jsonl(dataset_path), manifest.dataset_sha256)
+
+    def retrieve(
+        self,
+        query: str,
+        *,
+        topic_id: str | None = None,
+        top_k: int = 3,
+    ) -> list[RetrievedEvidence]:
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 20:
+            raise ValueError("top_k 1–20 aralığında tam ədəd olmalıdır")
+        query_text = f"{topic_id or ''} {query}".strip()
+        query_terms = _tokens(query_text)
+        if not query_terms or not self._documents:
+            return []
+
+        k1 = 1.5
+        b = 0.75
+        ranked: list[tuple[float, str, object]] = []
+        for item in self._documents:
+            length = len(item["tokens"])
+            frequencies = item["term_frequencies"]
+            score = 0.0
+            for term in query_terms:
+                frequency = frequencies.get(term, 0)
+                if not frequency:
+                    continue
+                df = self._document_frequency[term]
+                inverse_frequency = math.log(
+                    1 + (self._document_count - df + 0.5) / (df + 0.5)
+                )
+                denominator = frequency + k1 * (
+                    1 - b + b * length / max(self._average_length, 1.0)
+                )
+                score += inverse_frequency * frequency * (k1 + 1) / denominator
+            if score > 0:
+                ranked.append((score, item["record"].record_id, item["record"]))
+
+        ranked.sort(key=lambda item: (-item[0], item[1]))
+        results: list[RetrievedEvidence] = []
+        seen_groups: set[str] = set()
+        for score, _, record in ranked:
+            if record.group_id in seen_groups:
+                continue
+            seen_groups.add(record.group_id)
+            results.append(RetrievedEvidence(
+                record_id=record.record_id,
+                source_id=record.source_id,
+                topic_id=record.topic_id,
+                lesson_id=record.lesson_id,
+                group_id=record.group_id,
+                license_id=record.license.spdx_id,
+                prompt=record.prompt,
+                target=record.target,
+                context=record.context,
+                retrieval_score=round(score, 8),
+            ))
+            if len(results) >= top_k:
+                break
+        return results
