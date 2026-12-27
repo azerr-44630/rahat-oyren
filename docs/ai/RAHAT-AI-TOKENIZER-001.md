@@ -27,7 +27,7 @@ Install optional tooling:
 
 Train with a measured candidate vocabulary size:
 
-    PYTHONPATH=backend python -m training.rahat_ai.tokenizer.train \
+    PYTHONPATH=backend python -m training.rahat_ai.tokenizer.train_cli \
       --dataset path/to/verified-corpus.jsonl \
       --output-dir artifacts/tokenizer-v1 \
       --vocab-size <candidate> \
