@@ -96,6 +96,8 @@ class TinyCausalLM(nn.Module):
         self.lm_head = nn.Linear(config.d_model, config.vocab_size, bias=False)
         self.lm_head.weight = self.token_embedding.weight
         self.apply(self._initialize_weights)
+        with torch.no_grad():
+            self.token_embedding.weight[config.pad_token_id].zero_()
 
     @staticmethod
     def _initialize_weights(module: nn.Module) -> None:
