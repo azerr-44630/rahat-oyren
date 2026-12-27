@@ -44,12 +44,25 @@ class RetrievedEvidence:
 class VerifiedRAGIndex:
     """In-memory lexical index. Retrieval scores are relevance, not confidence."""
 
-    def __init__(self, records: Iterable[object], dataset_sha256: str) -> None:
+    def __init__(
+        self,
+        records: Iterable[object],
+        dataset_sha256: str,
+        *,
+        allowed_splits: tuple[str, ...] = ("train",),
+    ) -> None:
+        if not allowed_splits or any(
+            split not in {"train", "validation", "test"} for split in allowed_splits
+        ):
+            raise ValueError("allowed_splits yalnız train/validation/test dəyərlərini qəbul edir")
         self.dataset_sha256 = dataset_sha256
+        self.indexed_splits = tuple(dict.fromkeys(allowed_splits))
         self._documents = []
         for record in records:
             if record.review.status.value != "verified":
                 raise ValueError("RAG indeksi yalnız verified qeydlərdən qurula bilər")
+            if record.split not in self.indexed_splits:
+                continue
             text = " ".join(
                 part for part in (record.context, record.prompt, record.target) if part
             )
@@ -71,9 +84,18 @@ class VerifiedRAGIndex:
             self._document_frequency.update(set(item["tokens"]))
 
     @classmethod
-    def from_verified_export(cls, dataset_path: str | Path) -> "VerifiedRAGIndex":
+    def from_verified_export(
+        cls,
+        dataset_path: str | Path,
+        *,
+        allowed_splits: tuple[str, ...] = ("train",),
+    ) -> "VerifiedRAGIndex":
         manifest = verify_export(dataset_path)
-        return cls(read_jsonl(dataset_path), manifest.dataset_sha256)
+        return cls(
+            read_jsonl(dataset_path),
+            manifest.dataset_sha256,
+            allowed_splits=allowed_splits,
+        )
 
     def retrieve(
         self,
