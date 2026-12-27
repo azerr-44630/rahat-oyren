@@ -47,7 +47,7 @@ def _record(record_id, split, prompt, target, context=None):
 
 
 def test_measurement_reports_unk_rate_and_length_distribution():
-    tokenizer = FakeTokenizer({"sual": 1, "cavab": 2})
+    tokenizer = FakeTokenizer({"Sual:": 3, "Cavab:": 4, "sual": 1, "cavab": 2})
     report = measure_records(
         [
             _record("r1", "train", "sual", "cavab"),
@@ -58,10 +58,10 @@ def test_measurement_reports_unk_rate_and_length_distribution():
     assert report["record_count"] == 2
     assert report["tokenizer_vocab_size"] == 32
     assert report["unk_count"] == 1
-    assert report["total_tokens"] == 5
-    assert report["unk_rate"] == 0.2
-    assert report["length_distribution"]["p50"] == 2
-    assert report["by_split"]["validation"]["unk_rate"] == 0.33333333
+    assert report["total_tokens"] == 9
+    assert report["unk_rate"] == 0.11111111
+    assert report["length_distribution"]["p50"] == 4
+    assert report["by_split"]["validation"]["unk_rate"] == 0.2
 
 
 def test_measurement_reports_truncation_for_each_candidate_limit():
@@ -74,8 +74,9 @@ def test_measurement_reports_truncation_for_each_candidate_limit():
         max_tokens=[2, 4],
     )
     assert report["truncation"]["2"]["truncated_records"] == 2
-    assert report["truncation"]["2"]["tokens_removed"] == 4
-    assert report["truncation"]["4"]["truncated_records"] == 1
+    assert report["truncation"]["2"]["tokens_removed"] == 8
+    assert report["truncation"]["4"]["truncated_records"] == 2
+    assert report["truncation"]["4"]["tokens_removed"] == 4
     assert report["by_split"]["train"]["truncation"]["4"]["truncated_records"] == 1
 
 
