@@ -91,8 +91,7 @@ def _build_split_examples(dataset_path: Path, split: str, tokenizer: Any, max_se
             continue
         if record.review.status.value != "verified":
             raise ModelTrainingError(f"{record.record_id}: yalnız verified qeydlər təlimə daxil ola bilər")
-        pieces = [piece for piece in (record.context, record.prompt, record.target) if piece]
-        text = "\n".join(pieces)
+        text = format_training_text(record.prompt, record.target, record.context)
         token_ids = [bos_id, *tokenizer.encode(text, add_special_tokens=False).ids, eos_id]
         record_ids.add(record.record_id)
         for start in range(0, len(token_ids) - 1, max_seq_len):
