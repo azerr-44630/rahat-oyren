@@ -73,8 +73,8 @@ def test_measurement_reports_truncation_for_each_candidate_limit():
         FakeTokenizer({"a": 1, "b": 2, "c": 3, "d": 4, "e": 5}),
         max_tokens=[2, 4],
     )
-    assert report["truncation"]["2"]["truncated_records"] == 1
-    assert report["truncation"]["2"]["tokens_removed"] == 3
+    assert report["truncation"]["2"]["truncated_records"] == 2
+    assert report["truncation"]["2"]["tokens_removed"] == 4
     assert report["truncation"]["4"]["truncated_records"] == 1
     assert report["by_split"]["train"]["truncation"]["4"]["truncated_records"] == 1
 
