@@ -412,10 +412,12 @@ def submit_rahat_ai_feedback(
     """Place learner feedback in pending_review; never send it directly to training."""
     _require_student(current_user)
     record = db.scalar(
-        select(RahatAIQualityRecord).where(
+        select(RahatAIQualityRecord)
+        .where(
             RahatAIQualityRecord.id == payload.request_id,
             RahatAIQualityRecord.learner_id == current_user.id,
         )
+        .with_for_update()
     )
     if record is None:
         raise HTTPException(status_code=404, detail="AI cavab qeydi tapılmadı")
