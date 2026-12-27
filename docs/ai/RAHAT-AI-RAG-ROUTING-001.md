@@ -10,7 +10,8 @@ optional source reference.
 The first implementation uses BM25 lexical retrieval to avoid adding an
 unreviewed embedding model or vector database dependency. The default index
 uses the `train` split only; validation and test records remain held out from
-retrieval as well as gradient updates. An explicit alternate split set is
+retrieval as well as gradient updates. The process-local index is cached by
+dataset and audit-manifest file identity. An explicit alternate split set is
 available only for controlled evaluation tooling. Azerbaijani text is
 NFC-normalized before tokenization; numeric and common algebra variable tokens
 are retained. Results are deduplicated by `group_id`, so multiple examples
@@ -29,7 +30,9 @@ The optional local model runtime is loaded only after verifying:
 
 PyTorch and tokenizers are optional runtime dependencies in
 `backend/requirements-ai.txt`; the default backend does not import PyTorch
-when local inference is disabled. Checkpoints are loaded with
+when local inference is disabled. The verified model runtime is cached by the
+identity of all linked artifacts and can be explicitly invalidated after an
+operator-controlled model replacement. Checkpoints are loaded with
 `weights_only=True` after hash verification.
 
 Retrieved evidence is serialized as JSON data and explicitly delimited as
