@@ -86,6 +86,11 @@ def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_
     assert results[0].review_audit_reference.startswith("review-")
     assert results[0].retrieval_score > 0
     assert index.dataset_sha256
+    # Validation/test rows remain held out from the retrieval context.
+    assert index.retrieve(
+        "üçbucağın daxili bucaqlarının cəmi 180 dərəcədir",
+        topic_id="geometry",
+    ) == []
 
 
 def test_rag_retrieval_score_is_not_exposed_as_confidence():
