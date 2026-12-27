@@ -9,7 +9,7 @@ from pathlib import Path
 import tempfile
 from typing import Iterator
 
-from app.services.rahat_ai.corpus import read_jsonl, verify_export
+from app.services.rahat_ai.corpus import manifest_path_for, read_jsonl, verify_export
 
 
 SPECIAL_TOKENS = ("[PAD]", "[UNK]", "[BOS]", "[EOS]")
@@ -121,6 +121,9 @@ def train_bpe_tokenizer(
             "special_tokens": list(SPECIAL_TOKENS),
             "tokenizers_library_version": tokenizers.__version__,
             "dataset_sha256": corpus_manifest.dataset_sha256,
+            "corpus_manifest_sha256": _sha256_file(manifest_path_for(dataset)),
+            "license_refs": list(corpus_manifest.license_refs),
+            "source_ids": list(corpus_manifest.source_ids),
             "corpus_schema_version": corpus_manifest.corpus_schema_version,
             "normalization_contract_version": corpus_manifest.normalization_contract_version,
             "tokenizer_sha256": tokenizer_sha,
