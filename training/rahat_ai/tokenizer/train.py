@@ -32,8 +32,7 @@ def _training_texts(dataset_path: Path, count: dict[str, int]) -> Iterator[str]:
     for record in read_jsonl(dataset_path):
         if record.split != "train":
             continue
-        pieces = [piece for piece in (record.context, record.prompt, record.target) if piece]
-        text = "\n".join(pieces)
+        text = format_training_text(record.prompt, record.target, record.context)
         if text.strip():
             count["records"] += 1
             yield text
