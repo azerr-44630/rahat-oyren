@@ -63,6 +63,8 @@ def test_local_thresholds_and_runtime_limits_are_validated():
 
 
 def test_local_settings_can_be_loaded_from_environment(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-only-local-ai-secret")
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     monkeypatch.setenv("RAHAT_AI_LOCAL_ENABLED", "true")
     monkeypatch.setenv("RAHAT_AI_VERIFIED_CORPUS_PATH", "/srv/verified.jsonl")
