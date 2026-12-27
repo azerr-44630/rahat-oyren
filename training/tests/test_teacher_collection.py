@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 import hashlib
 
 import pytest
@@ -100,9 +99,10 @@ def test_rule_audit_never_auto_verifies_a_record():
 
 
 def test_human_approval_requires_a_passing_rule_audit():
+    licensed = _license_approved(_pending())
     with pytest.raises(TeacherCollectionError, match="uğurlu qayda auditi"):
         apply_human_review(
-            _pending(),
+            licensed,
             decision=ReviewDecision.APPROVE,
             reviewer="teacher-1",
             audit_reference="human-review-1",
