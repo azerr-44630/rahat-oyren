@@ -18,7 +18,7 @@ def _tokens(text: str) -> list[str]:
     normalized = normalized_text(text).casefold()
     return [
         token for token in _TOKEN_RE.split(normalized)
-        if token and len(token) > 1
+        if token and (len(token) > 1 or token.isdigit() or token in {"x", "y", "a", "b", "c"})
     ]
 
 
@@ -96,7 +96,7 @@ class VerifiedRAGIndex:
             length = len(item["tokens"])
             frequencies = item["term_frequencies"]
             score = 0.0
-            for term in query_terms:
+            for term in set(query_terms):
                 frequency = frequencies.get(term, 0)
                 if not frequency:
                     continue
