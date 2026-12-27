@@ -160,6 +160,32 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def verify_tokenizer_artifact(
+    tokenizer_path: str | Path,
+    dataset_path: str | Path,
+) -> dict[str, Any]:
+    """Verify tokenizer manifest hashes and its link to the supplied corpus."""
+    tokenizer_file = Path(tokenizer_path)
+    dataset = Path(dataset_path)
+    manifest_file = tokenizer_file.with_name("tokenizer_manifest.json")
+    try:
+        manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"tokenizer manifest oxuna bilmədi: {exc}") from exc
+    if not isinstance(manifest, dict) or manifest.get("manifest_version") != "1.0":
+        raise ValueError("tokenizer manifest formatı və ya versiyası yanlışdır")
+    if manifest.get("tokenizer_sha256") != _sha256_file(tokenizer_file):
+        raise ValueError("tokenizer SHA-256 manifest ilə uyğun gəlmir")
+
+    corpus_manifest = verify_export(dataset)
+    if manifest.get("dataset_sha256") != corpus_manifest.dataset_sha256:
+        raise ValueError("tokenizer başqa corpus dataset versiyasına bağlıdır")
+    expected_corpus_manifest_hash = _sha256_file(manifest_path_for(dataset))
+    if manifest.get("corpus_manifest_sha256") != expected_corpus_manifest_hash:
+        raise ValueError("tokenizer corpus audit manifest versiyası ilə uyğun gəlmir")
+    return manifest
+
+
 def measure_exported_corpus(
     dataset_path: str | Path,
     tokenizer_path: str | Path,
@@ -170,6 +196,7 @@ def measure_exported_corpus(
     dataset = Path(dataset_path)
     tokenizer_file = Path(tokenizer_path)
     corpus_manifest = verify_export(dataset)
+    tokenizer_manifest = verify_tokenizer_artifact(tokenizer_file, dataset)
     try:
         from tokenizers import Tokenizer
     except ImportError as exc:
@@ -185,6 +212,10 @@ def measure_exported_corpus(
         "corpus_schema_version": corpus_manifest.corpus_schema_version,
         "normalization_contract_version": corpus_manifest.normalization_contract_version,
         "tokenizer_sha256": _sha256_file(tokenizer_file),
+        "tokenizer_manifest_sha256": _sha256_file(
+            tokenizer_file.with_name("tokenizer_manifest.json")
+        ),
+        "tokenizer_manifest_version": tokenizer_manifest["manifest_version"],
         "tokenizer_file": tokenizer_file.name,
     })
     return report
