@@ -1,9 +1,4 @@
-"""Canonical text view shared by tokenizer and model training."""
-from __future__ import annotations
+"""Re-export the backend's canonical training text format."""
+from app.services.rahat_ai.text_format import format_training_text
 
-
-def format_training_text(prompt: str, target: str, context: str | None = None) -> str:
-    """Format a record without modifying its stored original text."""
-    pieces = [context] if context else []
-    pieces.extend((f"Sual: {prompt}", f"Cavab: {target}"))
-    return "\n".join(pieces)
+__all__ = ["format_training_text"]
