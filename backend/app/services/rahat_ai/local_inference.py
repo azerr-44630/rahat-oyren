@@ -138,6 +138,8 @@ def load_verified_local_model(
         raise LocalInferenceError("checkpoint dataset hash-i uyğun gəlmir")
     if checkpoint.get("tokenizer_sha256") != tokenizer_manifest.get("tokenizer_sha256"):
         raise LocalInferenceError("checkpoint tokenizer hash-i uyğun gəlmir")
+    if checkpoint.get("model_config") != model_config_data:
+        raise LocalInferenceError("checkpoint model_config manifest ilə uyğun gəlmir")
     state_dict = checkpoint.get("model_state_dict")
     if not isinstance(state_dict, dict):
         raise LocalInferenceError("checkpoint model_state_dict saxlamır")
