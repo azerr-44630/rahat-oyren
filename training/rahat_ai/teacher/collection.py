@@ -252,10 +252,21 @@ def apply_human_review(
         raise TeacherCollectionError("minimum_approval_score 0–5 aralığında olmalıdır")
     if notes is not None and not isinstance(notes, str):
         raise TeacherCollectionError("notes mətn və ya null olmalıdır")
+    notes = notes.strip() or None if notes is not None else None
 
     rule_audit = record.metadata.get("rule_audit")
     if decision is ReviewDecision.APPROVE:
-        if not isinstance(rule_audit, dict) or rule_audit.get("passed") is not True:
+        rule_history = record.metadata.get("rule_audit_history")
+        if (
+            not isinstance(rule_audit, dict)
+            or rule_audit.get("passed") is not True
+            or not isinstance(rule_history, list)
+            or not rule_history
+            or rule_history[-1] != rule_audit
+            or rule_audit.get("rule_version") != "1.0"
+            or rule_audit.get("issues") != []
+            or not _aware_timestamp(rule_audit.get("checked_at"), "rule_audit.checked_at")
+        ):
             raise TeacherCollectionError("verified üçün əvvəlcə uğurlu qayda auditi tələb olunur")
         low_scores = [
             name for name, score in asdict(scores).items()
@@ -343,6 +354,7 @@ def write_pending_queue(records: Iterable[CorpusRecord], destination: str | Path
                     raise TeacherCollectionError("pending queue yalnız teacher_llm qeydlərini qəbul edir")
                 if record.review.status is not ReviewStatus.PENDING_REVIEW:
                     raise TeacherCollectionError("pending queue yalnız pending_review qeydlərini qəbul edir")
+                record = apply_rule_audit(record)
                 try:
                     line = (
                         json.dumps(
@@ -381,4 +393,6 @@ def read_pending_queue(path: str | Path) -> Iterator[CorpusRecord]:
             raise TeacherCollectionError("queue daxilində teacher_llm olmayan qeyd var")
         if record.review.status is not ReviewStatus.PENDING_REVIEW:
             raise TeacherCollectionError("queue daxilində pending_review olmayan qeyd var")
+        if not isinstance(record.metadata.get("teacher_llm"), dict):
+            raise TeacherCollectionError("queue daxilində teacher_llm provenance yoxdur")
         yield record
