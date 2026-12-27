@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import logging
 import math
 import re
 from typing import Any, Callable
@@ -34,6 +35,9 @@ from app.services.rahat_ai.openai_service import (
 from app.services.rahat_ai.prompting import build_untrusted_learning_context
 from app.services.rahat_ai.retrieval import RetrievedEvidence, VerifiedRAGIndex
 from app.services.rahat_ai.safety import check_message
+
+
+logger = logging.getLogger("rahat_oyren.rahat_ai.routing")
 
 
 class _FallbackRequest(Exception):
@@ -333,6 +337,10 @@ def generate_routed_tutor_answer(
         return fallback(request.reason, **request.details)
     except (AIContentSafetyError, AIProviderError):
         raise
-    except Exception:
-        # A local artifact/runtime failure must not produce a guessed answer.
+    except Exception as exc:
+        # Never serve a candidate after an artifact/runtime failure.
+        logger.exception(
+            "Local Rahat AI route failed; using provider fallback (error_type=%s)",
+            type(exc).__name__,
+        )
         return fallback("local_runtime_or_artifact_error")
