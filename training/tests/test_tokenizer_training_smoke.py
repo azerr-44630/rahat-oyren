@@ -71,3 +71,26 @@ def test_bpe_training_and_measurement_smoke(tmp_path):
     assert set(report["by_split"]) == {"train", "validation", "test"}
     assert "8" in report["truncation"]
     assert "16" in report["truncation"]
+
+
+def test_measurement_rejects_tokenizer_from_different_or_tampered_artifact(tmp_path):
+    import pytest
+    from app.services.rahat_ai.corpus import export_verified_jsonl
+    from training.rahat_ai.tokenizer.metrics import measure_exported_corpus
+    from training.rahat_ai.tokenizer.train import train_bpe_tokenizer
+
+    dataset = tmp_path / "verified.jsonl"
+    export_verified_jsonl(
+        [
+            _verified("train-2", "train", "Riyaziyyat sualı", "Cavab"),
+            _verified("validation-2", "validation", "Başqa sual", "Başqa cavab"),
+        ],
+        dataset,
+        auditor="tokenizer-integrity-test",
+    )
+    output = tmp_path / "tokenizer"
+    train_bpe_tokenizer(dataset, output, vocab_size=48, min_frequency=1)
+    tokenizer_file = output / "tokenizer.json"
+    tokenizer_file.write_bytes(tokenizer_file.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="tokenizer SHA-256"):
+        measure_exported_corpus(dataset, tokenizer_file)
