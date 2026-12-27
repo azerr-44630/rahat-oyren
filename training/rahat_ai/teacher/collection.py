@@ -129,7 +129,7 @@ def build_pending_record(
         raise TeacherCollectionError("context boş olmayan mətn və ya null olmalıdır")
 
     record_metadata = dict(metadata or {})
-    reserved = {"teacher_llm", "rule_audit", "rule_audit_history", "quality_review", "human_review_history"}
+    reserved = {"teacher_llm", "rule_audit", "rule_audit_history", "quality_review", "human_review_history", "license_review", "license_review_history"}
     collision = sorted(reserved.intersection(record_metadata))
     if collision:
         raise TeacherCollectionError(f"metadata qorunan sahələri birbaşa təyin edilə bilməz: {', '.join(collision)}")
@@ -222,6 +222,56 @@ def apply_rule_audit(
     metadata["rule_audit_history"] = [*history, event]
     metadata["rule_audit"] = event
     # Rule checks may reject structure, but can never mark a record verified.
+    return replace(record, metadata=metadata)
+
+
+
+def apply_license_review(
+    record: CorpusRecord,
+    *,
+    decision: ReviewDecision | str,
+    reviewer: str,
+    audit_reference: str,
+    evidence_reference: str,
+    audited_at: str | None = None,
+) -> CorpusRecord:
+    """Record an explicit human approval/rejection of the declared license basis.
+
+    This step does not change review.status. A later content approval requires
+    an approved license review whose evidence reference matches the intake.
+    """
+    if record.source_type is not SourceType.TEACHER_LLM:
+        raise TeacherCollectionError("lisenziya baxışı yalnız teacher_llm qeydləri üçündür")
+    if record.review.status is not ReviewStatus.PENDING_REVIEW:
+        raise TeacherCollectionError("lisenziya baxışı yalnız pending_review qeydlərinə tətbiq olunur")
+    try:
+        decision = ReviewDecision(decision)
+    except (ValueError, TypeError) as exc:
+        raise TeacherCollectionError("license decision approve və ya reject olmalıdır") from exc
+    reviewer = _required_text(reviewer, "license_reviewer")
+    audit_reference = _required_text(audit_reference, "license_audit_reference")
+    evidence_reference = _required_text(evidence_reference, "license_evidence_reference")
+    provenance = record.metadata.get("teacher_llm")
+    if not isinstance(provenance, dict):
+        raise TeacherCollectionError("teacher_llm lisenziya provenance məlumatı yoxdur")
+    if evidence_reference != provenance.get("license_evidence_reference"):
+        raise TeacherCollectionError("lisenziya sübutu intake provenance ilə uyğun gəlmir")
+    timestamp = audited_at or datetime.now(timezone.utc).isoformat()
+    timestamp = _aware_timestamp(timestamp, "license_audited_at")
+
+    metadata = dict(record.metadata)
+    history = metadata.get("license_review_history", [])
+    if not isinstance(history, list):
+        raise TeacherCollectionError("license_review_history siyahı olmalıdır")
+    event = {
+        "decision": decision.value,
+        "reviewer": reviewer,
+        "audited_at": timestamp,
+        "audit_reference": audit_reference,
+        "evidence_reference": evidence_reference,
+    }
+    metadata["license_review_history"] = [*history, event]
+    metadata["license_review"] = event
     return replace(record, metadata=metadata)
 
 
