@@ -118,6 +118,8 @@ def load_verified_local_model(
     config = TinyCausalLMConfig(**model_config_data)
     if tokenizer_vocab_size != config.vocab_size:
         raise LocalInferenceError("tokenizer və model vocab_size fərqlidir")
+    if tokenizer_manifest.get("actual_vocab_size") != tokenizer_vocab_size:
+        raise LocalInferenceError("tokenizer vocab_size manifest ilə uyğun gəlmir")
     pad_id = tokenizer.token_to_id("[PAD]")
     bos_id = tokenizer.token_to_id("[BOS]")
     eos_id = tokenizer.token_to_id("[EOS]")
