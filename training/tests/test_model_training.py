@@ -153,6 +153,12 @@ def test_verified_corpus_trains_model_and_writes_linked_checkpoint(tmp_path):
     )
     assert runtime.model.config.max_seq_len == 16
     assert runtime.tokenizer_manifest["dataset_sha256"] == manifest["dataset_sha256"]
+    assert load_verified_local_model(
+        dataset_path=dataset,
+        tokenizer_path=tokenizer,
+        model_dir=output,
+        device_name="cpu",
+    ) is runtime
 
 
 def test_training_requires_train_validation_and_test_splits(tmp_path):
