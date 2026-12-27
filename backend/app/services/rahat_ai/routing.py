@@ -35,6 +35,13 @@ from app.services.rahat_ai.retrieval import RetrievedEvidence, VerifiedRAGIndex
 from app.services.rahat_ai.safety import check_message
 
 
+class _FallbackRequest(Exception):
+    def __init__(self, reason: str, **details: Any) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.details = details
+
+
 @dataclass(frozen=True, slots=True)
 class RoutedAnswer:
     answer: str
@@ -214,7 +221,7 @@ def generate_routed_tutor_answer(
             top_k=getattr(settings, "rahat_ai_local_top_k", 3),
         )
         if not retrieved:
-            return fallback(
+            raise _FallbackRequest(
                 "no_verified_retrieval",
                 dataset_sha=index.dataset_sha256,
             )
@@ -236,7 +243,7 @@ def generate_routed_tutor_answer(
         checkpoint_sha = runtime.model_manifest["checkpoint_sha256"]
 
         if moderate_texts(client, candidate):
-            return fallback(
+            raise _FallbackRequest(
                 "local_output_moderated",
                 dataset_sha=dataset_sha,
                 tokenizer_sha=tokenizer_sha,
@@ -245,7 +252,7 @@ def generate_routed_tutor_answer(
             )
         safety = check_message(candidate)
         if not safety.allowed:
-            return fallback(
+            raise _FallbackRequest(
                 "local_output_failed_basic_safety",
                 dataset_sha=dataset_sha,
                 tokenizer_sha=tokenizer_sha,
@@ -310,7 +317,7 @@ def generate_routed_tutor_answer(
             if estimate.status is EvidenceStatus.INSUFFICIENT
             else "posterior_below_supported_threshold"
         )
-        return fallback(
+        raise _FallbackRequest(
             reason,
             posterior=estimate.posterior,
             evidence_ids=used_ids,
@@ -321,6 +328,8 @@ def generate_routed_tutor_answer(
             candidate=candidate,
             knowledge_status=knowledge.status,
         )
+    except _FallbackRequest as request:
+        return fallback(request.reason, **request.details)
     except AIContentSafetyError:
         raise
     except Exception:
