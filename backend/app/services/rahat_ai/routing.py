@@ -82,7 +82,8 @@ def _exact_match_evidence(
         is_exact_or_target_span = (
             candidate_tokens == target_tokens
             or (
-                len(candidate_tokens) <= len(target_tokens)
+                len(candidate_tokens) >= 2
+                and len(candidate_tokens) <= len(target_tokens)
                 and target_tokens[-len(candidate_tokens):] == candidate_tokens
             )
         )
