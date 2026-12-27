@@ -26,6 +26,7 @@ from app.services.rahat_ai.local_inference import (
 )
 from app.services.rahat_ai.openai_service import (
     AIContentSafetyError,
+    AIProviderError,
     create_openai_client,
     generate_tutor_answer,
     moderate_texts,
@@ -330,7 +331,7 @@ def generate_routed_tutor_answer(
         )
     except _FallbackRequest as request:
         return fallback(request.reason, **request.details)
-    except AIContentSafetyError:
+    except (AIContentSafetyError, AIProviderError):
         raise
     except Exception:
         # A local artifact/runtime failure must not produce a guessed answer.
