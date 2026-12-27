@@ -417,20 +417,6 @@ class RahatAIMemoryUpdate(BaseModel):
     humor_preference: Literal["unknown", "welcome", "avoid"] = "unknown"
 
 
-class RahatAISourceRead(BaseModel):
-    record_id: str
-    source_id: str
-    source_reference: str | None = None
-    topic_id: str
-    lesson_id: str
-    license_id: str
-    license_version: str | None = None
-    review_audit_reference: str | None = None
-    reviewed_by: str | None = None
-    reviewed_at: str | None = None
-    retrieval_score: float = Field(ge=0)
-
-
 class RahatAIChatResponse(BaseModel):
     answer: str
     topic_id: str
@@ -439,19 +425,3 @@ class RahatAIChatResponse(BaseModel):
     use_humor: bool
     next_step: str
     decision_map: dict[str, Any]
-    request_id: uuid.UUID = Field(default_factory=uuid.uuid4)
-    route: Literal["local", "fallback", "blocked"] = "fallback"
-    posterior: float | None = Field(default=None, ge=0, le=1)
-    sources: list[RahatAISourceRead] = Field(default_factory=list, max_length=20)
-    fallback_reason: str | None = Field(default=None, max_length=100)
-
-
-class RahatAIFeedbackRequest(BaseModel):
-    request_id: uuid.UUID
-    rating: Literal["correct", "incorrect", "unclear"]
-
-
-class RahatAIFeedbackResponse(BaseModel):
-    request_id: uuid.UUID
-    accepted: bool = True
-    review_status: Literal["pending_review"] = "pending_review"
