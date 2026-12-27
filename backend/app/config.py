@@ -77,9 +77,17 @@ class Settings:
             raise ValueError("OPENAI_MODEL boş ola bilməz")
         if self.rse_timeout_seconds <= 0:
             raise ValueError("RSE_TIMEOUT_SECONDS müsbət olmalıdır")
-        if isinstance(self.rahat_ai_local_max_new_tokens, bool) or self.rahat_ai_local_max_new_tokens <= 0:
+        if (
+            isinstance(self.rahat_ai_local_max_new_tokens, bool)
+            or not isinstance(self.rahat_ai_local_max_new_tokens, int)
+            or self.rahat_ai_local_max_new_tokens <= 0
+        ):
             raise ValueError("RAHAT_AI_LOCAL_MAX_NEW_TOKENS müsbət tam ədəd olmalıdır")
-        if isinstance(self.rahat_ai_local_top_k, bool) or not 1 <= self.rahat_ai_local_top_k <= 20:
+        if (
+            isinstance(self.rahat_ai_local_top_k, bool)
+            or not isinstance(self.rahat_ai_local_top_k, int)
+            or not 1 <= self.rahat_ai_local_top_k <= 20
+        ):
             raise ValueError("RAHAT_AI_LOCAL_TOP_K 1–20 aralığında olmalıdır")
         for name, value in (
             ("RAHAT_AI_LOCAL_SUPPORTED_THRESHOLD", self.rahat_ai_local_supported_threshold),
@@ -104,6 +112,8 @@ class Settings:
                 or self.rahat_ai_local_exact_match_lr <= 1
             ):
                 raise ValueError("RAHAT_AI_LOCAL_EXACT_MATCH_LR kalibrə edilmiş, 1-dən böyük sonlu rəqəm olmalıdır")
+        if not isinstance(self.rahat_ai_local_enabled, bool):
+            raise ValueError("RAHAT_AI_LOCAL_ENABLED boolean olmalıdır")
         if self.rahat_ai_local_device not in {"cpu", "cuda", "auto"}:
             raise ValueError("RAHAT_AI_LOCAL_DEVICE cpu, cuda və ya auto olmalıdır")
         for name, value in (
