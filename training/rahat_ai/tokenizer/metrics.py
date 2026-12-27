@@ -1,7 +1,7 @@
 """Tokenizer evaluation metrics for an audited Rahat AI corpus export."""
 from __future__ import annotations
 
-from math import ceil, isfinite
+from math import ceil
 from pathlib import Path
 from typing import Any, Iterable, Protocol
 import hashlib
