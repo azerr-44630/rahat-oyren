@@ -148,6 +148,7 @@ def test_pending_queue_writes_only_pending_teacher_llm_records(tmp_path):
     assert len(rows) == 1
     assert rows[0].record_id == "teacher-001"
     assert rows[0].review.status is ReviewStatus.PENDING_REVIEW
+    assert rows[0].metadata["rule_audit"]["passed"] is True
 
 
 def test_pending_queue_rejects_verified_records_and_does_not_publish(tmp_path):
@@ -191,3 +192,27 @@ def test_quality_scores_reject_out_of_range_and_boolean_values():
         QualityScores(6, 4, 4, 4)
     with pytest.raises(ValueError):
         QualityScores(True, 4, 4, 4)
+
+
+
+def test_failed_rule_audit_cannot_be_overridden_by_human_approval():
+    invalid = _pending(target="Kəsrləri necə toplayırıq?")
+    audited = apply_rule_audit(invalid)
+    assert audited.review.status is ReviewStatus.PENDING_REVIEW
+    assert audited.metadata["rule_audit"]["passed"] is False
+    with pytest.raises(TeacherCollectionError, match="uğurlu qayda auditi"):
+        apply_human_review(
+            audited,
+            decision="approve",
+            reviewer="teacher-1",
+            audit_reference="review-failed-rule",
+            scores=_scores(),
+        )
+
+
+def test_rule_audit_history_is_append_only_across_rechecks():
+    record = apply_rule_audit(_pending(), checked_at="2026-12-27T13:00:00+04:00")
+    rechecked = apply_rule_audit(record, checked_at="2026-12-27T13:30:00+04:00")
+    assert len(rechecked.metadata["rule_audit_history"]) == 2
+    assert rechecked.metadata["rule_audit_history"][0]["checked_at"] == "2026-12-27T13:00:00+04:00"
+    assert rechecked.metadata["rule_audit_history"][1]["checked_at"] == "2026-12-27T13:30:00+04:00"
