@@ -85,7 +85,8 @@ jobs:
       - name: Install optional tokenizer tooling
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest -r training/requirements.txt
+          python -m pip install -r backend/requirements.txt
+          python -m pip install -r training/requirements.txt
 
       - name: Compile training utilities
         run: python -m compileall -q training
