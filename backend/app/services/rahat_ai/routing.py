@@ -54,6 +54,7 @@ class RoutedAnswer:
     posterior: float | None
     source_ids: tuple[str, ...]
     evidence_ids: tuple[str, ...]
+    sources: tuple[RetrievedEvidence, ...]
     fallback_reason: str | None
     audit_codes: tuple[str, ...]
 
@@ -169,6 +170,7 @@ def generate_routed_tutor_answer(
             posterior=posterior,
             source_ids=(),
             evidence_ids=evidence_ids,
+            sources=(),
             fallback_reason=reason,
             audit_codes=_audit_codes(
                 route="fallback",
@@ -302,6 +304,7 @@ def generate_routed_tutor_answer(
                 posterior=estimate.posterior,
                 source_ids=source_ids,
                 evidence_ids=used_ids,
+                sources=tuple(item for item in retrieved if item.record_id in used_ids),
                 fallback_reason=None,
                 audit_codes=_audit_codes(
                     route="local",
