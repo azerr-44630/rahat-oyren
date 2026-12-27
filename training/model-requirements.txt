@@ -1,0 +1,2 @@
+# Optional offline PyTorch model-training dependency.
+torch>=2.3,<3.0
