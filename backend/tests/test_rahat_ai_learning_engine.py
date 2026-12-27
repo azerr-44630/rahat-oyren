@@ -1,5 +1,3 @@
-import math
-
 import pytest
 
 from app.services.rahat_ai.learning_engine.probability import (
@@ -9,9 +7,9 @@ from app.services.rahat_ai.learning_engine.probability import (
 )
 from app.services.rahat_ai.learning_engine.decision import ActionOption, choose_action
 from app.services.rahat_ai.learning_engine.knowledge import (
+    KnowledgeRecord,
     KnowledgeStatus,
     apply_evaluation,
-    KnowledgeRecord,
 )
 
 
@@ -47,7 +45,7 @@ def test_correlated_evidence_is_not_double_counted():
         ],
     )
     assert result.posterior == pytest.approx(0.9)
-    assert result.used_evidence_ids == ("e1",,)
+    assert result.used_evidence_ids == ("e1",)
     assert result.ignored_evidence_ids == ("e2",)
 
 
