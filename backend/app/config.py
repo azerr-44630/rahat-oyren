@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
 import logging
-import math
 import os
 from urllib.parse import urlsplit
 
@@ -54,17 +53,6 @@ class Settings:
     rse_service_url: str | None = None
     rse_service_token: str | None = field(default=None, repr=False)
     rse_timeout_seconds: int = 10
-    rahat_ai_local_enabled: bool = False
-    rahat_ai_verified_corpus_path: str | None = None
-    rahat_ai_tokenizer_path: str | None = None
-    rahat_ai_model_dir: str | None = None
-    rahat_ai_local_exact_match_lr: float | None = field(default=None, repr=False)
-    rahat_ai_local_supported_threshold: float = 0.95
-    rahat_ai_local_refuted_threshold: float = 0.05
-    rahat_ai_local_prior: float = 0.5
-    rahat_ai_local_max_new_tokens: int = 96
-    rahat_ai_local_top_k: int = 3
-    rahat_ai_local_device: str = "cpu"
 
     def __post_init__(self) -> None:
         if self.access_token_expire_minutes <= 0:
@@ -77,63 +65,6 @@ class Settings:
             raise ValueError("OPENAI_MODEL boş ola bilməz")
         if self.rse_timeout_seconds <= 0:
             raise ValueError("RSE_TIMEOUT_SECONDS müsbət olmalıdır")
-        if (
-            isinstance(self.rahat_ai_local_max_new_tokens, bool)
-            or not isinstance(self.rahat_ai_local_max_new_tokens, int)
-            or self.rahat_ai_local_max_new_tokens <= 0
-        ):
-            raise ValueError("RAHAT_AI_LOCAL_MAX_NEW_TOKENS müsbət tam ədəd olmalıdır")
-        if (
-            isinstance(self.rahat_ai_local_top_k, bool)
-            or not isinstance(self.rahat_ai_local_top_k, int)
-            or not 1 <= self.rahat_ai_local_top_k <= 20
-        ):
-            raise ValueError("RAHAT_AI_LOCAL_TOP_K 1–20 aralığında olmalıdır")
-        for name, value in (
-            ("RAHAT_AI_LOCAL_SUPPORTED_THRESHOLD", self.rahat_ai_local_supported_threshold),
-            ("RAHAT_AI_LOCAL_REFUTED_THRESHOLD", self.rahat_ai_local_refuted_threshold),
-            ("RAHAT_AI_LOCAL_PRIOR", self.rahat_ai_local_prior),
-        ):
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-                raise ValueError(f"{name} sonlu rəqəm olmalıdır")
-        if not (
-            0 < self.rahat_ai_local_refuted_threshold
-            < self.rahat_ai_local_supported_threshold
-            < 1
-        ):
-            raise ValueError("RAHAT_AI_LOCAL hədləri 0 < refuted < supported < 1 şərtini ödəməlidir")
-        if not 0 < self.rahat_ai_local_prior < 1:
-            raise ValueError("RAHAT_AI_LOCAL_PRIOR 0 ilə 1 arasında olmalıdır")
-        if self.rahat_ai_local_exact_match_lr is not None:
-            if (
-                isinstance(self.rahat_ai_local_exact_match_lr, bool)
-                or not isinstance(self.rahat_ai_local_exact_match_lr, (int, float))
-                or not math.isfinite(self.rahat_ai_local_exact_match_lr)
-                or self.rahat_ai_local_exact_match_lr <= 1
-            ):
-                raise ValueError("RAHAT_AI_LOCAL_EXACT_MATCH_LR kalibrə edilmiş, 1-dən böyük sonlu rəqəm olmalıdır")
-        if not isinstance(self.rahat_ai_local_enabled, bool):
-            raise ValueError("RAHAT_AI_LOCAL_ENABLED boolean olmalıdır")
-        if self.rahat_ai_local_device not in {"cpu", "cuda", "auto"}:
-            raise ValueError("RAHAT_AI_LOCAL_DEVICE cpu, cuda və ya auto olmalıdır")
-        for name, value in (
-            ("RAHAT_AI_VERIFIED_CORPUS_PATH", self.rahat_ai_verified_corpus_path),
-            ("RAHAT_AI_TOKENIZER_PATH", self.rahat_ai_tokenizer_path),
-            ("RAHAT_AI_MODEL_DIR", self.rahat_ai_model_dir),
-        ):
-            if value is not None and not value.strip():
-                raise ValueError(f"{name} boş ola bilməz")
-        if self.rahat_ai_local_enabled:
-            if not self.openai_api_key:
-                raise RuntimeError("RAHAT_AI_LOCAL_ENABLED üçün moderasiya/fallback OpenAI API açarı tələb olunur")
-            if not all((
-                self.rahat_ai_verified_corpus_path,
-                self.rahat_ai_tokenizer_path,
-                self.rahat_ai_model_dir,
-            )):
-                raise RuntimeError("Local Rahat AI üçün verified corpus, tokenizer və model yolları tələb olunur")
-            if self.rahat_ai_local_exact_match_lr is None:
-                raise RuntimeError("Local Rahat AI üçün held-out müəllim auditi ilə kalibrə edilmiş likelihood ratio tələb olunur")
 
         if self.rse_enabled:
             if not self.rse_service_url:
@@ -186,41 +117,6 @@ class Settings:
         rse_service_url = _normalize_optional_str(os.getenv("RSE_SERVICE_URL"))
         rse_service_token = _normalize_optional_str(os.getenv("RSE_SERVICE_TOKEN"))
 
-        rahat_ai_local_enabled = _parse_bool(
-            os.getenv("RAHAT_AI_LOCAL_ENABLED", "false"),
-            name="RAHAT_AI_LOCAL_ENABLED",
-        )
-        rahat_ai_verified_corpus_path = _normalize_optional_str(
-            os.getenv("RAHAT_AI_VERIFIED_CORPUS_PATH")
-        )
-        rahat_ai_tokenizer_path = _normalize_optional_str(
-            os.getenv("RAHAT_AI_TOKENIZER_PATH")
-        )
-        rahat_ai_model_dir = _normalize_optional_str(os.getenv("RAHAT_AI_MODEL_DIR"))
-        raw_likelihood_ratio = _normalize_optional_str(
-            os.getenv("RAHAT_AI_LOCAL_EXACT_MATCH_LR")
-        )
-        try:
-            rahat_ai_local_exact_match_lr = (
-                float(raw_likelihood_ratio) if raw_likelihood_ratio is not None else None
-            )
-            rahat_ai_local_supported_threshold = float(
-                os.getenv("RAHAT_AI_LOCAL_SUPPORTED_THRESHOLD", "0.95")
-            )
-            rahat_ai_local_refuted_threshold = float(
-                os.getenv("RAHAT_AI_LOCAL_REFUTED_THRESHOLD", "0.05")
-            )
-            rahat_ai_local_prior = float(os.getenv("RAHAT_AI_LOCAL_PRIOR", "0.5"))
-            rahat_ai_local_max_new_tokens = int(
-                os.getenv("RAHAT_AI_LOCAL_MAX_NEW_TOKENS", "96")
-            )
-            rahat_ai_local_top_k = int(os.getenv("RAHAT_AI_LOCAL_TOP_K", "3"))
-        except ValueError as exc:
-            raise ValueError("RAHAT_AI_LOCAL konfiqurasiya rəqəmləri düzgün formatda olmalıdır") from exc
-        rahat_ai_local_device = (
-            os.getenv("RAHAT_AI_LOCAL_DEVICE", "cpu").strip().lower()
-        )
-
         jwt_secret_key = _normalize_optional_str(os.getenv("JWT_SECRET_KEY"))
         if jwt_secret_key is None:
             jwt_secret_key = _normalize_optional_str(os.getenv("SECRET_KEY"))
@@ -248,17 +144,6 @@ class Settings:
             rse_service_url=rse_service_url,
             rse_service_token=rse_service_token,
             rse_timeout_seconds=rse_timeout_seconds,
-            rahat_ai_local_enabled=rahat_ai_local_enabled,
-            rahat_ai_verified_corpus_path=rahat_ai_verified_corpus_path,
-            rahat_ai_tokenizer_path=rahat_ai_tokenizer_path,
-            rahat_ai_model_dir=rahat_ai_model_dir,
-            rahat_ai_local_exact_match_lr=rahat_ai_local_exact_match_lr,
-            rahat_ai_local_supported_threshold=rahat_ai_local_supported_threshold,
-            rahat_ai_local_refuted_threshold=rahat_ai_local_refuted_threshold,
-            rahat_ai_local_prior=rahat_ai_local_prior,
-            rahat_ai_local_max_new_tokens=rahat_ai_local_max_new_tokens,
-            rahat_ai_local_top_k=rahat_ai_local_top_k,
-            rahat_ai_local_device=rahat_ai_local_device,
         )
 
 
