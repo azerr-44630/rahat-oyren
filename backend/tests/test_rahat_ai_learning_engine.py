@@ -79,6 +79,46 @@ def test_knowledge_review_keeps_wrong_claim_in_audit_but_disables_it():
     assert updated.status == KnowledgeStatus.REJECTED
     assert updated.statement == record.statement
     assert updated.last_posterior == pytest.approx(1 / 101)
+    assert len(updated.transition_history) == 1
+    transition = updated.transition_history[0]
+    assert transition.from_status == KnowledgeStatus.PROPOSED
+    assert transition.to_status == KnowledgeStatus.REJECTED
+    assert transition.evidence_ids == ("calc",)
+    assert transition.recorded_at.endswith("+00:00")
+
+
+def test_rejected_claim_can_be_reactivated_with_audited_transition():
+    record = KnowledgeRecord("claim-recheck", "Yoxlanılan iddia")
+    rejected = apply_evaluation(
+        record,
+        estimate_posterior(
+            prior=0.5,
+            evidence=[Evidence("counter-proof", "review-a", 0.001, verified=True)],
+        ),
+    )
+    assert rejected.status == KnowledgeStatus.REJECTED
+
+    reactivated = apply_evaluation(
+        rejected,
+        estimate_posterior(
+            prior=0.5,
+            evidence=[Evidence("new-proof", "review-b", 100.0, verified=True)],
+        ),
+    )
+
+    assert reactivated.status == KnowledgeStatus.ACTIVE
+    assert len(reactivated.transition_history) == 2
+    first, second = reactivated.transition_history
+    assert (first.from_status, first.to_status) == (
+        KnowledgeStatus.PROPOSED,
+        KnowledgeStatus.REJECTED,
+    )
+    assert (second.from_status, second.to_status) == (
+        KnowledgeStatus.REJECTED,
+        KnowledgeStatus.ACTIVE,
+    )
+    assert second.evidence_ids == ("new-proof",)
+    assert second.recorded_at.endswith("+00:00")
 
 
 def test_uncertain_claim_is_not_activated():
@@ -104,6 +144,7 @@ def test_decision_abstains_when_all_options_have_negative_expected_utility():
     )
     assert result.action is None
     assert result.expected_utility == 0
+
 
 def test_probability_boundary_values_are_rejected_without_division_errors():
     for invalid_prior in (0.0, 1.0, -0.1, 1.1):
@@ -141,6 +182,7 @@ def test_knowledge_evaluation_is_idempotent_when_reapplied():
     twice = apply_evaluation(once, estimate)
     assert once == twice
     assert twice.status == KnowledgeStatus.ACTIVE
+    assert len(twice.transition_history) == 1
 
 
 def test_rejected_knowledge_stays_rejected_when_same_evaluation_repeats():
@@ -153,3 +195,4 @@ def test_rejected_knowledge_stays_rejected_when_same_evaluation_repeats():
     twice = apply_evaluation(once, estimate)
     assert once == twice
     assert twice.status == KnowledgeStatus.REJECTED
+    assert len(twice.transition_history) == 1
