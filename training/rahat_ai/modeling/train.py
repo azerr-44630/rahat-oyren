@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import random
 import tempfile
-from typing import Any, Iterable
+from typing import Any
 
 import torch
 from torch.nn import functional as F
