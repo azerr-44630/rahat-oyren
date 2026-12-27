@@ -74,3 +74,18 @@ dump's CC BY-SA obligations and model-weight implications remain unresolved;
 unlicensed official exam/curriculum text is excluded. The tooling can be
 tested with synthetic fixtures, but no real tokenizer or vocabulary-size
 recommendation should be claimed until an approved verified export exists.
+
+
+## Dataset source readiness notes
+
+- `allmalab/az-multiple-choice-questions` is a promising Azerbaijani school-question
+  candidate: its Hugging Face card declares Apache-2.0 and 22 subjects. The
+  repository is gated and requires accepting a condition to share contact
+  information; no files have been downloaded or ingested by this project.
+  Access and source provenance must be reviewed before use.
+- `allmalab/DOLLMA` declares CC-BY-NC-SA-4.0 and is excluded from the
+  commercial-use training corpus unless separate permission changes that status.
+- `allmalab/azwiki` declares CC-BY-SA-3.0 and is gated; it is not a substitute
+  for the separate Wikipedia dump review or model-weight licensing decision.
+
+These are source-readiness notes, not an approval to ingest any of the datasets.
