@@ -67,6 +67,34 @@ jobs:
           ALLOW_DESTRUCTIVE_TEST_DB_RESET: "1"
         run: python -m pytest -q
 
+  tokenizer-tooling-test:
+    name: Tokenizer tooling (Python 3.12)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+
+      - name: Install optional tokenizer tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest -r training/requirements.txt
+
+      - name: Compile training utilities
+        run: python -m compileall -q training
+
+      - name: Run tokenizer tests
+        env:
+          PYTHONPATH: backend
+        run: python -m pytest -q training/tests
+
   postgres-backup-restore-smoke:
     name: PostgreSQL backup/restore smoke test
     runs-on: ubuntu-latest
