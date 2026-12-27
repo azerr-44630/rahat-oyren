@@ -3,12 +3,18 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 import math
 from pathlib import Path
 import re
 from typing import Iterable
 
-from app.services.rahat_ai.corpus import normalized_text, read_jsonl, verify_export
+from app.services.rahat_ai.corpus import (
+    manifest_path_for,
+    normalized_text,
+    read_jsonl,
+    verify_export,
+)
 
 
 _TOKEN_RE = re.compile(r"[^\w]+", flags=re.UNICODE)
@@ -44,12 +50,25 @@ class RetrievedEvidence:
 class VerifiedRAGIndex:
     """In-memory lexical index. Retrieval scores are relevance, not confidence."""
 
-    def __init__(self, records: Iterable[object], dataset_sha256: str) -> None:
+    def __init__(
+        self,
+        records: Iterable[object],
+        dataset_sha256: str,
+        *,
+        allowed_splits: tuple[str, ...] = ("train",),
+    ) -> None:
+        if not allowed_splits or any(
+            split not in {"train", "validation", "test"} for split in allowed_splits
+        ):
+            raise ValueError("allowed_splits yalnız train/validation/test dəyərlərini qəbul edir")
         self.dataset_sha256 = dataset_sha256
+        self.indexed_splits = tuple(dict.fromkeys(allowed_splits))
         self._documents = []
         for record in records:
             if record.review.status.value != "verified":
                 raise ValueError("RAG indeksi yalnız verified qeydlərdən qurula bilər")
+            if record.split not in self.indexed_splits:
+                continue
             text = " ".join(
                 part for part in (record.context, record.prompt, record.target) if part
             )
@@ -71,9 +90,25 @@ class VerifiedRAGIndex:
             self._document_frequency.update(set(item["tokens"]))
 
     @classmethod
-    def from_verified_export(cls, dataset_path: str | Path) -> "VerifiedRAGIndex":
-        manifest = verify_export(dataset_path)
-        return cls(read_jsonl(dataset_path), manifest.dataset_sha256)
+    def from_verified_export(
+        cls,
+        dataset_path: str | Path,
+        *,
+        allowed_splits: tuple[str, ...] = ("train",),
+    ) -> "VerifiedRAGIndex":
+        dataset = Path(dataset_path).resolve()
+        audit_manifest = manifest_path_for(dataset)
+        signature = _artifact_signature((dataset, audit_manifest))
+        normalized_splits = tuple(dict.fromkeys(allowed_splits))
+        return _load_verified_index_cached(
+            str(dataset),
+            normalized_splits,
+            signature,
+        )
+
+    @classmethod
+    def clear_cache(cls) -> None:
+        _load_verified_index_cached.cache_clear()
 
     def retrieve(
         self,
@@ -142,3 +177,33 @@ class VerifiedRAGIndex:
             if len(results) >= top_k:
                 break
         return results
+
+
+
+def _artifact_signature(paths: tuple[Path, ...]) -> tuple[tuple[int, int, int, int], ...]:
+    signature = []
+    for path in paths:
+        stat = path.stat()
+        signature.append((
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
+            getattr(stat, "st_ino", 0),
+        ))
+    return tuple(signature)
+
+
+@lru_cache(maxsize=4)
+def _load_verified_index_cached(
+    dataset_path: str,
+    allowed_splits: tuple[str, ...],
+    signature: tuple[tuple[int, int, int, int], ...],
+) -> VerifiedRAGIndex:
+    # The stat signature invalidates this process-local cache after artifact changes.
+    del signature
+    manifest = verify_export(dataset_path)
+    return VerifiedRAGIndex(
+        read_jsonl(dataset_path),
+        manifest.dataset_sha256,
+        allowed_splits=allowed_splits,
+    )

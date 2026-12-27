@@ -77,6 +77,7 @@ def _export(tmp_path):
 def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_path):
     dataset = _export(tmp_path)
     index = VerifiedRAGIndex.from_verified_export(dataset)
+    assert VerifiedRAGIndex.from_verified_export(dataset) is index
     results = index.retrieve("kəsrləri toplayırıq məxrəclər surətləri", top_k=5)
 
     assert len(results) == 1
@@ -86,6 +87,11 @@ def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_
     assert results[0].review_audit_reference.startswith("review-")
     assert results[0].retrieval_score > 0
     assert index.dataset_sha256
+    # Validation/test rows remain held out from the retrieval context.
+    assert index.retrieve(
+        "üçbucağın daxili bucaqlarının cəmi 180 dərəcədir",
+        topic_id="geometry",
+    ) == []
 
 
 def test_rag_retrieval_score_is_not_exposed_as_confidence():
@@ -151,19 +157,25 @@ def test_exact_match_validator_produces_evidence_only_for_target_spans():
         [retrieved],
         likelihood_ratio=100.0,
     ) == []
+    # A single generic trailing word is not enough to establish a grounded answer.
+    assert _exact_match_evidence(
+        "toplayırıq",
+        [retrieved],
+        likelihood_ratio=100.0,
+    ) == []
 
 
-def test_correlated_retrieval_evidence_is_counted_once_by_group():
+def test_correlated_retrieval_evidence_is_counted_once_by_source():
     first = RetrievedEvidence(
-        record_id="r1", source_id="s1", topic_id="fractions", lesson_id="l1",
-        group_id="same-group", license_id="CC-BY-4.0", license_version="4.0",
+        record_id="r1", source_id="same-source", topic_id="fractions", lesson_id="l1",
+        group_id="group-1", license_id="CC-BY-4.0", license_version="4.0",
         review_audit_reference="a1", reviewed_by="teacher",
         reviewed_at="2026-12-27T12:00:00+04:00",
         prompt="Sual", target="Eyni cavab", context=None, retrieval_score=1.0,
     )
     second = RetrievedEvidence(
-        record_id="r2", source_id="s2", topic_id="fractions", lesson_id="l1",
-        group_id="same-group", license_id="CC-BY-4.0", license_version="4.0",
+        record_id="r2", source_id="same-source", topic_id="fractions", lesson_id="l1",
+        group_id="group-2", license_id="CC-BY-4.0", license_version="4.0",
         review_audit_reference="a2", reviewed_by="teacher",
         reviewed_at="2026-12-27T12:00:00+04:00",
         prompt="Başqa sual", target="Eyni cavab", context=None, retrieval_score=0.9,

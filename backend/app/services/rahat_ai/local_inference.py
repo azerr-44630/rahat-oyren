@@ -6,6 +6,7 @@ lightweight when local inference is disabled.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -50,7 +51,74 @@ def _read_json(path: Path, label: str) -> dict[str, Any]:
     return value
 
 
+def _artifact_signature(paths: tuple[Path, ...]) -> tuple[tuple[int, int, int, int], ...]:
+    result = []
+    for path in paths:
+        stat = path.stat()
+        result.append((
+            stat.st_size,
+            stat.st_mtime_ns,
+            stat.st_ctime_ns,
+            getattr(stat, "st_ino", 0),
+        ))
+    return tuple(result)
+
+
 def load_verified_local_model(
+    *,
+    dataset_path: str | Path,
+    tokenizer_path: str | Path,
+    model_dir: str | Path,
+    device_name: str = "cpu",
+) -> LocalModelRuntime:
+    """Return a cached runtime, invalidated whenever any linked artifact changes."""
+    dataset = Path(dataset_path).resolve()
+    tokenizer_file = Path(tokenizer_path).resolve()
+    model_directory = Path(model_dir).resolve()
+    paths = (
+        dataset,
+        manifest_path_for(dataset),
+        tokenizer_file,
+        tokenizer_file.with_name("tokenizer_manifest.json"),
+        model_directory / "best_checkpoint.pt",
+        model_directory / "model_manifest.json",
+    )
+    try:
+        signature = _artifact_signature(paths)
+    except OSError as exc:
+        raise LocalInferenceError("Local model artefaktlarından biri tapılmadı") from exc
+    return _load_verified_local_model_cached(
+        str(dataset),
+        str(tokenizer_file),
+        str(model_directory),
+        device_name,
+        signature,
+    )
+
+
+@lru_cache(maxsize=2)
+def _load_verified_local_model_cached(
+    dataset_path: str,
+    tokenizer_path: str,
+    model_dir: str,
+    device_name: str,
+    signature: tuple[tuple[int, int, int, int], ...],
+) -> LocalModelRuntime:
+    del signature
+    return _load_verified_local_model_uncached(
+        dataset_path=dataset_path,
+        tokenizer_path=tokenizer_path,
+        model_dir=model_dir,
+        device_name=device_name,
+    )
+
+
+def clear_local_model_cache() -> None:
+    """Explicit invalidation hook for deployments that replace model artifacts."""
+    _load_verified_local_model_cached.cache_clear()
+
+
+def _load_verified_local_model_uncached(
     *,
     dataset_path: str | Path,
     tokenizer_path: str | Path,
