@@ -52,8 +52,9 @@ evidence or a quality score.
 
 ## Audit history
 
-Rule-audit events and human-review events are appended to metadata history
-arrays. The current `ReviewAudit` fields identify the latest decision.
+License-review, rule-audit, and human-review events are appended to separate
+metadata history arrays. The current `ReviewAudit` fields identify the latest
+content-review decision; license decisions remain in `license_review_history`.
 Corrections should create a new record/version rather than silently rewriting
 an already reviewed record.
 
