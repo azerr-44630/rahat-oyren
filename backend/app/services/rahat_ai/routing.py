@@ -90,7 +90,8 @@ def _exact_match_evidence(
         if is_exact_or_target_span:
             result.append(Evidence(
                 evidence_id=item.record_id,
-                independence_group=item.group_id,
+                # Distinct lesson groups from one source are still correlated.
+                independence_group=item.source_id,
                 likelihood_ratio=likelihood_ratio,
                 verified=True,
                 note="exact_normalized_target_match",
