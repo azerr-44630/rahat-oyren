@@ -255,3 +255,150 @@ def test_exact_duplicate_content_checks_every_split_pair():
         ("test", "train"),
         ("test", "validation"),
     }
+
+
+def _verified_record(record_id, group_id, split, prompt="Yoxlama sualı", target="Yoxlama cavabı"):
+    return CorpusRecord(
+        record_id=record_id,
+        prompt=prompt,
+        target=target,
+        source_id="verified-source-1",
+        topic_id="math",
+        lesson_id="lesson-verified",
+        group_id=group_id,
+        split=split,
+        source_type=SourceType.HUMAN,
+        license=LicenseRef("CC-BY-4.0", "4.0"),
+        review=ReviewAudit(
+            status=ReviewStatus.VERIFIED,
+            audited_by="teacher-1",
+            audited_at="2026-12-27T12:00:00+04:00",
+            audit_method="human",
+            audit_reference="audit-001",
+        ),
+    )
+
+
+def test_verified_only_export_creates_hash_linked_manifest(tmp_path):
+    from app.services.rahat_ai.corpus import export_verified_jsonl, verify_export
+
+    dataset = tmp_path / "verified.jsonl"
+    record = _verified_record("v-001", "verified-group", "train")
+    manifest = export_verified_jsonl(
+        [record],
+        dataset,
+        auditor="corpus-admin",
+        created_at="2026-12-27T12:30:00+04:00",
+    )
+
+    assert dataset.exists()
+    assert manifest.record_count == 1
+    assert manifest.created_by == "corpus-admin"
+    assert manifest.license_refs == ("CC-BY-4.0@4.0",)
+    assert manifest.source_ids == ("verified-source-1",)
+    checked = verify_export(dataset)
+    assert checked == manifest
+
+
+def test_export_blocks_pending_review_and_creates_no_output(tmp_path):
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl, manifest_path_for
+
+    dataset = tmp_path / "pending.jsonl"
+    with pytest.raises(CorpusExportError, match="yalnız verified"):
+        export_verified_jsonl([_record("p-001", "g-pending", "train")], dataset, auditor="admin")
+    assert not dataset.exists()
+    assert not manifest_path_for(dataset).exists()
+
+
+def test_export_blocks_rejected_records(tmp_path):
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl
+
+    rejected = CorpusRecord(
+        record_id="r-rejected", prompt="Sual", target="Yanlış cavab",
+        source_id="source-1", topic_id="math", lesson_id="lesson-1",
+        group_id="g-rejected", split="train", source_type=SourceType.HUMAN,
+        license=LicenseRef("CC-BY-4.0", "4.0"),
+        review=ReviewAudit(
+            status=ReviewStatus.REJECTED, audited_by="teacher-1",
+            audited_at="2026-12-27T12:00:00+04:00", audit_method="human",
+            audit_reference="reject-001",
+        ),
+    )
+    with pytest.raises(CorpusExportError, match="yalnız verified"):
+        export_verified_jsonl([rejected], tmp_path / "rejected.jsonl", auditor="admin")
+
+
+def test_export_blocks_group_leakage_and_exact_duplicates(tmp_path):
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl
+
+    leaked = [
+        _verified_record("v-1", "same-group", "train", "Sual 1", "Cavab 1"),
+        _verified_record("v-2", "same-group", "test", "Sual 2", "Cavab 2"),
+    ]
+    with pytest.raises(CorpusExportError, match="group_split_leakage"):
+        export_verified_jsonl(leaked, tmp_path / "leaked.jsonl", auditor="admin")
+
+    duplicates = [
+        _verified_record("v-3", "g-3", "train", "O’Neil kimdir?", "Cavab"),
+        _verified_record("v-4", "g-4", "test", "O'Neil kimdir?", "Cavab"),
+    ]
+    with pytest.raises(CorpusExportError, match="duplicate_content"):
+        export_verified_jsonl(duplicates, tmp_path / "duplicates.jsonl", auditor="admin")
+
+
+def test_export_refuses_to_overwrite_existing_dataset(tmp_path):
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl
+
+    dataset = tmp_path / "existing.jsonl"
+    dataset.write_text("do-not-overwrite", encoding="utf-8")
+    with pytest.raises(CorpusExportError, match="artıq mövcuddur"):
+        export_verified_jsonl(
+            [_verified_record("v-5", "g-5", "train")],
+            dataset,
+            auditor="admin",
+        )
+    assert dataset.read_text(encoding="utf-8") == "do-not-overwrite"
+
+
+def test_export_rejects_empty_input_and_invalid_auditor_or_timestamp(tmp_path):
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl
+
+    with pytest.raises(CorpusExportError, match="boş korpus"):
+        export_verified_jsonl([], tmp_path / "empty.jsonl", auditor="admin")
+    with pytest.raises(CorpusExportError, match="auditor"):
+        export_verified_jsonl([_verified_record("v-6", "g-6", "train")], tmp_path / "no-auditor.jsonl", auditor=" ")
+    with pytest.raises(CorpusExportError, match="saat qurşaqlı"):
+        export_verified_jsonl(
+            [_verified_record("v-7", "g-7", "train")],
+            tmp_path / "bad-time.jsonl",
+            auditor="admin",
+            created_at="2026-12-27T12:00:00",
+        )
+
+
+def test_manifest_detects_dataset_tampering(tmp_path):
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl, verify_export
+
+    dataset = tmp_path / "tamper.jsonl"
+    export_verified_jsonl(
+        [_verified_record("v-8", "g-8", "train")],
+        dataset,
+        auditor="admin",
+    )
+    dataset.write_bytes(dataset.read_bytes() + b" ")
+    with pytest.raises(CorpusExportError, match="SHA-256"):
+        verify_export(dataset)
+
+
+def test_export_keeps_original_text_not_normalized_copy(tmp_path):
+    from app.services.rahat_ai.corpus import export_verified_jsonl, read_jsonl
+
+    original = "O’Neil — 2 × 3"
+    dataset = tmp_path / "original.jsonl"
+    export_verified_jsonl(
+        [_verified_record("v-9", "g-9", "train", original, "Nəticə")],
+        dataset,
+        auditor="admin",
+    )
+    exported = list(read_jsonl(dataset))[0]
+    assert exported.prompt == original
