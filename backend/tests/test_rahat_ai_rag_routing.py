@@ -1,3 +1,4 @@
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -76,7 +77,7 @@ def _export(tmp_path):
 def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_path):
     dataset = _export(tmp_path)
     index = VerifiedRAGIndex.from_verified_export(dataset)
-    results = index.retrieve("kəsrləri toplamaq surət məxrəc", top_k=5)
+    results = index.retrieve("kəsrləri toplayırıq məxrəclər surətləri", top_k=5)
 
     assert len(results) == 1
     assert results[0].record_id in {"frac-1", "frac-2"}
@@ -113,12 +114,7 @@ def test_rag_rejects_unverified_records():
         "pending-1", "train", "pending-group",
         "Sual", "Cavab",
     )
-    pending = CorpusRecord(
-        **{
-            **pending.__dict__,
-            "review": ReviewAudit(status=ReviewStatus.PENDING_REVIEW),
-        }
-    )
+    pending = replace(pending, review=ReviewAudit(status=ReviewStatus.PENDING_REVIEW))
     with pytest.raises(ValueError, match="yalnız verified"):
         VerifiedRAGIndex([pending], "a" * 64)
 
