@@ -108,3 +108,32 @@ unk_rate/truncation measurements, and model training remain out of scope.
 The example is an ingestion shape only, not a claim that the placeholder source
 or lesson content has been licensed or approved. The validator's report must be
 valid before a later export gate can consider any record.
+
+
+## Verified-only export and audit manifest
+
+`export_verified_jsonl` accepts only records with `review.status=verified`.
+It stages the JSONL file, re-reads it through the strict reader, runs the full
+validator, and publishes nothing if any record is pending/rejected, a license
+pair is disallowed, an audit is incomplete, a duplicate exists, or a split
+leakage issue is found. Existing output paths are never overwritten.
+
+Each successful export receives a sidecar
+`<dataset>.manifest.json` containing:
+
+- manifest, corpus-schema, and normalization-contract versions;
+- SHA-256 of the exact exported JSONL bytes;
+- record count and timezone-aware creation timestamp;
+- exporting auditor identity;
+- sorted SPDX license/version references and source IDs.
+
+`verify_export` recomputes the dataset hash, re-reads and revalidates every
+record, and checks the count, source IDs, and license summary against the
+manifest. The hash detects accidental or unauthorized content changes when
+the manifest is kept separately, but it is not a digital signature: signing
+and trusted key management are deliberately outside this stage.
+
+The export is a training-data eligibility gate, not proof that an upstream
+source's declared license is genuine. Source-level license evidence and
+attribution must still be reviewed and recorded before a record can be
+verified.
