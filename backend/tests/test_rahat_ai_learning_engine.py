@@ -104,3 +104,52 @@ def test_decision_abstains_when_all_options_have_negative_expected_utility():
     )
     assert result.action is None
     assert result.expected_utility == 0
+
+def test_probability_boundary_values_are_rejected_without_division_errors():
+    for invalid_prior in (0.0, 1.0, -0.1, 1.1):
+        with pytest.raises(ValueError):
+            estimate_posterior(prior=invalid_prior, evidence=[])
+
+
+def test_probability_handles_extreme_but_finite_likelihood_ratios():
+    result = estimate_posterior(
+        prior=0.5,
+        evidence=[Evidence("strong", "trusted-check", 1e300, verified=True)],
+    )
+    assert result.posterior == pytest.approx(1.0)
+    assert result.status == EvidenceStatus.SUPPORTED
+
+
+def test_equal_expected_utility_uses_deterministic_action_name_tiebreak():
+    result = choose_action(
+        [
+            ActionOption("zeta", 1.0, reward_if_success=5, cost_if_failure=0),
+            ActionOption("alpha", 1.0, reward_if_success=5, cost_if_failure=0),
+        ]
+    )
+    assert result.action == "alpha"
+    assert result.expected_utility == pytest.approx(5.0)
+
+
+def test_knowledge_evaluation_is_idempotent_when_reapplied():
+    record = KnowledgeRecord("claim-repeat", "2 + 2 = 4")
+    estimate = estimate_posterior(
+        prior=0.5,
+        evidence=[Evidence("proof", "independent-proof", 99.0, verified=True)],
+    )
+    once = apply_evaluation(record, estimate)
+    twice = apply_evaluation(once, estimate)
+    assert once == twice
+    assert twice.status == KnowledgeStatus.ACTIVE
+
+
+def test_rejected_knowledge_stays_rejected_when_same_evaluation_repeats():
+    record = KnowledgeRecord("claim-wrong", "2 + 2 = 5")
+    estimate = estimate_posterior(
+        prior=0.5,
+        evidence=[Evidence("counter-proof", "calculator", 0.001, verified=True)],
+    )
+    once = apply_evaluation(record, estimate)
+    twice = apply_evaluation(once, estimate)
+    assert once == twice
+    assert twice.status == KnowledgeStatus.REJECTED
