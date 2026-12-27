@@ -1,3 +1,7 @@
+from app.services.rahat_ai.corpus.export import (
+    AuditManifest, CorpusExportError, export_verified_jsonl,
+    manifest_path_for, verify_export,
+)
 from app.services.rahat_ai.corpus.jsonl import CorpusJSONLError, iter_jsonl, read_jsonl
 from app.services.rahat_ai.corpus.normalization import NORMALIZATION_CONTRACT_VERSION, normalized_text
 from app.services.rahat_ai.corpus.schema import (
@@ -10,10 +14,12 @@ from app.services.rahat_ai.corpus.validation import (
 )
 
 __all__ = [
-    'ALLOWED_SPLITS', 'CORPUS_SCHEMA_VERSION', 'LICENSE_VERSIONS',
+    'ALLOWED_SPLITS', 'AuditManifest', 'CORPUS_SCHEMA_VERSION',
+    'CorpusExportError', 'LICENSE_VERSIONS',
     'NORMALIZATION_CONTRACT_VERSION', 'CorpusJSONLError', 'CorpusRecord',
     'LicenseRef', 'ReviewAudit', 'ReviewStatus', 'SourceType',
     'TokenizerOptions', 'ValidationIssue', 'ValidationReport',
-    'iter_jsonl', 'normalized_text', 'read_jsonl', 'teacher_self_confidence',
-    'validate_records',
+    'export_verified_jsonl', 'iter_jsonl', 'manifest_path_for',
+    'normalized_text', 'read_jsonl', 'teacher_self_confidence',
+    'validate_records', 'verify_export',
 ]
