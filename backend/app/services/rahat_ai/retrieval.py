@@ -8,15 +8,16 @@ from pathlib import Path
 import re
 from typing import Iterable
 
-from app.services.rahat_ai.corpus import read_jsonl, verify_export
+from app.services.rahat_ai.corpus import normalized_text, read_jsonl, verify_export
 
 
 _TOKEN_RE = re.compile(r"[^\w]+", flags=re.UNICODE)
 
 
 def _tokens(text: str) -> list[str]:
+    normalized = normalized_text(text).casefold()
     return [
-        token for token in _TOKEN_RE.split(text.casefold())
+        token for token in _TOKEN_RE.split(normalized)
         if token and len(token) > 1
     ]
 
@@ -29,6 +30,10 @@ class RetrievedEvidence:
     lesson_id: str
     group_id: str
     license_id: str
+    license_version: str | None
+    review_audit_reference: str | None
+    reviewed_by: str | None
+    reviewed_at: str | None
     prompt: str
     target: str
     context: str | None
@@ -119,6 +124,10 @@ class VerifiedRAGIndex:
                 lesson_id=record.lesson_id,
                 group_id=record.group_id,
                 license_id=record.license.spdx_id,
+                license_version=record.license.version,
+                review_audit_reference=record.review.audit_reference,
+                reviewed_by=record.review.audited_by,
+                reviewed_at=record.review.audited_at,
                 prompt=record.prompt,
                 target=record.target,
                 context=record.context,
