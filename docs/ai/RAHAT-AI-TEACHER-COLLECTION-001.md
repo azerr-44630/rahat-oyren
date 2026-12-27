@@ -22,8 +22,10 @@ before an operator assigns an SPDX license to generated content. If rights are
 unknown, the example must not enter the commercial-use corpus.
 
 Every generated example starts as `source_type=teacher_llm` and
-`review.status=pending_review`. The pending queue is separate from the
-verified export and cannot pass its export gate.
+`review.status=pending_review`. Intake requires a license-evidence reference.
+A separate human license review must approve that exact reference before a
+content reviewer can mark the example verified. The pending queue is separate
+from the verified export and cannot pass its export gate.
 
 ## Review lifecycle
 
@@ -31,12 +33,16 @@ verified export and cannot pass its export gate.
 2. `write_pending_queue` writes only teacher-LLM pending records to a new,
    non-overwriting JSONL queue, runs the structural rule audit, and validates
    IDs, licenses, duplicates, and split/group invariants.
-3. `apply_rule_audit` can be used for a later recheck; it appends a versioned
+3. `apply_license_review` records a separate human approval/rejection of the
+   declared license basis. Content approval cannot override a rejected or
+   missing license review.
+4. `apply_rule_audit` can be used for a later recheck; it appends a versioned
    rule-audit event. It never sets `verified`.
-4. `apply_human_review` requires an explicit reviewer, audit reference,
+5. `apply_human_review` requires an explicit reviewer, audit reference,
    timezone-aware timestamp, decision, and four scores:
    correctness, completeness, explanation quality, and curriculum alignment.
-5. Approval is possible only after a passing rule audit and all scores meet
+6. Approval is possible only after both an approved license review, a passing
+   rule audit, and all scores meet
    the configurable minimum. Rejection is retained as an audited state.
 
 The quality rubric uses a 0–5 scale. The default minimum approval score is 3.0;
