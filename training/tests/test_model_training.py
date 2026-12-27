@@ -12,6 +12,7 @@ from app.services.rahat_ai.corpus import (
     export_verified_jsonl,
 )
 from training.rahat_ai.tokenizer.train import train_bpe_tokenizer
+from app.services.rahat_ai.local_inference import load_verified_local_model
 from training.rahat_ai.modeling import (
     ModelTrainingConfig,
     ModelTrainingError,
@@ -95,6 +96,12 @@ def test_tiny_causal_lm_forward_shape_and_context_guard():
     first = model(torch.tensor([[1, 2, 3]], dtype=torch.long))
     changed_future = model(torch.tensor([[1, 9, 8]], dtype=torch.long))
     assert torch.allclose(first[:, 0, :], changed_future[:, 0, :], atol=1e-6)
+    generated = model.generate(
+        torch.tensor([[1, 2]], dtype=torch.long),
+        max_new_tokens=3,
+        eos_token_id=3,
+    )
+    assert 3 <= generated.shape[1] <= 5
     with pytest.raises(ValueError, match="context limitini"):
         model(torch.ones((1, 9), dtype=torch.long))
 
@@ -138,6 +145,14 @@ def test_verified_corpus_trains_model_and_writes_linked_checkpoint(tmp_path):
     assert (output / "training_history.json").exists()
     assert (output / "test_error_analysis.json").exists()
     assert verify_model_artifact(output, dataset, tokenizer) == manifest
+    runtime = load_verified_local_model(
+        dataset_path=dataset,
+        tokenizer_path=tokenizer,
+        model_dir=output,
+        device_name="cpu",
+    )
+    assert runtime.model.config.max_seq_len == 16
+    assert runtime.tokenizer_manifest["dataset_sha256"] == manifest["dataset_sha256"]
 
 
 def test_training_requires_train_validation_and_test_splits(tmp_path):
