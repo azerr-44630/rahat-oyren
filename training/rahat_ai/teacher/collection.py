@@ -32,6 +32,7 @@ PROVENANCE_FIELDS = (
     "generation_id",
     "generated_at",
     "prompt_template_sha256",
+    "license_evidence_reference",
 )
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
@@ -95,6 +96,7 @@ def build_pending_record(
     generation_id: str,
     generated_at: str,
     prompt_template_sha256: str,
+    license_evidence_reference: str,
     language: str = "az",
     context: str | None = None,
     metadata: dict[str, Any] | None = None,
@@ -112,6 +114,7 @@ def build_pending_record(
         "model": model,
         "model_version": model_version,
         "generation_id": generation_id,
+        "license_evidence_reference": license_evidence_reference,
         "language": language,
     }
     cleaned = {key: _required_text(value, key) for key, value in text_fields.items()}
@@ -138,6 +141,7 @@ def build_pending_record(
         "generation_id": cleaned["generation_id"],
         "generated_at": generated_at,
         "prompt_template_sha256": prompt_template_sha256,
+        "license_evidence_reference": cleaned["license_evidence_reference"],
     }
 
     return CorpusRecord(
@@ -187,6 +191,8 @@ def apply_rule_audit(
             value = provenance.get(field)
             if not isinstance(value, str) or not value.strip():
                 issues.append(f"missing_teacher_llm_{field}")
+        if not provenance.get("license_evidence_reference"):
+            issues.append("missing_license_evidence_reference")
         if not isinstance(provenance.get("prompt_template_sha256"), str) or not SHA256_PATTERN.fullmatch(
             provenance.get("prompt_template_sha256", "")
         ):
@@ -257,6 +263,19 @@ def apply_human_review(
 
     rule_audit = record.metadata.get("rule_audit")
     if decision is ReviewDecision.APPROVE:
+        license_review = record.metadata.get("license_review")
+        license_history = record.metadata.get("license_review_history")
+        provenance = record.metadata.get("teacher_llm")
+        if (
+            not isinstance(license_review, dict)
+            or license_review.get("decision") != "approve"
+            or not isinstance(license_history, list)
+            or not license_history
+            or license_history[-1] != license_review
+            or not isinstance(provenance, dict)
+            or license_review.get("evidence_reference") != provenance.get("license_evidence_reference")
+        ):
+            raise TeacherCollectionError("verified üçün ayrıca təsdiqlənmiş lisenziya auditi tələb olunur")
         rule_history = record.metadata.get("rule_audit_history")
         if (
             not isinstance(rule_audit, dict)
