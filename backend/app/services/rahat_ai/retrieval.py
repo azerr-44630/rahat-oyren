@@ -26,6 +26,7 @@ def _tokens(text: str) -> list[str]:
 class RetrievedEvidence:
     record_id: str
     source_id: str
+    source_reference: str | None
     topic_id: str
     lesson_id: str
     group_id: str
@@ -117,9 +118,14 @@ class VerifiedRAGIndex:
             if record.group_id in seen_groups:
                 continue
             seen_groups.add(record.group_id)
+            metadata = record.metadata if isinstance(record.metadata, dict) else {}
+            source_reference = metadata.get("source_reference") or metadata.get("source_url")
+            if not isinstance(source_reference, str):
+                source_reference = None
             results.append(RetrievedEvidence(
                 record_id=record.record_id,
                 source_id=record.source_id,
+                source_reference=source_reference,
                 topic_id=record.topic_id,
                 lesson_id=record.lesson_id,
                 group_id=record.group_id,
