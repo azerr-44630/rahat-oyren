@@ -29,10 +29,10 @@ verified export and cannot pass its export gate.
 
 1. `build_pending_record` validates provenance and creates a pending record.
 2. `write_pending_queue` writes only teacher-LLM pending records to a new,
-   non-overwriting JSONL queue and validates IDs, licenses, duplicates, and
-   split/group invariants.
-3. `apply_rule_audit` checks structural/provenance invariants and appends a
-   versioned rule-audit event. It never sets `verified`.
+   non-overwriting JSONL queue, runs the structural rule audit, and validates
+   IDs, licenses, duplicates, and split/group invariants.
+3. `apply_rule_audit` can be used for a later recheck; it appends a versioned
+   rule-audit event. It never sets `verified`.
 4. `apply_human_review` requires an explicit reviewer, audit reference,
    timezone-aware timestamp, decision, and four scores:
    correctness, completeness, explanation quality, and curriculum alignment.
