@@ -549,7 +549,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
       setAsgInstructions('');
       setAsgDueAt('');
       setSelectedQuestionIds([]);
-      notify('Tapşırıq yaradıldı və sual dəsti əlavə edildi', 'ok');
+      notify(questionIds.length ? 'Tapşırıq yaradıldı və sual dəsti əlavə edildi' : 'Tapşırıq yaradıldı', 'ok');
       await loadAssignments(selectedClass);
     } catch (err) {
       notify(
@@ -1162,6 +1162,30 @@ function ClassesTab({ activeOrgId, notify, user }) {
                 onChange={(e) => setAsgDueAt(e.target.value)}
               />
             </label>
+            <div className="stack">
+              <strong>Təsdiqlənmiş sualları tapşırığa əlavə et</strong>
+              <p className="muted small">Yalnız pedaqoji yoxlamadan və kommersiya hüquq təsdiqindən keçmiş, sinif səviyyəsinə uyğun suallar seçilə bilər.</p>
+              {attachableQuestionItems.length === 0 ? (
+                <p className="muted small">Bu sinif üçün hələ təsdiqlənmiş sual yoxdur.</p>
+              ) : (
+                <div className="stack">
+                  {attachableQuestionItems.map((item) => (
+                    <label className="checkbox-row" key={item.id}>
+                      <input
+                        type="checkbox"
+                        checked={selectedQuestionIds.includes(item.id)}
+                        onChange={(event) => setSelectedQuestionIds((current) => (
+                          event.target.checked
+                            ? [...current, item.id]
+                            : current.filter((id) => id !== item.id)
+                        ))}
+                      />
+                      <span>{item.prompt} <span className="muted small">({item.grade_level}-ci sinif · {item.subject_code})</span></span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="inline-form">
               <input
                 type="number"
@@ -1193,9 +1217,21 @@ function ClassesTab({ activeOrgId, notify, user }) {
                   <span className="badge">{a.is_published ? 'Dərc edilib' : 'Qaralama'}</span>
                   {a.max_score !== null && <span className="muted small"> • {a.max_score} bal</span>}
                 </div>
-                <button type="button" className="btn-secondary" onClick={() => openAssignment(a)}>
-                  Təhvillər
-                </button>
+                <div className="inline-form">
+                  <button type="button" className="btn-secondary" onClick={() => openAssignment(a)}>
+                    Aç
+                  </button>
+                  {!a.is_published && (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={publishingAssignmentId === a.id}
+                      onClick={() => handlePublishAssignment(a)}
+                    >
+                      {publishingAssignmentId === a.id ? 'Dərc edilir…' : 'Dərc et'}
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -1203,6 +1239,55 @@ function ClassesTab({ activeOrgId, notify, user }) {
           {activeAsg && (
             <div className="subbox stack">
               <strong>{activeAsg.title} — Təhvillər</strong>
+              {assignmentQuestions.length > 0 && (
+                <section className="stack">
+                  <h4>Tapşırıq sualları ({assignmentQuestions.length})</h4>
+                  <ol className="list">
+                    {assignmentQuestions.map((question) => (
+                      <li key={question.id} className="list-item stack">
+                        <strong>{question.prompt}</strong>
+                        <div className="muted small">
+                          {question.subject_code} · {question.grade_level}-ci sinif · {question.question_type}
+                        </div>
+                        {question.options?.map((option) => (
+                          <div className="muted small" key={option.id}>{option.id}. {option.text}</div>
+                        ))}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+              {!activeAsg.is_published && assignmentQuestions.length === 0 && (user?.role === 'teacher' || user?.role === 'admin') && (
+                <section className="stack">
+                  <strong>Qaralama tapşırığa sual dəsti əlavə et</strong>
+                  {attachableQuestionItems.length === 0 ? (
+                    <p className="muted small">Əlavə etmək üçün təsdiqlənmiş sual yoxdur.</p>
+                  ) : (
+                    attachableQuestionItems.map((item) => (
+                      <label className="checkbox-row" key={item.id}>
+                        <input
+                          type="checkbox"
+                          checked={selectedQuestionIds.includes(item.id)}
+                          onChange={(event) => setSelectedQuestionIds((current) => (
+                            event.target.checked
+                              ? [...current, item.id]
+                              : current.filter((id) => id !== item.id)
+                          ))}
+                        />
+                        <span>{item.prompt} <span className="muted small">({item.grade_level}-ci sinif)</span></span>
+                      </label>
+                    ))
+                  )}
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={attachingQuestions || selectedQuestionIds.length === 0}
+                    onClick={handleAttachQuestions}
+                  >
+                    {attachingQuestions ? 'Əlavə edilir…' : 'Sual dəstini əlavə et'}
+                  </button>
+                </section>
+              )}
               {submissions.length > 0 ? (
                 <ul className="list">
                   {submissions.map((s) => (
