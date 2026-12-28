@@ -140,21 +140,22 @@
       "notes": "Do not ingest until both parent datasets, source-level rights, personal-data/PII controls, and the derivative dataset's license compatibility are confirmed. README notes only exact deduplication; near-duplicates remain and OSCAR quality labels are model-generated."
     },
     {
-      "source_id": "SRC-ARTI-MATH-CURRICULUM-2023",
-      "title": "ARTİ — Ümumi təhsil müəssisələri üçün Riyaziyyat fənni üzrə təhsil proqramı (I–XI siniflər)",
-      "source_url": "https://arti.edu.az/wp-content/uploads/2023/12/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu.pdf",
+      "source_id": "SRC-ARTI-MATH-CURRICULUM-2024",
+      "title": "ARTİ — Riyaziyyat fənni üzrə təhsil proqramı (I–XI siniflər), 2024",
+      "source_url": "https://arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf",
       "source_type": "official_curriculum",
       "language": "az",
-      "license_claim": "Official curriculum PDF published by ARTİ; no explicit commercial reuse license identified during this review.",
+      "license_claim": "Official curriculum PDF approved by ARTİ order 3-29/3-2-95F/2024 dated 2024-02-22; no explicit commercial reuse license identified during this review.",
       "license_spdx": null,
       "rights_status": "rights_pending",
       "commercial_use": "not_approved",
       "adaptation": "not_approved",
       "redistribution": "not_approved",
       "model_weight_compatibility": "legal_review_required",
-      "access_status": "public official PDF; 123 pages; published 2023; source page opened and grade 5 standards 5-1.3.1 through 5-1.3.4 reviewed",
+      "access_status": "public official PDF; 124 pages; approved 2024-02-22; ARTİ page states it is currently applied in grades I–V; grade 5 fraction standards 5-1.3.1 through 5-1.3.4 reviewed",
       "content_status": "used_for_reference_only_not_ingested",
-      "notes": "Use the document to verify curriculum alignment and record standard identifiers; do not copy substantial protected text into a commercial training corpus without explicit rights clearance. Relevant grade 5 fraction standards are in the official PDF."
+      "notes": "Use the 2024 curriculum for grade 5 mapping. Its standards 5-1.3.1 to 5-1.3.4 cover fractions as division/proper-improper/mixed forms, comparing fractions and mixed numbers, addition/subtraction, and multiplication/division. Use for reference only; no substantial curriculum text should enter a commercial training corpus without rights clearance.",
+      "license_evidence_url": "https://arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf"
     },
     {
       "source_id": "SRC-AZTC-BASE-001",
