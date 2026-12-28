@@ -420,6 +420,60 @@ class AnswerAttempt(Base):
     )
 
 
+class RecallReview(Base):
+    """Append-only active-recall schedule event linked to verified answer evidence."""
+
+    __tablename__ = "recall_reviews"
+    __table_args__ = (
+        UniqueConstraint("evidence_attempt_id", name="uq_recall_reviews_evidence_attempt"),
+        CheckConstraint(
+            "self_rating IN ('again', 'hard', 'good', 'easy')",
+            name="ck_recall_reviews_self_rating",
+        ),
+        CheckConstraint(
+            "applied_rating IN ('again', 'hard', 'good', 'easy')",
+            name="ck_recall_reviews_applied_rating",
+        ),
+        CheckConstraint(
+            "evidence_result IN ('correct', 'incorrect')",
+            name="ck_recall_reviews_evidence_result",
+        ),
+        CheckConstraint(
+            "interval_days BETWEEN 1 AND 3650",
+            name="ck_recall_reviews_interval_days",
+        ),
+        CheckConstraint(
+            "consecutive_successes BETWEEN 0 AND 10000",
+            name="ck_recall_reviews_successes",
+        ),
+        Index("ix_recall_reviews_student_due", "student_id", "due_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    snapshot_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("assignment_question_snapshots.id", ondelete="CASCADE"),
+        index=True, nullable=False
+    )
+    evidence_attempt_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("answer_attempts.id", ondelete="CASCADE"),
+        index=True, nullable=False
+    )
+    self_rating: Mapped[str] = mapped_column(String(16), nullable=False)
+    applied_rating: Mapped[str] = mapped_column(String(16), nullable=False)
+    evidence_result: Mapped[str] = mapped_column(String(16), nullable=False)
+    interval_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    consecutive_successes: Mapped[int] = mapped_column(Integer, nullable=False)
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Submission(Base):
     """Student submission and teacher feedback for an assignment."""
 
