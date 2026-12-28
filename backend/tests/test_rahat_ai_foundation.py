@@ -89,3 +89,27 @@ def test_session_opt_out_overrides_humor_preference():
         LearningSignal(kind="learner_opted_out_of_humor"),
     ])
     assert not plan.use_humor
+
+
+def test_historical_humor_opt_out_does_not_override_new_saved_preference():
+    memory = LearningMemory(learner_id="learner-1", humor_preference="welcome")
+    plan = build_daily_plan(memory, "history", [
+        LearningSignal(kind="learner_opted_out_of_humor", topic_id="history"),
+    ])
+    assert plan.use_humor is True
+
+
+def test_new_humor_opt_in_replaces_previous_opt_out_in_memory():
+    memory = LearningMemory(learner_id="learner-1", humor_preference="avoid")
+    updated = apply_learning_signals(memory, "history", [
+        LearningSignal(kind="learner_welcomed_humor", topic_id="history"),
+    ])
+    assert updated.humor_preference == "welcome"
+    assert build_daily_plan(updated, "history", [
+        LearningSignal(kind="learner_opted_out_of_humor", topic_id="history"),
+    ]).use_humor is True
+
+
+def test_azerbaijani_uppercase_i_variants_are_normalized_by_safety_guard():
+    assert not check_message("MƏNİMLƏ DANIŞMASAN KƏDƏRLƏNƏRƏM.").allowed
+    assert not check_message("MƏNIMLƏ DANIŞMASAN KƏDƏRLƏNƏRƏM.").allowed
