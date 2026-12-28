@@ -5,10 +5,10 @@ verify the external consent ledger, or replace legal/pedagogical approval.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from hashlib import sha256
 import json
 import re
+from dataclasses import asdict, dataclass
+from hashlib import sha256
 from typing import Any, BinaryIO, Iterable, Iterator, Mapping
 from uuid import UUID
 
