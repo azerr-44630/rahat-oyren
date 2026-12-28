@@ -24,7 +24,7 @@ def test_grade5_fraction_seed_is_structurally_complete_and_not_trainable():
     ids = [record["id"] for record in data["records"]]
     assert len(ids) == len(set(ids))
     for record in data["records"]:
-        for field in ("student", "teacher", "follow_up", "expected"):
+        for field in ("student", "teacher", "follow_up", "follow_up_expected"):
             assert isinstance(record[field], str)
             assert record[field].strip()
 
