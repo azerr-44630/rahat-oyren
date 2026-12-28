@@ -61,4 +61,4 @@ def test_fraction_seed_numeric_examples_match_exact_arithmetic():
     assert Fraction(1, 3) + Fraction(1, 3) == Fraction(2, 3)
     assert "2/3-dür" in records["SYN-G5-FR-016"]["teacher"]
     assert Fraction(4, 7) + Fraction(2, 7) == Fraction(6, 7)
-    assert "6/7" in records["SYN-G5-FR-017"]["teacher"]
+    assert "6/7" in records["SYN-G5-FR-017"]["follow_up"]
