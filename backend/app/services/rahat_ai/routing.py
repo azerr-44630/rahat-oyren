@@ -165,6 +165,25 @@ def generate_routed_tutor_answer(
                  tokenizer_sha: str | None = None, tokenizer_manifest_sha: str | None = None,
                  checkpoint_sha: str | None = None, candidate: str | None = None,
                  knowledge_status: KnowledgeStatus | None = None) -> RoutedAnswer:
+        fallback_sources: list[RetrievedEvidence] = []
+        fallback_dataset_sha = dataset_sha
+        corpus_path = getattr(settings, "rahat_ai_verified_corpus_path", None)
+        if corpus_path and subject_code and language in {"az", "ru", "en"}:
+            try:
+                fallback_index = VerifiedRAGIndex.from_verified_export(corpus_path)
+                fallback_sources = fallback_index.retrieve(
+                    message,
+                    grade_level=grade_level,
+                    subject_code=subject_code,
+                    language=language,
+                    top_k=getattr(settings, "rahat_ai_local_top_k", 3),
+                )
+                fallback_dataset_sha = fallback_dataset_sha or fallback_index.dataset_sha256
+            except Exception as exc:
+                logger.warning(
+                    "Verified RAG fallback retrieval unavailable (%s)",
+                    type(exc).__name__,
+                )
         kwargs = {
             "settings": settings,
             "memory": memory,
@@ -179,16 +198,24 @@ def generate_routed_tutor_answer(
             kwargs["subject_code"] = subject_code
         if language is not None:
             kwargs["language"] = language
+        if fallback_sources:
+            kwargs["retrieved_evidence"] = fallback_sources
         if client is not None:
             kwargs["client"] = client
         answer = fallback_generator(**kwargs)
+        fallback_source_ids = tuple(dict.fromkeys(
+            item.source_id for item in fallback_sources
+        ))
+        fallback_evidence_ids = tuple(dict.fromkeys(
+            evidence_ids + tuple(item.record_id for item in fallback_sources)
+        ))
         return RoutedAnswer(
             answer=answer,
             route="fallback",
             posterior=posterior,
-            source_ids=(),
-            evidence_ids=evidence_ids,
-            sources=(),
+            source_ids=fallback_source_ids,
+            evidence_ids=fallback_evidence_ids,
+            sources=tuple(fallback_sources),
             fallback_reason=reason,
             audit_codes=_audit_codes(
                 route="fallback",
@@ -196,7 +223,7 @@ def generate_routed_tutor_answer(
                 posterior=posterior,
                 evidence_ids=evidence_ids,
                 ignored_ids=ignored_ids,
-                dataset_sha256=dataset_sha,
+                dataset_sha256=fallback_dataset_sha,
                 corpus_manifest_sha256=corpus_manifest_sha,
                 tokenizer_sha256=tokenizer_sha,
                 tokenizer_manifest_sha256=tokenizer_manifest_sha,
