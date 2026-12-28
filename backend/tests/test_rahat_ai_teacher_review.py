@@ -276,6 +276,29 @@ def test_feedback_rejects_modified_snapshot_and_obvious_contact_information(tmp_
                 )
             assert modified.value.status_code == 409
 
+            context = [{"role": "assistant", "content": "3 × 4 neçədir?"}]
+            context_record = _create_quality_record(
+                db,
+                learner,
+                question,
+                answer,
+                context,
+            )
+            with pytest.raises(HTTPException) as altered_context:
+                ai_router.submit_rahat_ai_feedback(
+                    payload=_share_payload(
+                        context_record,
+                        organization,
+                        question,
+                        answer,
+                        context_messages=[{"role": "assistant", "content": "3 × 5 neçədir?"}],
+                    ),
+                    request=_request(),
+                    current_user=learner,
+                    db=db,
+                )
+            assert altered_context.value.status_code == 409
+
             private_question = "Mənim emailim student@example.com. 3 × 4 neçədir?"
             private_record = _create_quality_record(db, learner, private_question, answer)
             with pytest.raises(HTTPException) as private:
