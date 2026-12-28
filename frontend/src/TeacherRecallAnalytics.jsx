@@ -14,6 +14,7 @@ export default function TeacherRecallAnalytics() {
   const [loadingClasses, setLoadingClasses] = useState(true);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [error, setError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,14 +60,21 @@ export default function TeacherRecallAnalytics() {
         if (!cancelled) setLoadingAnalytics(false);
       });
     return () => { cancelled = true; };
-  }, [classId]);
+  }, [classId, refreshKey]);
 
   return (
     <div className="stack">
       <section className="card stack">
         <div>
-          <h2>Sinif üzrə təkrar analitikası</h2>
-          <p className="muted">Yalnız seçilmiş sinfin son təkrar planları göstərilir. Şagirdlərin xam cavabları və cavab açarları göstərilmir.</p>
+          <div className="section-heading">
+            <div>
+              <h2>Sinif üzrə təkrar analitikası</h2>
+              <p className="muted">Yalnız seçilmiş sinfin son təkrar planları göstərilir. Şagirdlərin xam cavabları və cavab açarları göstərilmir.</p>
+            </div>
+            <button type="button" className="btn-secondary" onClick={() => setRefreshKey((value) => value + 1)} disabled={loadingAnalytics || !classId}>
+              Yenilə
+            </button>
+          </div>
         </div>
         {loadingClasses ? (
           <p className="muted">Siniflər yüklənir…</p>
