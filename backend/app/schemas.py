@@ -689,3 +689,27 @@ class RecallReviewRead(BaseModel):
 
 class RecallReviewDeleteRead(BaseModel):
     deleted_count: int
+
+
+
+class RecallReviewComplete(BaseModel):
+    answer: Any
+    rating: Literal["again", "hard", "good", "easy"]
+
+    @model_validator(mode="after")
+    def validate_answer(self):
+        value = self.answer
+        if isinstance(value, str):
+            if len(value) > 2000:
+                raise ValueError("Cavab 2000 simvoldan uzun ola bilməz")
+        elif isinstance(value, bool):
+            pass
+        elif isinstance(value, int):
+            if abs(value) > 10**15:
+                raise ValueError("Ədədi cavab icazə verilən həddi aşır")
+        elif isinstance(value, float):
+            if not math.isfinite(value) or abs(value) > 10**15:
+                raise ValueError("Ədədi cavab etibarlı deyil")
+        else:
+            raise ValueError("Cavab mətn, ədəd və ya doğru/səhv tipində olmalıdır")
+        return self

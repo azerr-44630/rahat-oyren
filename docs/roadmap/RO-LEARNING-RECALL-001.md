@@ -75,11 +75,11 @@ Yeni backend axını mövcud, server tərəfindən qiymətləndirilmiş cavab c�
 
 ### API
 - `POST /api/v1/students/me/recall/reviews`
+- `POST /api/v1/students/me/recall/{review_id}/complete` — vaxtı çatmış sualı cavablandırır və növbəti təkrar hadisəsini yaradır.
 - `GET /api/v1/students/me/recall`
 - `DELETE /api/v1/students/me/recall`
 
 ### Hələ tamamlanmayan hissələr
-- Təkrar vaxtı çatanda sualı yenidən cavablandırmaq üçün ayrıca recall-answer endpoint-i və tam təkrar dövrü.
 - Şagird UI-si, due review kartları və bildirişlər.
 - Müəllimin səlahiyyətli sinif üzrə təkrar gedişatını görməsi.
 - Fərqli sual formaları (izah, sərbəst yazı, tətbiq) və müəllim yoxlamalı cavablar üçün recall sübut axını.

@@ -29,6 +29,7 @@ from app.schemas import (
     AnswerAttemptRead,
     ClassLearningAnalyticsRead,
     ClassLearningAnalyticsStudent,
+    RecallReviewComplete,
     RecallReviewCreate,
     RecallReviewDeleteRead,
     RecallReviewRead,
@@ -42,6 +43,13 @@ from app.services.answer_checker import check_answer
 from app.services.rahat_ai.recall import RecallRating, schedule_next_review
 
 router = APIRouter(tags=["submissions"])
+
+
+def _normalize_utc(value: datetime) -> datetime:
+    """Normalize database datetimes (including SQLite's naive values) to UTC."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def _require_student(user: User) -> None:
@@ -641,6 +649,7 @@ def create_recall_review(
         .where(
             RecallReview.student_id == current_user.id,
             RecallReview.snapshot_id == snapshot.id,
+            RecallReview.expires_at > datetime.now(timezone.utc),
         )
         .order_by(RecallReview.reviewed_at.desc(), RecallReview.id.desc())
         .limit(1)
@@ -660,6 +669,17 @@ def create_recall_review(
         previous_interval_days=previous.interval_days if previous else 0,
         consecutive_successes=previous.consecutive_successes if previous else 0,
     )
+    expires_at = reviewed_at + timedelta(days=RECALL_RETENTION_DAYS)
+    remaining_days = int(
+        ((expires_at - timedelta(minutes=1)) - reviewed_at).total_seconds() // 86400
+    )
+    if remaining_days < 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Təkrar qeydlərinin saxlanma müddəti bitmək üzrədir",
+        )
+    interval_days = min(schedule.interval_days, remaining_days)
+    due_at = reviewed_at + timedelta(days=interval_days)
     review = RecallReview(
         student_id=current_user.id,
         snapshot_id=snapshot.id,
@@ -667,11 +687,11 @@ def create_recall_review(
         self_rating=self_rating.value,
         applied_rating=schedule.rating.value,
         evidence_result=evidence.result_status,
-        interval_days=schedule.interval_days,
+        interval_days=interval_days,
         consecutive_successes=schedule.consecutive_successes,
         reviewed_at=reviewed_at,
-        due_at=schedule.due_at,
-        expires_at=reviewed_at + timedelta(days=RECALL_RETENTION_DAYS),
+        due_at=due_at,
+        expires_at=expires_at,
     )
     db.add(review)
     try:
@@ -799,3 +819,181 @@ def delete_my_recall_reviews(
     )
     db.commit()
     return RecallReviewDeleteRead(deleted_count=deleted_count)
+
+
+@router.post(
+    "/api/v1/students/me/recall/{review_id}/complete",
+    response_model=RecallReviewRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def complete_due_recall_review(
+    review_id: uuid.UUID,
+    payload: RecallReviewComplete,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Re-answer a due recall question and append the next schedule event."""
+    _require_student(current_user)
+    if not consume_rate_limit(
+        db,
+        scope="active_recall_answer",
+        identity=str(current_user.id),
+        limit=20,
+        window_seconds=60,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Təkrar cavabları çox sıxdır. Bir qədər sonra yenidən yoxlayın.",
+        )
+
+    now = datetime.now(timezone.utc)
+    review = db.scalar(
+        select(RecallReview)
+        .where(
+            RecallReview.id == review_id,
+            RecallReview.student_id == current_user.id,
+            RecallReview.expires_at > now,
+        )
+        .with_for_update()
+    )
+    if review is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Təkrar tapşırığı tapılmadı")
+    review_due_at = _normalize_utc(review.due_at)
+    review_expires_at = _normalize_utc(review.expires_at)
+    if review_due_at > now:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu sualın təkrar vaxtı hələ çatmayıb",
+        )
+
+    snapshot = db.scalar(
+        select(AssignmentQuestionSnapshot)
+        .where(AssignmentQuestionSnapshot.id == review.snapshot_id)
+        .with_for_update()
+    )
+    if snapshot is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sual tapılmadı")
+    assignment = db.get(Assignment, snapshot.assignment_id)
+    if assignment is None or not assignment.is_published:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    classroom = get_class_for_user(assignment.class_id, current_user, db)
+
+    latest_review = db.scalar(
+        select(RecallReview)
+        .where(
+            RecallReview.student_id == current_user.id,
+            RecallReview.snapshot_id == snapshot.id,
+            RecallReview.expires_at > now,
+        )
+        .order_by(RecallReview.reviewed_at.desc(), RecallReview.id.desc())
+        .limit(1)
+    )
+    if latest_review is None or latest_review.id != review.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu sual üçün daha yeni təkrar planı mövcuddur",
+        )
+
+    completed = db.scalar(
+        select(RecallReview.id).where(
+            RecallReview.previous_review_id == review.id
+        )
+    )
+    if completed is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu təkrar tapşırığı artıq tamamlanıb",
+        )
+
+    data = snapshot.snapshot if isinstance(snapshot.snapshot, dict) else {}
+    result = check_answer(
+        question_type=str(data.get("question_type", "")),
+        answer_key=data.get("answer_key"),
+        submitted_answer=payload.answer,
+        options=data.get("options"),
+    )
+    if result.status.value == "manual_review":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu cavab avtomatik yoxlanıla bilmir və müəllim yoxlaması tələb edir",
+        )
+
+    self_rating = RecallRating(payload.rating)
+    applied_rating = (
+        RecallRating.AGAIN
+        if result.status.value == "incorrect"
+        else self_rating
+    )
+    schedule = schedule_next_review(
+        reviewed_at=now,
+        rating=applied_rating,
+        previous_interval_days=review.interval_days,
+        consecutive_successes=review.consecutive_successes,
+    )
+    # Keep the whole event chain within the same provisional retention window.
+    # Never schedule a due date beyond the date on which the chain is purged.
+    latest_due_at = review_expires_at - timedelta(minutes=1)
+    remaining_days = int((latest_due_at - now).total_seconds() // 86400)
+    if remaining_days < 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Təkrar qeydlərinin saxlanma müddəti bitmək üzrədir",
+        )
+    interval_days = min(schedule.interval_days, remaining_days)
+    due_at = now + timedelta(days=interval_days)
+
+    next_review = RecallReview(
+        student_id=current_user.id,
+        snapshot_id=snapshot.id,
+        evidence_attempt_id=None,
+        previous_review_id=review.id,
+        self_rating=self_rating.value,
+        applied_rating=applied_rating.value,
+        evidence_result=result.status.value,
+        interval_days=interval_days,
+        consecutive_successes=schedule.consecutive_successes,
+        reviewed_at=now,
+        due_at=due_at,
+        expires_at=review_expires_at,
+    )
+    db.add(next_review)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu təkrar tapşırığı artıq tamamlanıb",
+        )
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="active_recall.review.complete",
+        target_type="recall_review",
+        target_id=next_review.id,
+        organization_id=classroom.organization_id,
+        details={
+            "previous_review_id": str(review.id),
+            "snapshot_id": str(snapshot.id),
+            "result_status": result.status.value,
+            "self_rating": self_rating.value,
+            "applied_rating": applied_rating.value,
+            "interval_days": interval_days,
+        },
+    )
+    db.commit()
+    db.refresh(next_review)
+    return {
+        "id": next_review.id,
+        "snapshot_id": next_review.snapshot_id,
+        "prompt": data.get("prompt"),
+        "subject_code": data.get("subject_code"),
+        "topic_code": data.get("topic_code"),
+        "self_rating": next_review.self_rating,
+        "applied_rating": next_review.applied_rating,
+        "evidence_result": next_review.evidence_result,
+        "interval_days": next_review.interval_days,
+        "consecutive_successes": next_review.consecutive_successes,
+        "reviewed_at": next_review.reviewed_at,
+        "due_at": next_review.due_at,
+    }
