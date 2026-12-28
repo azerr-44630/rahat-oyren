@@ -29,6 +29,10 @@ def upgrade() -> None:
         "rahat_ai_quality_records",
         sa.Column("answer_hmac", sa.String(length=64), nullable=True),
     )
+    op.add_column(
+        "rahat_ai_quality_records",
+        sa.Column("context_hmac", sa.String(length=64), nullable=True),
+    )
 
     op.create_table(
         "rahat_ai_review_cases",
@@ -39,6 +43,7 @@ def upgrade() -> None:
         sa.Column("topic_id", sa.String(length=120), nullable=False),
         sa.Column("question_text", sa.Text(), nullable=False),
         sa.Column("answer_text", sa.Text(), nullable=False),
+        sa.Column("context_messages", sa.JSON(), server_default="[]", nullable=False),
         sa.Column("learner_comment", sa.Text(), nullable=True),
         sa.Column("consent_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("rating", sa.String(length=16), nullable=False),
@@ -128,6 +133,7 @@ def downgrade() -> None:
         table_name="rahat_ai_review_cases",
     )
     op.drop_table("rahat_ai_review_cases")
+    op.drop_column("rahat_ai_quality_records", "context_hmac")
     op.drop_column("rahat_ai_quality_records", "answer_hmac")
     op.drop_column("rahat_ai_quality_records", "question_hmac")
     op.drop_column("rahat_ai_quality_records", "topic_id")
