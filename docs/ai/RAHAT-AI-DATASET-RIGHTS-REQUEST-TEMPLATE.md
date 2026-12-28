@@ -47,3 +47,17 @@ Rahat Öyrən / Rahat AI team
 - Have legal review classify the response; do not mark rights_approved based only on informal wording.
 - Keep all records rights_pending until the permission scope is unambiguous and documented.
 - Re-check rights if the dataset revision, upstream source mix, or model distribution plan changes.
+
+## Additional questions for aggregated/gated datasets
+
+For a dataset assembled from websites, books, examinations, or other upstream collections, ask the maintainer to confirm:
+
+1. Does the declared SPDX license cover the underlying question/passage/audio content itself, or only the dataset packaging and annotations?
+2. Is there a source-by-source inventory with canonical URLs, authors/rights holders, original license terms, and permission to redistribute commercially?
+3. Were examination questions used with permission from the exam owner, publisher, school, or public authority?
+4. Does the permission explicitly allow commercial model training, fine-tuning, distillation, tokenizer fitting, and redistribution of trained model weights?
+5. Are there excluded source groups, takedown obligations, attribution format, ShareAlike duties, or restrictions on model outputs?
+6. For gated datasets, what account/profile information is shared when accepting access, who receives it, and can the dataset be accessed without that disclosure?
+7. For benchmark test splits, is commercial evaluation use permitted, and are there restrictions against training, prompt tuning, or benchmark contamination?
+
+A dataset-level Apache-2.0/CC-BY declaration is not sufficient by itself when the maintainer cannot confirm rights to the underlying third-party material.
