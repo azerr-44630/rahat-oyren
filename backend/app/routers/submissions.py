@@ -29,6 +29,9 @@ from app.schemas import (
     AnswerAttemptRead,
     ClassLearningAnalyticsRead,
     ClassLearningAnalyticsStudent,
+    ClassRecallAnalyticsItem,
+    ClassRecallAnalyticsRead,
+    ClassRecallAnalyticsStudent,
     RecallReviewComplete,
     RecallReviewCreate,
     RecallReviewDeleteRead,
@@ -997,3 +1000,118 @@ def complete_due_recall_review(
         "reviewed_at": next_review.reviewed_at,
         "due_at": next_review.due_at,
     }
+
+
+
+@router.get(
+    "/api/v1/classes/{class_id}/recall-analytics",
+    response_model=ClassRecallAnalyticsRead,
+)
+def get_class_recall_analytics(
+    class_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ClassRecallAnalyticsRead:
+    """Show teachers only the latest, non-expired recall schedule per learner/question."""
+    require_class_teacher(class_id, current_user, db)
+    now = datetime.now(timezone.utc)
+    student_rows = db.execute(
+        select(User.id, User.display_name)
+        .join(ClassMember, ClassMember.user_id == User.id)
+        .where(
+            ClassMember.class_id == class_id,
+            ClassMember.role == "student",
+            User.is_active.is_(True),
+        )
+        .order_by(User.display_name, User.id)
+    ).all()
+    student_names = {row.id: row.display_name for row in student_rows}
+    student_ids = list(student_names)
+    if not student_ids:
+        return ClassRecallAnalyticsRead(
+            class_id=class_id,
+            student_count=0,
+            due_count=0,
+            scheduled_count=0,
+            students=[],
+        )
+
+    rows = db.execute(
+        select(RecallReview, AssignmentQuestionSnapshot)
+        .join(
+            AssignmentQuestionSnapshot,
+            AssignmentQuestionSnapshot.id == RecallReview.snapshot_id,
+        )
+        .join(Assignment, Assignment.id == AssignmentQuestionSnapshot.assignment_id)
+        .where(
+            Assignment.class_id == class_id,
+            RecallReview.student_id.in_(student_ids),
+            RecallReview.expires_at > now,
+        )
+        .order_by(RecallReview.reviewed_at.desc(), RecallReview.id.desc())
+        .limit(2000)
+    ).all()
+
+    latest_by_student_question: dict[
+        tuple[uuid.UUID, uuid.UUID], tuple[RecallReview, AssignmentQuestionSnapshot]
+    ] = {}
+    for review, snapshot in rows:
+        latest_by_student_question.setdefault(
+            (review.student_id, review.snapshot_id),
+            (review, snapshot),
+        )
+
+    items_by_student: dict[uuid.UUID, list[ClassRecallAnalyticsItem]] = {
+        student_id: [] for student_id in student_ids
+    }
+    due_total = 0
+    scheduled_total = 0
+    for (student_id, _snapshot_id), (review, snapshot) in latest_by_student_question.items():
+        data = snapshot.snapshot if isinstance(snapshot.snapshot, dict) else {}
+        due_at = _normalize_utc(review.due_at)
+        is_due = due_at <= now
+        if is_due:
+            due_total += 1
+        else:
+            scheduled_total += 1
+        items_by_student[student_id].append(
+            ClassRecallAnalyticsItem(
+                review_id=review.id,
+                snapshot_id=snapshot.id,
+                prompt=data.get("prompt"),
+                subject_code=data.get("subject_code"),
+                topic_code=data.get("topic_code"),
+                evidence_result=review.evidence_result,
+                applied_rating=review.applied_rating,
+                interval_days=review.interval_days,
+                consecutive_successes=review.consecutive_successes,
+                reviewed_at=_normalize_utc(review.reviewed_at),
+                due_at=due_at,
+                status="due" if is_due else "scheduled",
+            )
+        )
+
+    students = []
+    for student_id, student_name in student_names.items():
+        items = sorted(
+            items_by_student[student_id],
+            key=lambda item: (item.due_at, str(item.snapshot_id)),
+        )
+        student_due = sum(1 for item in items if item.status == "due")
+        students.append(
+            ClassRecallAnalyticsStudent(
+                student_id=student_id,
+                student_name=student_name,
+                due_count=student_due,
+                scheduled_count=len(items) - student_due,
+                items=items,
+            )
+        )
+
+    return ClassRecallAnalyticsRead(
+        class_id=class_id,
+        student_count=len(students),
+        due_count=due_total,
+        scheduled_count=scheduled_total,
+        students=students,
+    )
