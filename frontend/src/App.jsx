@@ -1174,6 +1174,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                       <input
                         type="checkbox"
                         checked={selectedQuestionIds.includes(item.id)}
+                        disabled={!selectedQuestionIds.includes(item.id) && selectedQuestionIds.length >= 100}
                         onChange={(event) => setSelectedQuestionIds((current) => (
                           event.target.checked
                             ? [...current, item.id]
@@ -1239,7 +1240,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
           {activeAsg && (
             <div className="subbox stack">
               <strong>{activeAsg.title} — Təhvillər</strong>
-              {assignmentQuestions.length > 0 && (
+              {assignmentQuestions.length > 0 && user?.role !== 'student' && (
                 <section className="stack">
                   <h4>Tapşırıq sualları ({assignmentQuestions.length})</h4>
                   <ol className="list">
@@ -1268,6 +1269,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                         <input
                           type="checkbox"
                           checked={selectedQuestionIds.includes(item.id)}
+                          disabled={!selectedQuestionIds.includes(item.id) && selectedQuestionIds.length >= 100}
                           onChange={(event) => setSelectedQuestionIds((current) => (
                             event.target.checked
                               ? [...current, item.id]
