@@ -1,5 +1,5 @@
 """Authenticated student-facing Rahat AI endpoints."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import logging
 import uuid
 
@@ -12,6 +12,7 @@ from app.deps import get_current_user, get_db, require_admin
 from app.models import (
     RahatAILearningEvent,
     RahatAILearningMemory,
+    RahatAIChatSession,
     RahatAIQualityRecord,
     RahatAIUsageCounter,
     User,
@@ -19,6 +20,8 @@ from app.models import (
 from app.schemas import (
     RahatAIChatRequest,
     RahatAIChatResponse,
+    RahatAIChatSessionCreate,
+    RahatAIChatSessionRead,
     RahatAIFeedbackRequest,
     RahatAIFeedbackResponse,
     RahatAISourceRead,
@@ -52,6 +55,122 @@ def _require_student(user: User) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Rahat AI şagird hesabı üçün aktivdir",
         )
+
+
+CHAT_SESSION_RETENTION_DAYS = 30
+CHAT_SESSION_MAX_MESSAGES = 80
+
+
+def _purge_expired_chat_sessions(db: Session, now: datetime | None = None) -> None:
+    """Delete expired transcripts opportunistically on every session/chat access."""
+    current_time = now or datetime.now(timezone.utc)
+    db.query(RahatAIChatSession).filter(
+        RahatAIChatSession.expires_at <= current_time
+    ).delete(synchronize_session=False)
+
+
+def _session_read(record: RahatAIChatSession) -> RahatAIChatSessionRead:
+    return RahatAIChatSessionRead(
+        session_id=record.id,
+        topic_id=record.topic_id,
+        messages=list(record.messages or []),
+        created_at=record.created_at,
+        expires_at=record.expires_at,
+    )
+
+
+def _session_recent_messages(record: RahatAIChatSession) -> list[dict[str, str]]:
+    """Use only server-owned turns; browser-supplied assistant messages are ignored."""
+    return list(record.messages or [])[-8:]
+
+
+def _append_chat_session_turn(
+    record: RahatAIChatSession,
+    learner_message: str,
+    assistant_message: str,
+    now: datetime | None = None,
+) -> None:
+    current_time = now or datetime.now(timezone.utc)
+    messages = list(record.messages or [])
+    messages.extend([
+        {"role": "user", "content": learner_message.strip()[:3000]},
+        {"role": "assistant", "content": assistant_message.strip()[:2000]},
+    ])
+    record.messages = messages[-CHAT_SESSION_MAX_MESSAGES:]
+    record.last_activity_at = current_time
+    record.expires_at = current_time + timedelta(days=CHAT_SESSION_RETENTION_DAYS)
+
+
+@router.post(
+    "/chat/sessions",
+    response_model=RahatAIChatSessionRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_rahat_ai_chat_session(
+    payload: RahatAIChatSessionCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Create transcript storage only after an explicit persistent-storage opt-in."""
+    _require_student(current_user)
+    topic_id = " ".join(payload.topic_id.split())[:120]
+    if not topic_id:
+        raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
+    now = datetime.now(timezone.utc)
+    _purge_expired_chat_sessions(db, now)
+    record = RahatAIChatSession(
+        learner_id=current_user.id,
+        topic_id=topic_id,
+        messages=[],
+        last_activity_at=now,
+        expires_at=now + timedelta(days=CHAT_SESSION_RETENTION_DAYS),
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return _session_read(record)
+
+
+@router.get("/chat/sessions/{session_id}", response_model=RahatAIChatSessionRead)
+def read_rahat_ai_chat_session(
+    session_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return a transcript only to its owning learner."""
+    _require_student(current_user)
+    _purge_expired_chat_sessions(db)
+    record = db.scalar(
+        select(RahatAIChatSession).where(
+            RahatAIChatSession.id == session_id,
+            RahatAIChatSession.learner_id == current_user.id,
+        )
+    )
+    db.commit()
+    if record is None:
+        raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+    return _session_read(record)
+
+
+@router.delete("/chat/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_rahat_ai_chat_session(
+    session_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete one learner-owned transcript."""
+    _require_student(current_user)
+    record = db.scalar(
+        select(RahatAIChatSession).where(
+            RahatAIChatSession.id == session_id,
+            RahatAIChatSession.learner_id == current_user.id,
+        )
+    )
+    if record is None:
+        raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+    db.delete(record)
+    db.commit()
+    return None
 
 
 def _get_or_create_memory(db: Session, user: User) -> RahatAILearningMemory:
@@ -287,8 +406,42 @@ def chat_with_rahat_ai(
             detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
         )
 
+    _purge_expired_chat_sessions(db)
+    chat_session = None
+    if payload.session_id is not None:
+        chat_session = db.scalar(
+            select(RahatAIChatSession).where(
+                RahatAIChatSession.id == payload.session_id,
+                RahatAIChatSession.learner_id == current_user.id,
+            )
+        )
+        if chat_session is None:
+            db.commit()
+            raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+        if chat_session.topic_id != topic_id:
+            db.commit()
+            raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
+
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
     _consume_daily_quota(db, current_user, getattr(settings, "ai_daily_request_limit", 25))
+    if payload.session_id is not None:
+        # Re-lock and refresh after the quota transaction committed. Concurrent
+        # turns are serialized so one learner reply cannot overwrite another.
+        chat_session = db.scalar(
+            select(RahatAIChatSession)
+            .where(
+                RahatAIChatSession.id == payload.session_id,
+                RahatAIChatSession.learner_id == current_user.id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if chat_session is None:
+            raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+        recent_messages = _session_recent_messages(chat_session)
+    else:
+        recent_messages = [item.model_dump() for item in payload.recent_messages]
+
     request_id = uuid.uuid4()
     try:
         routed = generate_routed_tutor_answer(
@@ -297,7 +450,7 @@ def chat_with_rahat_ai(
             plan=plan,
             topic_id=topic_id,
             message=payload.message,
-            recent_messages=[item.model_dump() for item in payload.recent_messages],
+            recent_messages=recent_messages,
             fallback_generator=generate_tutor_answer,
         )
     except AIConfigurationError as exc:
@@ -330,6 +483,7 @@ def chat_with_rahat_ai(
             next_step="Mövzunu təhlükəsiz və dərsə uyğun formada yenidən ifadə et.",
             decision_map=decision_map,
             request_id=request_id,
+            session_id=payload.session_id,
             route="blocked",
             fallback_reason=event_code,
         )
@@ -375,6 +529,8 @@ def chat_with_rahat_ai(
     if safety.allowed:
         updated_memory = record_topic_discussed(memory, topic_id)
         domain_to_memory_record(updated_memory, record)
+        if chat_session is not None:
+            _append_chat_session_turn(chat_session, payload.message, answer)
     quality = calculate_internal_score(quality_events)
     audit_codes = list(routed.audit_codes)
     if route_name == "blocked":
@@ -391,6 +547,7 @@ def chat_with_rahat_ai(
     return RahatAIChatResponse(
         answer=answer,
         topic_id=topic_id,
+        session_id=payload.session_id,
         support_need=plan.support_need.value,
         explanation_style=plan.explanation_style,
         use_humor=plan.use_humor if route_name != "blocked" else False,

@@ -618,6 +618,29 @@ class AuthRateLimitBucket(Base):
     )
 
 
+class RahatAIChatSession(Base):
+    """Explicitly opted-in, learner-owned conversation history with a short TTL."""
+
+    __tablename__ = "rahat_ai_chat_sessions"
+    __table_args__ = (
+        Index("ix_rahat_ai_chat_sessions_learner_expires", "learner_id", "expires_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    topic_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    messages: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_activity_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
+
+
 class RahatAIUsageCounter(Base):
     """Per-learner daily request counter to control provider spend."""
 
