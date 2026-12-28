@@ -21,7 +21,7 @@ from app.services.rahat_ai.routing import (
 )
 
 
-def _record(record_id, split, group_id, prompt, target, topic="fractions"):
+def _record(record_id, split, group_id, prompt, target, topic="fractions", grade_level=None):
     return CorpusRecord(
         record_id=record_id,
         prompt=prompt,
@@ -41,6 +41,7 @@ def _record(record_id, split, group_id, prompt, target, topic="fractions"):
             audit_reference=f"review-{record_id}",
         ),
         origin_type=OriginType.ORIGINAL_AUTHORED,
+        curriculum_ref={"grade_level": grade_level, "standard_code": "test-standard"} if grade_level is not None else None,
         source_rights_status=SourceRightsStatus.VERIFIED,
         license_note="Synthetic test fixture authored in-repository; rights status is test-only.",
         authorship_note="Original synthetic test prompt and answer; not production training data.",
@@ -120,6 +121,58 @@ def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_
         topic_id="GEOMETRY",
     )
     assert [item.record_id for item in geometry_results] == ["geometry-train-1"]
+
+
+
+def test_rag_retrieval_requires_matching_verified_grade_metadata():
+    grade_five = _record(
+        "fractions-grade-five", "train", "grade-five-group",
+        "Adi kəsrlərin toplanması",
+        "Eyni məxrəcli kəsrlərdə surətlər toplanır.",
+        grade_level=5,
+    )
+    grade_four = _record(
+        "fractions-grade-four", "train", "grade-four-group",
+        "Kəsr nədir?",
+        "Kəsr bütövün bərabər hissəsini göstərir.",
+        grade_level=4,
+    )
+    index = VerifiedRAGIndex([grade_five, grade_four], "a" * 64)
+
+    grade_five_results = index.retrieve(
+        "kəsrlərin toplanması",
+        topic_id="fractions",
+        grade_level=5,
+    )
+    assert [item.record_id for item in grade_five_results] == ["fractions-grade-five"]
+    assert grade_five_results[0].grade_level == 5
+
+    grade_four_results = index.retrieve(
+        "kəsr nədir",
+        topic_id="fractions",
+        grade_level=4,
+    )
+    assert [item.record_id for item in grade_four_results] == ["fractions-grade-four"]
+
+    assert index.retrieve(
+        "kəsr nədir",
+        topic_id="fractions",
+        grade_level=5,
+    ) == []
+
+
+def test_local_model_abstains_without_verified_grade_scope():
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(rahat_ai_local_enabled=True),
+        memory=object(),
+        plan=object(),
+        topic_id="fractions",
+        message="Kəsrləri necə toplayım?",
+        recent_messages=[],
+        fallback_generator=lambda **kwargs: "Fallback",
+    )
+    assert result.route == "fallback"
+    assert result.fallback_reason == "verified_grade_scope_missing"
 
 
 def test_rag_retrieval_score_is_not_exposed_as_confidence():
@@ -241,6 +294,7 @@ def test_local_model_never_runs_without_calibrated_answer_validator():
         topic_id="fractions",
         message="Kəsrləri necə toplayım?",
         recent_messages=[],
+        grade_level=5,
         fallback_generator=lambda **kwargs: "Fallback",
     )
     assert result.route == "fallback"
@@ -268,6 +322,7 @@ def test_multi_turn_tutor_reply_uses_contextual_provider_before_local_inference(
             {"role": "assistant", "content": "3 × 4 neçədir?"},
             {"role": "user", "content": "12"},
         ],
+        grade_level=5,
         fallback_generator=fallback,
     )
 
@@ -289,6 +344,7 @@ def test_initial_greeting_alone_does_not_force_provider_multi_turn_route():
         recent_messages=[
             {"role": "assistant", "content": "Salam! Hansı mövzunu öyrənək?"},
         ],
+        grade_level=5,
         fallback_generator=lambda **kwargs: "Fallback",
     )
 
