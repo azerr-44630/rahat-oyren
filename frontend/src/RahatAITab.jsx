@@ -30,6 +30,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [memory, setMemory] = useState(null);
   const [topicId, setTopicId] = useState('riyaziyyat');
   const [answerLanguage, setAnswerLanguage] = useState('az');
+  const [languageContextConfirmed, setLanguageContextConfirmed] = useState(false);
   const [studentClasses, setStudentClasses] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [loadingClasses, setLoadingClasses] = useState(false);
@@ -52,6 +53,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const sessionStorageKey = userId ? `rahat_ai_chat_session_${userId}` : '';
   const classStorageKey = userId ? `rahat_ai_selected_class_${userId}` : '';
+  const languageStorageKey = userId ? `rahat_ai_answer_language_${userId}` : '';
 
   async function loadMemory() {
     try {
@@ -63,6 +65,15 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       setNotice(error.message || 'Öyrənmə yaddaşı yüklənmədi.');
     }
   }
+
+  useEffect(() => {
+    if (!languageStorageKey) return;
+    const savedLanguage = window.localStorage.getItem(languageStorageKey);
+    if (['az', 'ru', 'en'].includes(savedLanguage)) {
+      setAnswerLanguage(savedLanguage);
+      setLanguageContextConfirmed(true);
+    }
+  }, [languageStorageKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -540,7 +551,16 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           <p className="muted small">Fənn: Riyaziyyat (ilk tədris pilotu)</p>
           <label className="field">
             <span>Cavab dili</span>
-            <select value={answerLanguage} onChange={(event) => setAnswerLanguage(event.target.value)} disabled={sending || loadingSession || messages.some((item) => item.role === 'user')}>
+            <select
+              value={answerLanguage}
+              onChange={(event) => {
+                const nextLanguage = event.target.value;
+                setAnswerLanguage(nextLanguage);
+                setLanguageContextConfirmed(true);
+                if (languageStorageKey) window.localStorage.setItem(languageStorageKey, nextLanguage);
+              }}
+              disabled={sending || loadingSession || (languageContextConfirmed && messages.some((item) => item.role === 'user'))}
+            >
               <option value="az">Azərbaycan dili</option>
               <option value="ru">Русский</option>
               <option value="en">English</option>
