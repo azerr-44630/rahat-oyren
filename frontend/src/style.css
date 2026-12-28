@@ -71,3 +71,21 @@ code { background: #eef2f6; padding: 2px 5px; border-radius: 4px; word-break: br
   .rahat-ai-heading { flex-direction: column; }
   .rahat-ai-compose { grid-template-columns: 1fr; }
 }
+
+/* Rahat AI feedback and teacher review */
+.field input[type="checkbox"] { width: auto; }
+.rahat-ai-feedback { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e1e8ee; }
+.rahat-ai-feedback-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.rahat-ai-feedback-form { display: grid; gap: 10px; margin-top: 10px; }
+.rahat-ai-feedback-form .field > span { display: flex; align-items: center; gap: 6px; }
+.rahat-ai-review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rahat-ai-review-context { padding: 10px 12px; border: 1px solid #e1e8ee; border-radius: 10px; background: #f8fafc; }
+.rahat-ai-review-context summary { cursor: pointer; font-weight: 600; }
+.rahat-ai-review-context p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rahat-ai-review-resolution { display: grid; gap: 10px; border-top: 1px solid #e1e8ee; padding-top: 12px; }
+.section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.section-heading h3, .section-heading p { margin-top: 0; }
+@media (max-width: 600px) {
+  .section-heading { flex-direction: column; }
+  .rahat-ai-feedback-actions button { flex: 1 1 auto; }
+}
