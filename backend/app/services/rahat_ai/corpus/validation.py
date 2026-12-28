@@ -105,6 +105,26 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                     (record.record_id,),
                 ))
 
+        if record.curriculum_ref is not None:
+            if not isinstance(record.curriculum_ref, dict):
+                issues.append(ValidationIssue(
+                    "invalid_curriculum_ref",
+                    "curriculum_ref obyekt olmalıdır",
+                    (record.record_id,),
+                ))
+            else:
+                curriculum_grade = record.curriculum_ref.get("grade_level")
+                if curriculum_grade is not None and (
+                    isinstance(curriculum_grade, bool)
+                    or not isinstance(curriculum_grade, int)
+                    or not 1 <= curriculum_grade <= 11
+                ):
+                    issues.append(ValidationIssue(
+                        "invalid_curriculum_grade_level",
+                        "curriculum_ref.grade_level 1–11 aralığında tam ədəd olmalıdır",
+                        (record.record_id,),
+                    ))
+
         try:
             teacher_self_confidence(record.metadata)
         except (TypeError, ValueError) as exc:
