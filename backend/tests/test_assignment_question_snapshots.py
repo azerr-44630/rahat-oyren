@@ -329,6 +329,27 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         )
         assert outsider_analytics.status_code == 403
 
+        stale_recall = client.post(
+            "/api/v1/students/me/recall/reviews",
+            headers=student_headers,
+            json={"evidence_attempt_id": first_answer.json()["id"], "rating": "easy"},
+        )
+        assert stale_recall.status_code == 409
+
+        teacher_recall_write = client.post(
+            "/api/v1/students/me/recall/reviews",
+            headers=teacher_headers,
+            json={"evidence_attempt_id": third_answer.json()["id"], "rating": "good"},
+        )
+        assert teacher_recall_write.status_code == 403
+
+        outsider_recall_write = client.post(
+            "/api/v1/students/me/recall/reviews",
+            headers=outsider_headers,
+            json={"evidence_attempt_id": third_answer.json()["id"], "rating": "good"},
+        )
+        assert outsider_recall_write.status_code == 404
+
         correct_recall = client.post(
             "/api/v1/students/me/recall/reviews",
             headers=student_headers,
