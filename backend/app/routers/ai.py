@@ -831,6 +831,7 @@ def resolve_rahat_ai_teacher_review_case(
         .where(
             RahatAIReviewCase.id == case_id,
             RahatAIReviewCase.organization_id == organization_id,
+            RahatAIReviewCase.expires_at > datetime.now(timezone.utc),
         )
         .with_for_update()
     )
