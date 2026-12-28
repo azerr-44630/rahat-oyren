@@ -38,6 +38,10 @@ The seed now carries per-record references to the 2023 ARTİ Grade 5 mathematics
 
 This is a provisional topic map only. It is not a teacher's curriculum sign-off and does not clear the source's reuse rights. Teacher review remains pending.
 
+## Teacher review worksheet
+
+Use `grade5_fractions_teacher_review_v0.1.csv` to review each record independently. Score mathematics correctness, explanation clarity, age appropriateness, natural Azerbaijani, misconception diagnosis, and context handling from 0–5. Record reviewer identity, timezone-aware review date, notes, and a final `approve`, `revise`, or `reject` decision. The worksheet starts with every decision set to `pending`; do not change the dataset's review status until a qualified teacher has completed and signed off the review.
+
 ## Validation performed
 
 The JSON structure, record count (20), unique IDs, required fields, and the safeguards above were checked before committing. This is structural validation only; it is not a mathematics-teacher review or legal clearance.
