@@ -29,6 +29,7 @@ _AZ_PHONE_RE = re.compile(
     r"(?<!\d)(?:\+994[\s().-]*|0)(?:50|51|55|70|77|99|10)(?:[\s().-]*\d){7}(?!\d)"
 )
 _GRADE_BANDS = {"1-4", "5-7", "8-11"}
+_LANGUAGES = {"az", "ru", "en"}
 _SOURCE_KINDS = {"in_platform_supervised_lesson", "in_platform_assignment"}
 _TURN_TYPES = {
     "student_question", "student_attempt", "teacher_hint",
@@ -139,6 +140,15 @@ def _uuid4_string(data: Mapping[str, Any], key: str) -> str:
     return value
 
 
+def _optional_opaque_ref(data: Mapping[str, Any], key: str) -> str | None:
+    value = _optional_string(data, key)
+    if value is not None and (
+        len(value) > 128 or _EMAIL_RE.search(value) or _AZ_PHONE_RE.search(value)
+    ):
+        raise DialogueJSONLError(f"{key} şəxsi məlumat daşıya bilməz")
+    return value
+
+
 def _choice(data: Mapping[str, Any], key: str, allowed: set[str]) -> str:
     value = _required_string(data, key)
     if value not in allowed:
@@ -170,8 +180,8 @@ def parse_human_dialogue_record(data: Mapping[str, Any]) -> HumanDialogueRecord:
         raise DialogueJSONLError(f"dəstəklənməyən schema_version: {schema_version}")
 
     language = data.get("language", "az")
-    if not isinstance(language, str) or not language.strip():
-        raise DialogueJSONLError("language boş olmayan mətn olmalıdır")
+    if not isinstance(language, str) or language not in _LANGUAGES:
+        raise DialogueJSONLError("language az, ru və ya en olmalıdır")
 
     subject_code = _required_string(data, "subject_code")
     if not _SUBJECT_CODE_RE.fullmatch(subject_code):
@@ -204,13 +214,13 @@ def parse_human_dialogue_record(data: Mapping[str, Any]) -> HumanDialogueRecord:
         teacher_rights_ref=_opaque_ref(data, "teacher_rights_ref"),
         consent_scope_version=_required_string(data, "consent_scope_version"),
         consent_status=_choice(data, "consent_status", _CONSENT_STATUSES),
-        consent_verified_by=_optional_string(data, "consent_verified_by"),
+        consent_verified_by=_optional_opaque_ref(data, "consent_verified_by"),
         consent_verified_at=_optional_string(data, "consent_verified_at"),
-        rights_reviewed_by=_optional_string(data, "rights_reviewed_by"),
+        rights_reviewed_by=_optional_opaque_ref(data, "rights_reviewed_by"),
         rights_reviewed_at=_optional_string(data, "rights_reviewed_at"),
-        redaction_reviewed_by=_optional_string(data, "redaction_reviewed_by"),
+        redaction_reviewed_by=_optional_opaque_ref(data, "redaction_reviewed_by"),
         redaction_reviewed_at=_optional_string(data, "redaction_reviewed_at"),
-        pedagogical_reviewed_by=_optional_string(data, "pedagogical_reviewed_by"),
+        pedagogical_reviewed_by=_optional_opaque_ref(data, "pedagogical_reviewed_by"),
         pedagogical_reviewed_at=_optional_string(data, "pedagogical_reviewed_at"),
         redaction_status=_choice(data, "redaction_status", _REDACTION_STATUSES),
         pedagogical_review_status=_choice(
@@ -367,6 +377,11 @@ def validate_human_dialogue_records(
         if len(indices) != len(set(indices)):
             errors.append(DialogueValidationIssue(
                 "duplicate_turn_index", "Dialoq daxilində turn_index təkrarlana bilməz",
+                record_ids, dialogue_id,
+            ))
+        elif sorted(indices) != list(range(len(indices))):
+            errors.append(DialogueValidationIssue(
+                "turn_index_not_contiguous", "turn_index sıfırdan başlayaraq ardıcıl olmalıdır",
                 record_ids, dialogue_id,
             ))
 
