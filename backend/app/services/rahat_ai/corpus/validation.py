@@ -152,6 +152,8 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                             or not record.curriculum_ref.get(field_name).strip()
                         )
                     ]
+                    if curriculum_grade is None:
+                        missing_curriculum_fields.append("grade_level")
                     reviewed_at = record.curriculum_ref.get("reviewed_at")
                     if (
                         missing_curriculum_fields
