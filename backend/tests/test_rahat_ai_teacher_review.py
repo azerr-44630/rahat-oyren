@@ -104,6 +104,84 @@ def _share_payload(record, organization, question, answer, context_messages=None
     )
 
 
+
+def test_chat_records_hmac_for_exact_context_and_returns_context_to_learner(
+    tmp_path,
+    monkeypatch,
+):
+    engine = _create_db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _create_user(db, "context-hmac-student@example.test", "student")
+            context = [
+                {"role": "assistant", "content": "3 × 4 neçədir?"},
+                {"role": "user", "content": "12"},
+            ]
+            plan = SimpleNamespace(
+                support_need=__import__("app.services.rahat_ai.models", fromlist=["SupportNeed"]).SupportNeed.CONTINUE,
+                explanation_style="step_by_step",
+                use_humor=False,
+                next_step="Bir nümunə də yoxlayaq.",
+            )
+            monkeypatch.setattr(
+                ai_router,
+                "_build_plan",
+                lambda *args: (None, object(), [], plan, {"evidence_codes": []}),
+            )
+            monkeypatch.setattr(ai_router, "_consume_daily_quota", lambda *args: None)
+            monkeypatch.setattr(ai_router, "record_topic_discussed", lambda memory, topic: memory)
+            monkeypatch.setattr(ai_router, "domain_to_memory_record", lambda memory, record: None)
+            monkeypatch.setattr(
+                ai_router,
+                "generate_routed_tutor_answer",
+                lambda **kwargs: SimpleNamespace(
+                    answer="Gəlin növbəti nümunəni birlikdə həll edək.",
+                    route="fallback",
+                    fallback_reason=None,
+                    sources=(),
+                    posterior=None,
+                    audit_codes=("route_fallback",),
+                ),
+            )
+            request = SimpleNamespace(
+                app=SimpleNamespace(
+                    state=SimpleNamespace(
+                        settings=SimpleNamespace(
+                            openai_api_key="test-key",
+                            jwt_secret_key=HMAC_KEY,
+                            ai_daily_request_limit=25,
+                        )
+                    )
+                )
+            )
+
+            response = ai_router.chat_with_rahat_ai(
+                payload=RahatAIChatRequest(
+                    topic_id="vurma",
+                    message="Davam edək",
+                    recent_messages=context,
+                ),
+                request=request,
+                current_user=learner,
+                db=db,
+            )
+
+            assert [item.model_dump() for item in response.context_messages] == context
+            quality = db.scalar(
+                select(RahatAIQualityRecord).where(
+                    RahatAIQualityRecord.learner_id == learner.id
+                )
+            )
+            assert quality.question_hmac == content_hmac(HMAC_KEY, "Davam edək")
+            assert quality.answer_hmac == content_hmac(HMAC_KEY, response.answer)
+            assert quality.context_hmac == content_hmac(
+                HMAC_KEY,
+                serialize_context_messages(context),
+            )
+    finally:
+        engine.dispose()
+
+
 def test_feedback_is_only_recorded_when_teacher_sharing_is_not_selected(tmp_path):
     engine = _create_db(tmp_path)
     try:
