@@ -32,6 +32,76 @@ OPENAI_API_KEY is optional for the platform to start. Without it, the authentica
 
 The initial validated dataset scope remains Azerbaijani mathematics for grades 1–4. Other subjects or grade levels must not be presented as validated Rahat Öyrən curriculum content until separately sourced and evaluated.
 
+## Proposed learning research and future capabilities
+
+The following four concepts are proposed research and product directions for future Rahat AI development. They are **not implemented or currently available features**. Each must pass a separate feasibility review, pedagogical validation, privacy and child-safety review, and staged testing before being included in a learner-facing release.
+
+### 1. Cross-Domain Resonator
+
+**Goal:** Help learners transfer an established concept from one subject to another by identifying meaningful similarities in their underlying structures—not merely matching keywords or surface-level analogies.
+
+Potential capabilities:
+- Compare concepts through their components, relationships, dependencies, constraints, and dynamic behavior.
+- Build a "resonance bridge" containing a side-by-side structural map, carefully qualified transfer rules, and short validation exercises.
+- Present explanations through suitable formal notation, diagrams, concise text, and grounded real-world examples.
+- Measure whether the learner can correctly apply the transferred principle in a new context, and revise the explanation when misconceptions appear.
+- Adjust abstraction and explanation depth to the learner's demonstrated knowledge.
+
+**Reliability requirement:** The system must distinguish a true structural correspondence from a loose analogy, state where the comparison breaks down, and never imply that two different mechanisms are identical without evidence.
+
+### 2. Inner Council (Cognitive Conflict Engine)
+
+**Goal:** Develop critical thinking and metacognition by presenting a topic through several explicitly artificial reasoning perspectives.
+
+Potential capabilities:
+- Use a configurable set of reasoning roles, such as Skeptic, Practical Thinker, Context Analyst, Optimizer, and Empathy Advocate.
+- Let these roles present competing arguments, identify assumptions, question evidence, and expose trade-offs.
+- Ask the learner to evaluate the arguments, justify a decision, or synthesize a better-supported conclusion.
+- Track learning evidence about reasoning strategies and use it to select future exercises.
+- Revisit earlier decisions through retrieval and reflection activities.
+
+**Reliability and safeguarding requirements:** These roles are learning tools, not real inner voices, identities, diagnoses, or independent personalities inside the learner. The system must not pressure learners to disclose private thoughts or frame disagreement as a psychological assessment. It must reward evidence-based reasoning rather than agreement with a preferred persona.
+
+### 3. Shadow Knowledge Engine
+
+**Goal:** Identify useful prerequisite, adjacent, and potentially future-relevant knowledge alongside the learner's main learning path.
+
+Potential capabilities:
+- Build a transparent map of prerequisite concepts and carefully selected cross-subject connections.
+- Offer optional "shadow questions" that test whether the learner can apply current knowledge in a less familiar context.
+- Explain why a connection may be useful and distinguish established applications from speculative future relevance.
+- Detect recurring conceptual gaps and recommend an explicit, reviewable activity to address them.
+- Offer collaborative activities only where age-appropriate, consented, moderated, and consistent with school-level access controls.
+
+**Reliability requirement:** The shadow path must not silently change the learner's curriculum or interrupt core instruction. Recommendations must be explainable, optional, proportionate to the learner's level, and subordinate to validated learning objectives. Labour-market and technology forecasts, if ever added, must be dated, sourced, and presented with uncertainty.
+
+### 4. Life-Signal Forgetting Rescue Engine
+
+**Goal:** Improve durable recall by using appropriate learning evidence and optional learner-controlled context to identify when previously learned material may need review.
+
+Potential capabilities:
+- Estimate review needs using demonstrated recall, error patterns, elapsed time, and prior retrieval performance.
+- Offer short, contextual retrieval-practice or application missions when a concept appears at risk of being forgotten.
+- Adjust task format and difficulty based on learning performance and learner feedback.
+- Explain which concepts need reinforcement and let the learner control review timing and intensity.
+- Evaluate retention through later, low-pressure checks rather than relying on a single immediate score.
+
+**Safety and privacy requirements:** The platform must never deliberately weaken a learner's memory, manufacture a "memory emergency", impose emotional stakes, or use artificial urgency and high-pressure scenarios. Sleep, stress, health, wearable, phone-usage, and other sensitive life signals must not be collected by default or inferred as diagnoses. Any future contextual integration would require a clear purpose, explicit and revocable consent, data minimization, age-appropriate safeguards, and legal review. The baseline design should work without such signals.
+
+### Development and validation principles
+
+These concepts will be evaluated independently and may be simplified, postponed, or rejected if evidence does not support them. A concept is not considered complete because a demo or AI-generated explanation exists.
+
+Before release, each capability must have:
+- A documented learning objective, scope, and age-appropriate use case.
+- A source-backed pedagogical rationale and a review of existing research and comparable products.
+- A clear architecture, data-flow description, threat model, and privacy assessment.
+- Tests for correctness, hallucination, failure modes, accessibility, and misuse.
+- Evaluation with representative learning tasks and human educator review.
+- A feature flag and staged rollout plan, with monitoring and a rollback path.
+
+The teacher remains responsible for pedagogical decisions. These capabilities must support—not replace—teacher guidance, validated curriculum content, and learner agency.
+
 ## Pilot readiness
 
 The repository includes a staged pilot plan and operational/safeguarding documents:
