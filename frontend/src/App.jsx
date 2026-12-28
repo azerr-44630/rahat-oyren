@@ -330,6 +330,9 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
   const [assignments, setAssignments] = useState([]);
   const [assignmentQuestions, setAssignmentQuestions] = useState([]);
+  const [questionAttempts, setQuestionAttempts] = useState({});
+  const [questionAnswers, setQuestionAnswers] = useState({});
+  const [questionAnswerBusyId, setQuestionAnswerBusyId] = useState('');
   const [selectedQuestionIds, setSelectedQuestionIds] = useState([]);
   const [rightsLicenseMap, setRightsLicenseMap] = useState({});
   const [rightsSourceMap, setRightsSourceMap] = useState({});
@@ -379,6 +382,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setAssignments([]);
     setActiveAsg(null);
     setAssignmentQuestions([]);
+    setQuestionAttempts({});
+    setQuestionAnswers({});
     setSelectedQuestionIds([]);
   }, [loadClasses]);
 
@@ -428,6 +433,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setSubmissions([]);
     setMySubmission(null);
     setAssignmentQuestions([]);
+    setQuestionAttempts({});
+    setQuestionAnswers({});
     setSelectedQuestionIds([]);
     try {
       const list = await apiRequest(`/api/v1/classes/${classObj.id}/assignments`);
@@ -442,9 +449,20 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setSubmissions([]);
     setMySubmission(null);
     setAssignmentQuestions([]);
+    setQuestionAttempts({});
+    setQuestionAnswers({});
     setSelectedQuestionIds([]);
     const questionList = await apiRequest(`/api/v1/assignments/${asg.id}/questions`).catch(() => []);
-    setAssignmentQuestions(Array.isArray(questionList) ? questionList : []);
+    const safeQuestionList = Array.isArray(questionList) ? questionList : [];
+    setAssignmentQuestions(safeQuestionList);
+    if (user?.role === 'student' && safeQuestionList.length > 0) {
+      const attemptList = await apiRequest(`/api/v1/assignments/${asg.id}/attempts/me`).catch(() => []);
+      const grouped = {};
+      for (const attempt of Array.isArray(attemptList) ? attemptList : []) {
+        grouped[attempt.snapshot_id] = [...(grouped[attempt.snapshot_id] || []), attempt];
+      }
+      setQuestionAttempts(grouped);
+    }
     try {
       const list = await apiRequest(`/api/v1/assignments/${asg.id}/submissions`);
       setSubmissions(list);
