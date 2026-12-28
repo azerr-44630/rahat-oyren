@@ -203,13 +203,20 @@ def generate_routed_tutor_answer(
     # The local candidate model currently receives a single question, not a
     # dialogue. For a reply that depends on a prior tutor question (for example
     # "12"), use the contextual provider path rather than guessing without turns.
+    bounded_history = recent_messages[-8:]
     has_prior_tutor_turn = any(
         item.get("role") == "assistant"
         and isinstance(item.get("content"), str)
         and item.get("content", "").strip()
-        for item in recent_messages[-8:]
+        for item in bounded_history
     )
-    if has_prior_tutor_turn:
+    has_prior_learner_turn = any(
+        item.get("role") == "user"
+        and isinstance(item.get("content"), str)
+        and item.get("content", "").strip()
+        for item in bounded_history
+    )
+    if has_prior_tutor_turn and has_prior_learner_turn:
         return fallback("multi_turn_context_requires_provider")
 
     likelihood_ratio = getattr(settings, "rahat_ai_local_exact_match_lr", None)
