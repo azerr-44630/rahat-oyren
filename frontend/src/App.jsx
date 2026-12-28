@@ -1072,6 +1072,9 @@ function ClassesTab({ activeOrgId, notify, user }) {
                 <div className="muted small">
                   Hüquq: {item.rights_status} · Mənbə: {item.source_reference || 'göstərilməyib'} · Lisenziya: {item.license_reference || 'göstərilməyib'}
                 </div>
+                <div className="muted small">
+                  Müəllim üçün düzgün cavab: <code>{JSON.stringify(item.answer_key)}</code>
+                </div>
                 {item.can_review_pedagogy && (
                   <button
                     type="button"
