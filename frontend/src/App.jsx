@@ -1372,7 +1372,7 @@ export default function App() {
       />
 
       {tab === 'rahat_ai' && user.role === 'student' && (
-        <RahatAITab isAwaitingSchool={organizationsLoaded && orgs.length === 0} />
+        <RahatAITab isAwaitingSchool={organizationsLoaded && orgs.length === 0} userId={user.id} />
       )}
       {tab === 'orgs' && (
         <OrganizationsTab
