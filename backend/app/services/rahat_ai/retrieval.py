@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 import math
@@ -151,10 +152,12 @@ class VerifiedRAGIndex:
                     continue
             record_grade = (
                 record.curriculum_ref.get("grade_level")
-                if isinstance(record.curriculum_ref, dict)
+                if isinstance(record.curriculum_ref, Mapping)
                 else None
             )
-            if grade_level is not None and record_grade != grade_level:
+            if grade_level is not None and (
+                isinstance(record_grade, bool) or record_grade != grade_level
+            ):
                 continue
             length = len(item["tokens"])
             frequencies = item["term_frequencies"]
