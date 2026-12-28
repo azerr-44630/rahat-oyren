@@ -181,20 +181,29 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     }
   }
 
+  async function deleteStoredSession() {
+    if (!sessionId) return;
+    try {
+      await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+      });
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
+    if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
+    setSessionId('');
+  }
+
   async function startNewConversation() {
     if (sending) return;
     if (sessionId) {
       try {
-        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
-          method: 'DELETE',
-        });
-        if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
+        await deleteStoredSession();
       } catch (error) {
         setNotice(error.message || 'Əvvəlki söhbəti silmək mümkün olmadı.');
         return;
       }
     }
-    setSessionId('');
     setMessages([INITIAL_MESSAGE]);
     setMessage('');
     setNotice('Yeni söhbət başladı.');
@@ -204,11 +213,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     const nextTopic = event.target.value;
     if (sessionId && nextTopic.trim() !== topicId.trim()) {
       try {
-        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
-          method: 'DELETE',
-        });
-        if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
-        setSessionId('');
+        await deleteStoredSession();
         setMessages([INITIAL_MESSAGE]);
       } catch (error) {
         setNotice(error.message || 'Mövzunu dəyişməzdən əvvəl əvvəlki söhbəti silmək mümkün olmadı.');
@@ -222,16 +227,12 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     const enabled = event.target.checked;
     if (enabled) {
       setSaveConversation(true);
-      setNotice('Növbəti mesajdan etibarən söhbət tarixçəsi 30 günədək saxlanacaq. İstənilən vaxt silə bilərsən.');
+      setNotice('Yadda saxlama növbəti mesajdan başlayır; əvvəlki mesajlar köçürülmür. Tarixçə 30 gün fəaliyyətsizlikdən sonra silinir.');
       return;
     }
     if (sessionId) {
       try {
-        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
-          method: 'DELETE',
-        });
-        if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
-        setSessionId('');
+        await deleteStoredSession();
       } catch (error) {
         setNotice(error.message || 'Söhbət tarixçəsini silmək mümkün olmadı.');
         return;
@@ -245,12 +246,8 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setNotice('');
     try {
       if (sessionId) {
-        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
-          method: 'DELETE',
-        });
+        await deleteStoredSession();
       }
-      if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
-      setSessionId('');
       setSaveConversation(false);
       await apiRequest('/api/v1/ai/me/memory', { method: 'DELETE' });
       setMemory(null);
