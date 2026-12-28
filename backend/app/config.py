@@ -55,6 +55,7 @@ class Settings:
     rse_service_token: str | None = field(default=None, repr=False)
     rse_timeout_seconds: int = 10
     rahat_ai_local_enabled: bool = False
+    rahat_ai_teacher_review_enabled: bool = False
     rahat_ai_verified_corpus_path: str | None = None
     rahat_ai_tokenizer_path: str | None = None
     rahat_ai_model_dir: str | None = None
@@ -112,6 +113,8 @@ class Settings:
                 or self.rahat_ai_local_exact_match_lr <= 1
             ):
                 raise ValueError("RAHAT_AI_LOCAL_EXACT_MATCH_LR kalibrə edilmiş, 1-dən böyük sonlu rəqəm olmalıdır")
+        if not isinstance(self.rahat_ai_teacher_review_enabled, bool):
+            raise ValueError("RAHAT_AI_TEACHER_REVIEW_ENABLED boolean olmalıdır")
         if not isinstance(self.rahat_ai_local_enabled, bool):
             raise ValueError("RAHAT_AI_LOCAL_ENABLED boolean olmalıdır")
         if self.rahat_ai_local_device not in {"cpu", "cuda", "auto"}:
@@ -186,6 +189,10 @@ class Settings:
         rse_service_url = _normalize_optional_str(os.getenv("RSE_SERVICE_URL"))
         rse_service_token = _normalize_optional_str(os.getenv("RSE_SERVICE_TOKEN"))
 
+        rahat_ai_teacher_review_enabled = _parse_bool(
+            os.getenv("RAHAT_AI_TEACHER_REVIEW_ENABLED", "false"),
+            name="RAHAT_AI_TEACHER_REVIEW_ENABLED",
+        )
         rahat_ai_local_enabled = _parse_bool(
             os.getenv("RAHAT_AI_LOCAL_ENABLED", "false"),
             name="RAHAT_AI_LOCAL_ENABLED",
@@ -249,6 +256,7 @@ class Settings:
             rse_service_token=rse_service_token,
             rse_timeout_seconds=rse_timeout_seconds,
             rahat_ai_local_enabled=rahat_ai_local_enabled,
+            rahat_ai_teacher_review_enabled=rahat_ai_teacher_review_enabled,
             rahat_ai_verified_corpus_path=rahat_ai_verified_corpus_path,
             rahat_ai_tokenizer_path=rahat_ai_tokenizer_path,
             rahat_ai_model_dir=rahat_ai_model_dir,
