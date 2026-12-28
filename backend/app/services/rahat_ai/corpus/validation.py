@@ -125,6 +125,37 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                         "curriculum_ref.grade_level 1–11 aralığında tam ədəd olmalıdır",
                         (record.record_id,),
                     ))
+                curriculum_status = record.curriculum_ref.get("status", "hold")
+                if curriculum_status not in {"verified", "hold", "excluded"}:
+                    issues.append(ValidationIssue(
+                        "invalid_curriculum_status",
+                        "curriculum_ref.status verified/hold/excluded olmalıdır",
+                        (record.record_id,),
+                    ))
+                if curriculum_status == "verified":
+                    required_curriculum_fields = (
+                        "grade_level",
+                        "subject_code",
+                        "standard_code",
+                        "source_reference",
+                        "source_revision",
+                        "reviewed_by",
+                        "reviewed_at",
+                    )
+                    missing_curriculum_fields = [
+                        field_name
+                        for field_name in required_curriculum_fields
+                        if not record.curriculum_ref.get(field_name)
+                    ]
+                    if (
+                        missing_curriculum_fields
+                        or not _audit_timestamp_is_aware(record.curriculum_ref.get("reviewed_at"))
+                    ):
+                        issues.append(ValidationIssue(
+                            "incomplete_curriculum_ref",
+                            "verified curriculum_ref tam standart, mənbə, versiya və müəllim audit məlumatı daşımalıdır",
+                            (record.record_id,),
+                        ))
 
         try:
             teacher_self_confidence(record.metadata)
