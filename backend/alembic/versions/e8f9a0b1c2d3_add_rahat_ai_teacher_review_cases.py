@@ -40,6 +40,7 @@ def upgrade() -> None:
         sa.Column("question_text", sa.Text(), nullable=False),
         sa.Column("answer_text", sa.Text(), nullable=False),
         sa.Column("learner_comment", sa.Text(), nullable=True),
+        sa.Column("consent_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("rating", sa.String(length=16), nullable=False),
         sa.Column("status", sa.String(length=16), server_default="pending", nullable=False),
         sa.Column("review_outcome", sa.String(length=24), nullable=True),
