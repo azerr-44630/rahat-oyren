@@ -31,6 +31,7 @@ The current official text includes the following requirements that materially af
 - Article 8.2 requires the consent to identify the data subject and controller/operator, state the purpose, list the personal data and processing operations, specify the consent period and withdrawal terms, and describe retention/deletion or archiving conditions.
 - Article 8.3 addresses consent by legal representatives/parents/guardians where the subject is a minor and is not capable of giving consent. For the initial school pilot, Rahat's internal safeguard is guardian consent for every under-18 participant plus age-appropriate student assent; counsel must confirm the legally correct capacity/representation rule.
 - Article 8.4 places the burden of proving consent on the controller/operator.
+- Article 8.6 provides for centralised obtaining and withdrawal of consent through the Electronic Government Information System in the relevant cases; counsel must determine applicability and whether Rahat must integrate with that process.
 - Articles 7 and 12 provide rights to access, correct, restrict/prohibit, and request deletion of personal data; Article 12.4 sets a response deadline. The operational workflow must be designed before collection.
 - Articles 9.1–9.4 require a clearly stated purpose, proportionate data collection, accuracy, and deletion when the purpose or need for retention ends.
 - Article 9.5 treats voice fragments and acoustic parameters as biometric data. This is why audio is excluded from the first pilot.
