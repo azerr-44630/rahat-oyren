@@ -137,7 +137,6 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                     ))
                 if curriculum_status == "verified":
                     required_curriculum_fields = (
-                        "grade_level",
                         "subject_code",
                         "standard_code",
                         "source_reference",
@@ -152,7 +151,6 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                             not isinstance(record.curriculum_ref.get(field_name), str)
                             or not record.curriculum_ref.get(field_name).strip()
                         )
-                        if field_name != "grade_level"
                     ]
                     reviewed_at = record.curriculum_ref.get("reviewed_at")
                     if (
