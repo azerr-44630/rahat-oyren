@@ -379,6 +379,20 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         )
         assert teacher_recall.status_code == 403
 
+        teacher_complete = client.post(
+            f"/api/v1/students/me/recall/{correct_recall.json()['id']}/complete",
+            headers=teacher_headers,
+            json={"answer": "42", "rating": "good"},
+        )
+        assert teacher_complete.status_code == 403
+
+        outsider_complete = client.post(
+            f"/api/v1/students/me/recall/{correct_recall.json()['id']}/complete",
+            headers=outsider_headers,
+            json={"answer": "42", "rating": "good"},
+        )
+        assert outsider_complete.status_code == 404
+
         early_complete = client.post(
             f"/api/v1/students/me/recall/{correct_recall.json()['id']}/complete",
             headers=student_headers,
