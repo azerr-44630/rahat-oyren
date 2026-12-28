@@ -174,13 +174,13 @@ def test_explicit_teacher_share_creates_owner_scoped_review_case(tmp_path):
                 db=db,
             )
             assert own_status.status == "pending"
-            with pytest.raises(HTTPException) as other_learner:
+            with pytest.raises(HTTPException) as denied_other_learner:
                 ai_router.get_my_rahat_ai_teacher_review_case(
                     request_id=record.id,
                     current_user=other_learner,
                     db=db,
                 )
-            assert other_learner.value.status_code == 404
+            assert denied_other_learner.value.status_code == 404
             assert "feedback_shared_with_teacher" in record.event_codes
             assert "teacher_review_pending" in record.event_codes
     finally:
