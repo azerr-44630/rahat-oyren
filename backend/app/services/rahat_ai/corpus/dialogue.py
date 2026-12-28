@@ -7,9 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from hashlib import sha256
-from io import BytesIO
 import json
-import math
 import re
 from typing import Any, BinaryIO, Iterable, Iterator, Mapping
 from uuid import UUID
@@ -270,11 +268,6 @@ def validate_human_dialogue_record(
     if record.rights_status == "rejected":
         blockers.append(DialogueValidationIssue(
             "rights_rejected", "Hüquqları rədd edilmiş qeyd təlimə daxil edilə bilməz",
-            (record.record_id,), record.dialogue_id,
-        ))
-    if record.withdrawal_status in {"withdrawn", "expired"}:
-        blockers.append(DialogueValidationIssue(
-            "withdrawn_or_expired", "Geri götürülmüş və ya müddəti bitmiş qeyd təlimə daxil edilə bilməz",
             (record.record_id,), record.dialogue_id,
         ))
     return DialogueValidationReport(
