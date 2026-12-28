@@ -458,8 +458,7 @@ class RecallReview(Base):
         index=True, nullable=False
     )
     evidence_attempt_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("answer_attempts.id", ondelete="CASCADE"),
-        index=True, nullable=False
+        Uuid, ForeignKey("answer_attempts.id", ondelete="CASCADE"), nullable=False
     )
     self_rating: Mapped[str] = mapped_column(String(16), nullable=False)
     applied_rating: Mapped[str] = mapped_column(String(16), nullable=False)
