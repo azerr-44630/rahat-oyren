@@ -19,7 +19,6 @@ from app.email_service import send_auth_email
 from app.models import AuthToken, OrganizationMembership, User
 from app.rate_limit import consume_rate_limit
 from app.schemas import (
-    AuthTokenRequest,
     EmailOnly,
     EmailVerificationRequest,
     PasswordResetRequest,
