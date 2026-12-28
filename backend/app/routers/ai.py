@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit_log
-from app.deps import get_current_user, get_db, require_admin, require_org_role
+from app.deps import get_class_for_user, get_current_user, get_db, require_admin, require_org_role
 from app.models import (
     RahatAILearningEvent,
     RahatAILearningMemory,
@@ -436,6 +436,10 @@ def chat_with_rahat_ai(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
         )
+    grade_level = None
+    if payload.class_id is not None:
+        class_context = get_class_for_user(payload.class_id, current_user, db)
+        grade_level = class_context.grade_level
 
     _purge_expired_ai_records(db)
     chat_session = None
@@ -482,6 +486,9 @@ def chat_with_rahat_ai(
             topic_id=topic_id,
             message=payload.message,
             recent_messages=recent_messages,
+            grade_level=grade_level,
+            subject_code=payload.subject_code,
+            language=payload.language,
             fallback_generator=generate_tutor_answer,
         )
     except AIConfigurationError as exc:
@@ -515,6 +522,9 @@ def chat_with_rahat_ai(
             decision_map=decision_map,
             request_id=request_id,
             session_id=payload.session_id,
+            grade_level=grade_level,
+            subject_code=payload.subject_code,
+            language=payload.language,
             route="blocked",
             fallback_reason=event_code,
         )
@@ -562,6 +572,11 @@ def chat_with_rahat_ai(
                 review_audit_reference=item.review_audit_reference,
                 reviewed_by=item.reviewed_by,
                 reviewed_at=item.reviewed_at,
+                grade_level=item.grade_level,
+                subject_code=item.subject_code,
+                language=item.language,
+                curriculum_standard_code=item.curriculum_standard_code,
+                curriculum_source_reference=item.curriculum_source_reference,
                 retrieval_score=item.retrieval_score,
             )
             for item in routed.sources
@@ -595,6 +610,11 @@ def chat_with_rahat_ai(
     quality = calculate_internal_score(quality_events)
     audit_codes = list(routed.audit_codes)
     audit_codes.append(f"behavior_spec:{BEHAVIOR_SPEC_VERSION}")
+    if grade_level is not None:
+        audit_codes.append(f"class_grade_level:{grade_level}")
+    if payload.subject_code:
+        audit_codes.append(f"subject_code:{payload.subject_code}")
+    audit_codes.append(f"answer_language:{payload.language}")
     if arithmetic_verification_failed:
         audit_codes.append(
             f"arithmetic_verification_failed:{arithmetic_verification.checked_equations}"
@@ -624,6 +644,9 @@ def chat_with_rahat_ai(
         answer=answer,
         topic_id=topic_id,
         session_id=payload.session_id,
+        grade_level=grade_level,
+        subject_code=payload.subject_code,
+        language=payload.language,
         support_need=plan.support_need.value,
         explanation_style=plan.explanation_style,
         use_humor=plan.use_humor if route_name != "blocked" else False,
