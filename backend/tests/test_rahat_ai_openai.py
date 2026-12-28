@@ -152,6 +152,10 @@ def test_tutor_instructions_use_only_server_verified_class_grade(plan):
     assert "Sinif səviyyəsi təsdiqlənməyib" in generic
     assert "sinif səviyyəsi məktəbin sinif üzvlüyündən təsdiqlənib: 5" in grade_five
     assert "konkret kurikulum standartının təsdiqi deyil" in grade_five
+    assert "Fənn: Riyaziyyat." in build_tutor_instructions(plan, subject_code="az-math")
+    assert "Cavabı Azərbaycan dilində ver." in build_tutor_instructions(plan, language="az")
+    assert "Отвечай на русском языке." in build_tutor_instructions(plan, language="ru")
+    assert "Answer in English." in build_tutor_instructions(plan, language="en")
 
 
 def test_tutor_instructions_include_versioned_behavior_hierarchy_and_multilingual_policy(plan):
