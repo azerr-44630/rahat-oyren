@@ -23,6 +23,9 @@ const INITIAL_MESSAGE = {
 export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [memory, setMemory] = useState(null);
   const [topicId, setTopicId] = useState('riyaziyyat');
+  const [studentClasses, setStudentClasses] = useState([]);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [loadingClasses, setLoadingClasses] = useState(false);
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
   const [interestText, setInterestText] = useState('');
@@ -41,6 +44,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [reviewComment, setReviewComment] = useState('');
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const sessionStorageKey = userId ? `rahat_ai_chat_session_${userId}` : '';
+  const classStorageKey = userId ? `rahat_ai_selected_class_${userId}` : '';
 
   async function loadMemory() {
     try {
@@ -52,6 +56,41 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       setNotice(error.message || 'Öyrənmə yaddaşı yüklənmədi.');
     }
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingClasses(true);
+    apiRequest('/api/v1/classes')
+      .then((result) => {
+        if (cancelled) return;
+        const classes = Array.isArray(result) ? result : [];
+        setStudentClasses(classes);
+        const savedClassId = classStorageKey
+          ? window.localStorage.getItem(classStorageKey)
+          : '';
+        if (savedClassId && classes.some((item) => item.id === savedClassId)) {
+          setSelectedClassId(savedClassId);
+          return;
+        }
+        if (classStorageKey) window.localStorage.removeItem(classStorageKey);
+        const gradedClasses = classes.filter((item) => Number.isInteger(item.grade_level));
+        if (gradedClasses.length === 1) {
+          setSelectedClassId(gradedClasses[0].id);
+          if (classStorageKey) {
+            window.localStorage.setItem(classStorageKey, gradedClasses[0].id);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setStudentClasses([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingClasses(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classStorageKey]);
 
   useEffect(() => {
     apiRequest('/api/v1/ai/teacher-review/availability')
@@ -161,6 +200,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         message: clean,
         recent_messages: history,
       };
+      if (selectedClassId) chatBody.class_id = selectedClassId;
       if (saveConversation && activeSessionId) {
         chatBody.session_id = activeSessionId;
       }
@@ -176,6 +216,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           decisionMap: data.decision_map,
           requestId: data.request_id,
           route: data.route,
+          gradeLevel: data.grade_level,
           question: clean,
           contextMessages: data.context_messages || history,
         },
@@ -486,6 +527,31 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           <span>Bu gün hansı mövzunu öyrənirik?</span>
           <input value={topicId} onChange={handleTopicChange} maxLength={120} placeholder="Məsələn: vurma cədvəli" disabled={sending || loadingSession} />
         </label>
+        <label className="field">
+          <span>Sinif səviyyəsi üçün məktəb sinfini seç</span>
+          <select
+            value={selectedClassId}
+            onChange={(event) => {
+              const nextClassId = event.target.value;
+              setSelectedClassId(nextClassId);
+              if (classStorageKey) {
+                if (nextClassId) window.localStorage.setItem(classStorageKey, nextClassId);
+                else window.localStorage.removeItem(classStorageKey);
+              }
+            }}
+            disabled={sending || loadingSession || loadingClasses}
+          >
+            <option value="">Sinif seçilməyib — ümumi izah</option>
+            {studentClasses.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} — {item.grade_level ? `Sinif ${item.grade_level}` : 'səviyyə təyin edilməyib'}
+              </option>
+            ))}
+          </select>
+          <small className="muted">
+            Sinif səviyyəsi məktəb üzvlüyündən götürülür. Səviyyəsi təyin edilməyən sinif üçün AI rəsmi sinif uyğunluğu iddia etməyəcək.
+          </small>
+        </label>
 
         {loadingSession && <p className="muted small">Əvvəlki söhbət yüklənir…</p>}
 
@@ -494,6 +560,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
             <div key={index} className={'rahat-ai-message ' + (item.role === 'user' ? 'learner' : 'tutor')}>
               <span className="rahat-ai-message-label">{item.role === 'user' ? 'Sən' : 'Rahat AI'}</span>
               <p>{item.content}</p>
+              {item.gradeLevel && <p className="muted small">İzah səviyyəsi: {item.gradeLevel}-ci sinif</p>}
               {item.decisionMap && (
                 <details className="rahat-ai-decision">
                   <summary>Bu izahı niyə seçdim?</summary>
