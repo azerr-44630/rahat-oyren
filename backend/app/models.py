@@ -161,6 +161,12 @@ class Classroom(Base):
     """Organization-scoped class group."""
 
     __tablename__ = "classes"
+    __table_args__ = (
+        CheckConstraint(
+            "grade_level IS NULL OR grade_level BETWEEN 1 AND 11",
+            name="ck_classes_grade_level",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     organization_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -173,6 +179,7 @@ class Classroom(Base):
         Uuid, ForeignKey("users.id", ondelete="RESTRICT"), index=True, nullable=True
     )
     name: Mapped[str] = mapped_column(String(150), nullable=False)
+    grade_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     join_code: Mapped[str] = mapped_column(String(16), unique=True, index=True, nullable=False)
     is_archived: Mapped[bool] = mapped_column(
