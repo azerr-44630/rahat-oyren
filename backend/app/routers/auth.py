@@ -21,6 +21,7 @@ from app.rate_limit import consume_rate_limit
 from app.schemas import (
     AuthTokenRequest,
     EmailOnly,
+    EmailVerificationRequest,
     PasswordResetRequest,
     TeacherInvitationAccept,
     TokenResponse,
@@ -170,7 +171,9 @@ def register(
 
     user = User(
         email=normalized_email,
-        password_hash=hash_password(payload.password),
+        # The registrant may not control this mailbox. The mailbox owner chooses
+        # the real password only after presenting the single-use verification token.
+        password_hash=hash_password(secrets.token_urlsafe(48)),
         display_name=display_name,
         role="student",
         email_verified=False,
@@ -246,7 +249,7 @@ def login(
 
 
 @router.post("/verify-email")
-def verify_email(payload: AuthTokenRequest, db: Session = Depends(get_db)) -> dict[str, str]:
+def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db)) -> dict[str, str]:
     _consume_or_raise(
         db,
         scope="verify-email:global",
@@ -271,6 +274,7 @@ def verify_email(payload: AuthTokenRequest, db: Session = Depends(get_db)) -> di
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Hesab tapılmadı")
 
     now = datetime.now(timezone.utc)
+    user.password_hash = hash_password(payload.new_password)
     user.email_verified = True
     token.used_at = now
     db.execute(
