@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 class UserRegister(BaseModel):
     email: str = Field(min_length=3, max_length=255)
-    password: str = Field(min_length=8, max_length=128)
+    # Kept optional for API compatibility; registration never stores this value.
+    # The mailbox owner chooses the account password after verification.
+    password: str | None = Field(default=None, min_length=8, max_length=128)
     display_name: str = Field(min_length=1, max_length=120)
 
 
@@ -370,6 +372,11 @@ class EmailOnly(BaseModel):
 
 class AuthTokenRequest(BaseModel):
     token: str = Field(min_length=20, max_length=256)
+
+
+class EmailVerificationRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class PasswordResetRequest(BaseModel):
