@@ -28,7 +28,23 @@ def audit_test_db_url() -> str:
     if (url.host or "").lower() not in {"localhost", "127.0.0.1", "::1"}:
         pytest.fail("Testlər yalnız lokal PostgreSQL serverində işləyə bilər.")
 
-    target_url = url.set(database="rahat_oyren_test")
+    test_db_name = "rahat_oyren_test"
+    admin_engine = create_engine(
+        url.set(database="postgres"),
+        isolation_level="AUTOCOMMIT",
+    )
+    try:
+        with admin_engine.connect() as conn:
+            exists = conn.execute(
+                text("SELECT 1 FROM pg_database WHERE datname = :name"),
+                {"name": test_db_name},
+            ).scalar()
+            if not exists:
+                conn.execute(text(f'CREATE DATABASE "{test_db_name}"'))
+    finally:
+        admin_engine.dispose()
+
+    target_url = url.set(database=test_db_name)
     engine = create_engine(target_url, isolation_level="AUTOCOMMIT")
     try:
         with engine.connect() as conn:
