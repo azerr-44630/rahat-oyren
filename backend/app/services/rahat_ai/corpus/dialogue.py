@@ -37,6 +37,7 @@ _TURN_TYPES = {
 }
 _SPEAKER_ROLES = {"student", "teacher"}
 _SPLITS = {"train", "validation", "test"}
+_CONSENT_STATUSES = {"hold", "verified", "rejected"}
 _REDACTION_STATUSES = {"pending", "passed", "rejected"}
 _PEDAGOGICAL_STATUSES = {"pending", "approved", "rejected"}
 _RIGHTS_STATUSES = {"hold", "verified", "rejected"}
@@ -65,6 +66,15 @@ class HumanDialogueRecord:
     student_rights_ref: str
     teacher_rights_ref: str
     consent_scope_version: str
+    consent_status: str
+    consent_verified_by: str | None
+    consent_verified_at: str | None
+    rights_reviewed_by: str | None
+    rights_reviewed_at: str | None
+    redaction_reviewed_by: str | None
+    redaction_reviewed_at: str | None
+    pedagogical_reviewed_by: str | None
+    pedagogical_reviewed_at: str | None
     redaction_status: str
     pedagogical_review_status: str
     rights_status: str
@@ -193,6 +203,15 @@ def parse_human_dialogue_record(data: Mapping[str, Any]) -> HumanDialogueRecord:
         student_rights_ref=_opaque_ref(data, "student_rights_ref"),
         teacher_rights_ref=_opaque_ref(data, "teacher_rights_ref"),
         consent_scope_version=_required_string(data, "consent_scope_version"),
+        consent_status=_choice(data, "consent_status", _CONSENT_STATUSES),
+        consent_verified_by=_optional_string(data, "consent_verified_by"),
+        consent_verified_at=_optional_string(data, "consent_verified_at"),
+        rights_reviewed_by=_optional_string(data, "rights_reviewed_by"),
+        rights_reviewed_at=_optional_string(data, "rights_reviewed_at"),
+        redaction_reviewed_by=_optional_string(data, "redaction_reviewed_by"),
+        redaction_reviewed_at=_optional_string(data, "redaction_reviewed_at"),
+        pedagogical_reviewed_by=_optional_string(data, "pedagogical_reviewed_by"),
+        pedagogical_reviewed_at=_optional_string(data, "pedagogical_reviewed_at"),
         redaction_status=_choice(data, "redaction_status", _REDACTION_STATUSES),
         pedagogical_review_status=_choice(
             data, "pedagogical_review_status", _PEDAGOGICAL_STATUSES
@@ -211,6 +230,11 @@ def parse_human_dialogue_record(data: Mapping[str, Any]) -> HumanDialogueRecord:
 
 def _training_blockers(record: HumanDialogueRecord) -> list[DialogueValidationIssue]:
     blockers: list[DialogueValidationIssue] = []
+    if record.consent_status != "verified":
+        blockers.append(DialogueValidationIssue(
+            "consent_not_verified", "Hər iki spikerin razılıq əhatəsi təsdiqlənməyib",
+            (record.record_id,), record.dialogue_id,
+        ))
     if record.rights_status != "verified":
         blockers.append(DialogueValidationIssue(
             "rights_not_verified", "Müəlliflik və razılıq hüquqları təsdiqlənməyib",
@@ -239,11 +263,38 @@ def _training_blockers(record: HumanDialogueRecord) -> list[DialogueValidationIs
     return blockers
 
 
+def _has_aware_timestamp(value: str | None) -> bool:
+    if value is None:
+        return False
+    from datetime import datetime
+
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return parsed.tzinfo is not None and parsed.utcoffset() is not None
+
+
 def validate_human_dialogue_record(
     record: HumanDialogueRecord,
 ) -> DialogueValidationReport:
     errors: list[DialogueValidationIssue] = []
     blockers = _training_blockers(record)
+    audit_requirements = (
+        ("consent_status", "verified", record.consent_verified_by, record.consent_verified_at),
+        ("rights_status", "verified", record.rights_reviewed_by, record.rights_reviewed_at),
+        ("redaction_status", "passed", record.redaction_reviewed_by, record.redaction_reviewed_at),
+        ("pedagogical_review_status", "approved", record.pedagogical_reviewed_by, record.pedagogical_reviewed_at),
+    )
+    for status_field, required_status, reviewer, reviewed_at in audit_requirements:
+        if getattr(record, status_field) == required_status and (
+            not reviewer or not _has_aware_timestamp(reviewed_at)
+        ):
+            errors.append(DialogueValidationIssue(
+                "incomplete_review_audit",
+                f"{status_field} təsdiqi reviewer və saat qurşaqlı reviewed_at daşımalıdır",
+                (record.record_id,), record.dialogue_id,
+            ))
     if not record.text.strip():
         errors.append(DialogueValidationIssue(
             "empty_text", "Dialoq mətni boş ola bilməz", (record.record_id,), record.dialogue_id
@@ -322,7 +373,10 @@ def validate_human_dialogue_records(
         consistent_fields = (
             "source_kind", "subject_code", "grade_band", "consent_ref_student",
             "consent_ref_teacher", "school_authorization_ref", "student_rights_ref",
-            "teacher_rights_ref", "consent_scope_version", "split", "provenance_ref",
+            "teacher_rights_ref", "consent_scope_version", "consent_status",
+        "redaction_status", "pedagogical_review_status", "rights_status",
+        "withdrawal_status", "split", "provenance_ref", "language",
+        "topic_code", "learning_outcome_code",
         )
         for field_name in consistent_fields:
             if len({getattr(turn, field_name) for turn in turns}) != 1:
