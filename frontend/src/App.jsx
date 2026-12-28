@@ -640,6 +640,11 @@ function ClassesTab({ activeOrgId, notify, user }) {
     let options = null;
     let answerKey;
     const answerText = questionAnswerText.trim();
+    const sourceReference = questionSourceReference.trim();
+    if (!sourceReference) {
+      notify('Sualın mənbə və ya müəlliflik sübutunu daxil edin', 'error');
+      return;
+    }
 
     if (questionType === 'multiple_choice') {
       const lines = questionOptionsText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -694,11 +699,11 @@ function ClassesTab({ activeOrgId, notify, user }) {
           prompt: questionPrompt.trim(),
           options,
           answer_key: answerKey,
-          source_reference: questionSourceReference.trim() || null,
+          source_reference: sourceReference,
           license_reference: questionLicenseReference.trim() || null,
         },
       });
-      setQuestionItems((prev) => [created, ...prev]);
+      await loadQuestionItems();
       setQuestionPrompt('');
       setQuestionTopicCode('');
       setQuestionLearningOutcomeCode('');
@@ -711,6 +716,67 @@ function ClassesTab({ activeOrgId, notify, user }) {
       notify(err.message, 'error');
     } finally {
       setSavingQuestion(false);
+    }
+  }
+
+  async function handlePedagogicalReview(item) {
+    if (!item?.can_review_pedagogy) return;
+    setQuestionReviewBusyId(item.id);
+    try {
+      await apiRequest(`/api/v1/question-bank/items/${item.id}/pedagogical-review`, {
+        method: 'POST',
+        body: { decision: 'approve' },
+      });
+      notify('Pedaqoji yoxlama təsdiqləndi', 'ok');
+      await loadQuestionItems();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setQuestionReviewBusyId('');
+    }
+  }
+
+  async function handleRightsReview(item) {
+    if (!item?.can_review_rights) return;
+    const rightsStatus = rightsStatusMap[item.id] || '';
+    const licenseReference = (rightsLicenseMap[item.id] ?? item.license_reference ?? '').trim();
+    if (!rightsStatus) {
+      notify('Hüquq yoxlamasının nəticəsini seçin', 'error');
+      return;
+    }
+    if (!item.source_reference) {
+      notify('Mənbə istinadı olmayan sualın hüququ təsdiqlənə bilməz', 'error');
+      return;
+    }
+    if (rightsStatus === 'verified_commercial' && !licenseReference) {
+      notify('Kommersiya təsdiqi üçün lisenziya sübutu tələb olunur', 'error');
+      return;
+    }
+    setQuestionReviewBusyId(item.id);
+    try {
+      await apiRequest(`/api/v1/question-bank/items/${item.id}/rights-review`, {
+        method: 'POST',
+        body: {
+          rights_status: rightsStatus,
+          license_reference: licenseReference || null,
+        },
+      });
+      setRightsStatusMap((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      setRightsLicenseMap((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      notify('Hüquq yoxlamasının nəticəsi qeydə alındı', 'ok');
+      await loadQuestionItems();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setQuestionReviewBusyId('');
     }
   }
 
