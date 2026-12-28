@@ -423,7 +423,11 @@ def test_export_quarantines_hold_and_excluded_with_manifest_counters(tmp_path):
     from app.services.rahat_ai.corpus import export_verified_jsonl, verify_export
 
     verified = _verified_record("rights-ok", "rights-g1", "train")
-    hold = _record("rights-hold", "rights-g2", "train", "Hold sualı", "Hold cavabı")
+    from dataclasses import replace
+    hold = replace(
+        _record("rights-hold", "rights-g2", "train", "Hold sualı", "Hold cavabı"),
+        source_rights_status=SourceRightsStatus.HOLD,
+    )
     excluded = CorpusRecord(
         record_id="rights-excluded", prompt="Excluded sualı", target="Excluded cavabı",
         source_id="source-1", topic_id="math", lesson_id="lesson-1",
