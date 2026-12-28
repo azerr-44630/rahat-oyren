@@ -34,7 +34,7 @@ def test_registration_requires_email_verification_and_token_is_single_use(auth_c
         "/api/v1/auth/register",
         json={
             "email": "new.student@example.com",
-            "password": "InitialPass123!",
+            "password": "AttackerChosenPass123!",
             "display_name": "Yeni Şagird",
         },
     )
@@ -44,7 +44,7 @@ def test_registration_requires_email_verification_and_token_is_single_use(auth_c
 
     login_before_verification = client.post(
         "/api/v1/auth/login",
-        json={"email": "new.student@example.com", "password": "InitialPass123!"},
+        json={"email": "new.student@example.com", "password": "AttackerChosenPass123!"},
     )
     assert login_before_verification.status_code == 403
 
