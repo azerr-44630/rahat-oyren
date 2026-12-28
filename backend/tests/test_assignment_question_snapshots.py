@@ -445,7 +445,10 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
             expired_at = datetime.now(timezone.utc) - timedelta(days=1)
             db.query(RecallReview).filter(
                 RecallReview.snapshot_id == uuid.UUID(snapshot_id),
-                RecallReview.evidence_attempt_id != uuid.UUID(first_answer.json()["id"]),
+                (
+                    RecallReview.evidence_attempt_id.is_(None)
+                    | (RecallReview.evidence_attempt_id != uuid.UUID(first_answer.json()["id"]))
+                ),
             ).update(
                 {"expires_at": expired_at},
                 synchronize_session=False,
