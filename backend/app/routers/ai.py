@@ -431,15 +431,15 @@ def chat_with_rahat_ai(
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
-    grade_level = None
-    if payload.class_id is not None:
-        class_context = get_class_for_user(payload.class_id, current_user, db)
-        grade_level = class_context.grade_level
     if not getattr(settings, "openai_api_key", None):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
         )
+    grade_level = None
+    if payload.class_id is not None:
+        class_context = get_class_for_user(payload.class_id, current_user, db)
+        grade_level = class_context.grade_level
 
     _purge_expired_ai_records(db)
     chat_session = None
