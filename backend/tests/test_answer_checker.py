@@ -19,6 +19,16 @@ def test_multiple_choice_matches_only_the_configured_option(answer, expected):
     assert result.status is expected
 
 
+def test_multiple_choice_rejects_case_insensitive_duplicate_option_ids():
+    result = check_answer(
+        question_type="multiple_choice",
+        answer_key={"option_id": "A"},
+        submitted_answer="A",
+        options=[{"id": "A", "text": "Bir"}, {"id": "a", "text": "İki"}],
+    )
+    assert result.status is CheckStatus.MANUAL_REVIEW
+
+
 def test_multiple_choice_unknown_option_is_incorrect():
     result = check_answer(
         question_type="multiple_choice",
