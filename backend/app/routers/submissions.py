@@ -45,6 +45,13 @@ from app.services.rahat_ai.recall import RecallRating, schedule_next_review
 router = APIRouter(tags=["submissions"])
 
 
+def _normalize_utc(value: datetime) -> datetime:
+    """Normalize database datetimes (including SQLite's naive values) to UTC."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def _require_student(user: User) -> None:
     if user.role != "student":
         raise HTTPException(
@@ -642,6 +649,7 @@ def create_recall_review(
         .where(
             RecallReview.student_id == current_user.id,
             RecallReview.snapshot_id == snapshot.id,
+            RecallReview.expires_at > datetime.now(timezone.utc),
         )
         .order_by(RecallReview.reviewed_at.desc(), RecallReview.id.desc())
         .limit(1)
@@ -850,7 +858,9 @@ def complete_due_recall_review(
     )
     if review is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Təkrar tapşırığı tapılmadı")
-    if review.due_at > now:
+    review_due_at = _normalize_utc(review.due_at)
+    review_expires_at = _normalize_utc(review.expires_at)
+    if review_due_at > now:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Bu sualın təkrar vaxtı hələ çatmayıb",
@@ -922,7 +932,7 @@ def complete_due_recall_review(
     )
     # Keep the whole event chain within the same provisional retention window.
     # Never schedule a due date beyond the date on which the chain is purged.
-    latest_due_at = review.expires_at - timedelta(minutes=1)
+    latest_due_at = review_expires_at - timedelta(minutes=1)
     remaining_days = int((latest_due_at - now).total_seconds() // 86400)
     if remaining_days < 1:
         raise HTTPException(
@@ -944,7 +954,7 @@ def complete_due_recall_review(
         consecutive_successes=schedule.consecutive_successes,
         reviewed_at=now,
         due_at=due_at,
-        expires_at=review.expires_at,
+        expires_at=review_expires_at,
     )
     db.add(next_review)
     try:
