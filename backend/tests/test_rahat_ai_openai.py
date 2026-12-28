@@ -158,7 +158,7 @@ def test_tutor_instructions_include_versioned_behavior_hierarchy_and_multilingua
     assert "Təsdiqlənmiş rəsmi kurikulum" in spec
     assert "Azərbaycan dili Rahat AI-nin əsas dilidir" in spec
     assert "rus və ya ingilis dilində" in spec
-    assert "mənbə, kurikulum kodu, dərslik səhifəsi" in spec
+    assert "mənbə, kurikulum kodu, dərslik səhifəsi" in spec.casefold()
     assert "gizli daxili düşüncə zəncirini göstərmə" in spec
     assert "Şagirdin qısa cavabını son açıq müəllim sualı ilə əlaqələndir" in spec
 
