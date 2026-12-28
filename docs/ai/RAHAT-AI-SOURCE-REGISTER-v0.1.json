@@ -1,6 +1,6 @@
 {
   "registry_id": "rahat-ai-source-register-v0.1",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "updated_at": "2026-12-28",
   "policy": "Candidate discovery is not permission. No source is trainable until exact source/version, rights evidence, attribution, commercial use, adaptation, redistribution, and model-weight implications are reviewed and approved.",
   "statuses": [
@@ -475,6 +475,34 @@
       },
       "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
       "notes": "Read speech with aligned transcripts, not spontaneous conversation. Use only the train split for any future training after rights and source-prompt review; keep validation/test held out. Useful primarily for ASR/pronunciation or speech-text alignment, not as a core dialogue corpus."
+    },
+    {
+      "source_id": "SRC-OASST1-MULTILINGUAL-001",
+      "title": "OpenAssistant Conversations Dataset (OASST1)",
+      "source_url": "https://huggingface.co/datasets/OpenAssistant/oasst1",
+      "source_type": "human_assistant_dialogue",
+      "language": "en-ru",
+      "license_claim": "Hugging Face dataset card declares Apache-2.0; dataset description reports 161,443 messages across 35 languages. The exact pinned dataset revision, contributor rights, applicable dataset license scope, attribution, privacy, redistribution, adaptation, and model-weight implications require review.",
+      "license_spdx": "Apache-2.0",
+      "license_version": "2.0",
+      "license_evidence_url": "https://huggingface.co/datasets/OpenAssistant/oasst1",
+      "additional_evidence_url": "https://huggingface.co/datasets/OpenAssistant/oasst1/blob/main/README.md",
+      "evidence_checked_at": "2026-12-28",
+      "rights_status": "rights_pending",
+      "commercial_use": "not_approved_until_dataset_and_contributor_rights_review",
+      "adaptation": "not_approved_until_license_scope_and_model_training_review",
+      "redistribution": "not_approved_until_license_and_attribution_review",
+      "model_weight_compatibility": "review_required",
+      "access_status": "public_huggingface_dataset; immutable_revision_and_file_checksums_not_yet_pinned",
+      "content_status": "not_ingested",
+      "reported_record_count": 161443,
+      "reported_language_counts": {
+        "en": 71956,
+        "ru": 9089,
+        "az": 0
+      },
+      "revision": "main_unpinned",
+      "notes": "Assistant-style prompt/reply message trees, not human-human conversations and not a teacher-student corpus. Schema includes synthetic and model_name fields; inspect row-level origin and never treat all assistant messages as human-authored. Azerbaijani is not listed in the README's 35-language distribution. Candidate for separately labeled English/Russian dialogue-structure research only after rights review, row-level provenance audit, language validation, privacy checks, deduplication, and manual quality review. Keep quarantined and training-ineligible until all gates pass."
     }
   ]
 }
