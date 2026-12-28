@@ -15,6 +15,7 @@ from app.models import (
     Organization,
     OrganizationMembership,
     QuestionBankItem,
+    RecallReview,
     User,
 )
 
@@ -237,6 +238,27 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert "submitted_answer" not in first_answer.json()
         assert "answer_key" not in first_answer.json()
 
+        first_recall = client.post(
+            "/api/v1/students/me/recall/reviews",
+            headers=student_headers,
+            json={"evidence_attempt_id": first_answer.json()["id"], "rating": "easy"},
+        )
+        assert first_recall.status_code == 201, first_recall.text
+        assert first_recall.json()["self_rating"] == "easy"
+        assert first_recall.json()["applied_rating"] == "again"
+        assert first_recall.json()["evidence_result"] == "incorrect"
+        assert first_recall.json()["interval_days"] == 1
+        assert first_recall.json()["consecutive_successes"] == 0
+        assert "answer_key" not in first_recall.json()
+        assert "submitted_answer" not in first_recall.json()
+
+        duplicate_recall = client.post(
+            "/api/v1/students/me/recall/reviews",
+            headers=student_headers,
+            json={"evidence_attempt_id": first_answer.json()["id"], "rating": "good"},
+        )
+        assert duplicate_recall.status_code == 409
+
         second_answer = client.post(
             f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
             headers=student_headers,
@@ -306,6 +328,58 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
             headers=outsider_headers,
         )
         assert outsider_analytics.status_code == 403
+
+        correct_recall = client.post(
+            "/api/v1/students/me/recall/reviews",
+            headers=student_headers,
+            json={"evidence_attempt_id": third_answer.json()["id"], "rating": "good"},
+        )
+        assert correct_recall.status_code == 201, correct_recall.text
+        assert correct_recall.json()["applied_rating"] == "good"
+        assert correct_recall.json()["evidence_result"] == "correct"
+        assert correct_recall.json()["interval_days"] == 2
+        assert correct_recall.json()["consecutive_successes"] == 1
+
+        recall_list = client.get(
+            "/api/v1/students/me/recall",
+            headers=student_headers,
+        )
+        assert recall_list.status_code == 200, recall_list.text
+        assert len(recall_list.json()) == 1
+        assert recall_list.json()[0]["applied_rating"] == "good"
+        assert recall_list.json()[0]["interval_days"] == 2
+        assert "answer_key" not in recall_list.json()[0]
+        assert "submitted_answer" not in recall_list.json()[0]
+
+        teacher_recall = client.get(
+            "/api/v1/students/me/recall",
+            headers=teacher_headers,
+        )
+        assert teacher_recall.status_code == 403
+
+        from datetime import datetime, timedelta, timezone
+        from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_with_factory
+
+        with client.app.state.session_factory.begin() as db:
+            first_review = db.query(RecallReview).filter_by(
+                evidence_attempt_id=uuid.UUID(first_answer.json()["id"])
+            ).one()
+            first_review.expires_at = datetime.now(timezone.utc) - timedelta(days=1)
+
+        assert purge_expired_recall_reviews_with_factory(
+            client.app.state.session_factory
+        ) == 1
+
+        deleted_recall = client.delete(
+            "/api/v1/students/me/recall",
+            headers=student_headers,
+        )
+        assert deleted_recall.status_code == 200, deleted_recall.text
+        assert deleted_recall.json()["deleted_count"] == 1
+        assert client.get(
+            "/api/v1/students/me/recall",
+            headers=student_headers,
+        ).json() == []
 
         exhausted = client.post(
             f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
