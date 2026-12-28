@@ -34,6 +34,8 @@ def test_grade5_fraction_seed_uses_only_declared_curriculum_standard_refs():
     allowed = set(data["curriculum_alignment_reference"]["standards"])
     assert data["curriculum_alignment_reference"]["review_status"] == "provisional_mapping_only"
     assert data["curriculum_alignment_reference"]["reviewer_status"] == "teacher_review_pending"
+    assert data["curriculum_alignment_reference"]["source_version"].startswith("Bakı, 2024")
+    assert "2024" in data["curriculum_alignment_reference"]["source_url"]
     for record in data["records"]:
         refs = record["curriculum_standard_refs"]
         assert isinstance(refs, list)
