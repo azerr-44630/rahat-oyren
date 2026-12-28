@@ -465,9 +465,67 @@ class RahatAIChatResponse(BaseModel):
 class RahatAIFeedbackRequest(BaseModel):
     request_id: uuid.UUID
     rating: Literal["correct", "incorrect", "unclear"]
+    share_with_teacher: bool = False
+    organization_id: uuid.UUID | None = None
+    question_text: str | None = Field(default=None, min_length=1, max_length=3000)
+    answer_text: str | None = Field(default=None, min_length=1, max_length=6000)
+    context_messages: list[RahatAIMessage] = Field(default_factory=list, max_length=8)
+    comment: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_teacher_review_sharing(self):
+        shared_fields = (
+            self.organization_id is not None
+            or self.question_text is not None
+            or self.answer_text is not None
+            or bool(self.context_messages)
+            or self.comment is not None
+        )
+        if self.share_with_teacher:
+            if self.rating not in {"incorrect", "unclear"}:
+                raise ValueError("Müəllim yoxlaması yalnız incorrect və ya unclear rəyi üçün mümkündür")
+            if (
+                self.organization_id is None
+                or not self.question_text
+                or not self.question_text.strip()
+                or not self.answer_text
+                or not self.answer_text.strip()
+            ):
+                raise ValueError("Müəllim yoxlaması üçün məktəb, sual və cavab tələb olunur")
+        elif shared_fields:
+            raise ValueError("Sual və cavab yalnız müəllimlə paylaşmağa açıq razılıq olduqda göndərilə bilər")
+        return self
 
 
 class RahatAIFeedbackResponse(BaseModel):
     request_id: uuid.UUID
     accepted: bool = True
-    review_status: Literal["pending_review"] = "pending_review"
+    review_status: Literal["recorded", "pending_review"] = "recorded"
+    review_case_id: uuid.UUID | None = None
+
+
+class RahatAIReviewCaseRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    request_id: uuid.UUID
+    organization_id: uuid.UUID
+    topic_id: str
+    question_text: str
+    answer_text: str
+    context_messages: list[RahatAIMessage] = Field(default_factory=list)
+    learner_comment: str | None = None
+    consent_at: datetime
+    rating: Literal["incorrect", "unclear"]
+    status: Literal["pending", "reviewed"]
+    review_outcome: Literal["confirmed", "refuted", "needs_correction"] | None = None
+    reviewed_by: uuid.UUID | None = None
+    resolution_note: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    expires_at: datetime
+
+
+class RahatAIReviewResolution(BaseModel):
+    outcome: Literal["confirmed", "refuted", "needs_correction"]
+    resolution_note: str = Field(min_length=1, max_length=2000)
