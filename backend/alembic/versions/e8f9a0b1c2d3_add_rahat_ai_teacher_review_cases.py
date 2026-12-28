@@ -42,6 +42,7 @@ def upgrade() -> None:
         sa.Column("learner_comment", sa.Text(), nullable=True),
         sa.Column("rating", sa.String(length=16), nullable=False),
         sa.Column("status", sa.String(length=16), server_default="pending", nullable=False),
+        sa.Column("review_outcome", sa.String(length=24), nullable=True),
         sa.Column("reviewed_by", sa.Uuid(), nullable=True),
         sa.Column("resolution_note", sa.Text(), nullable=True),
         sa.Column(
@@ -64,6 +65,10 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "status IN ('pending', 'reviewed')",
             name="ck_rahat_ai_review_cases_status",
+        ),
+        sa.CheckConstraint(
+            "review_outcome IS NULL OR review_outcome IN ('confirmed', 'refuted', 'needs_correction')",
+            name="ck_rahat_ai_review_cases_outcome",
         ),
         sa.ForeignKeyConstraint(
             ["request_id"],
