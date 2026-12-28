@@ -661,6 +661,17 @@ def create_recall_review(
         previous_interval_days=previous.interval_days if previous else 0,
         consecutive_successes=previous.consecutive_successes if previous else 0,
     )
+    expires_at = reviewed_at + timedelta(days=RECALL_RETENTION_DAYS)
+    remaining_days = int(
+        ((expires_at - timedelta(minutes=1)) - reviewed_at).total_seconds() // 86400
+    )
+    if remaining_days < 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Təkrar qeydlərinin saxlanma müddəti bitmək üzrədir",
+        )
+    interval_days = min(schedule.interval_days, remaining_days)
+    due_at = reviewed_at + timedelta(days=interval_days)
     review = RecallReview(
         student_id=current_user.id,
         snapshot_id=snapshot.id,
@@ -668,11 +679,11 @@ def create_recall_review(
         self_rating=self_rating.value,
         applied_rating=schedule.rating.value,
         evidence_result=evidence.result_status,
-        interval_days=schedule.interval_days,
+        interval_days=interval_days,
         consecutive_successes=schedule.consecutive_successes,
         reviewed_at=reviewed_at,
-        due_at=schedule.due_at,
-        expires_at=reviewed_at + timedelta(days=RECALL_RETENTION_DAYS),
+        due_at=due_at,
+        expires_at=expires_at,
     )
     db.add(review)
     try:
