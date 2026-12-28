@@ -1,0 +1,87 @@
+# Rahat AI — Real Dialogue Record Schema (Draft)
+
+**Status:** DRAFT — no production records permitted until the collection protocol is approved.  
+**Companion:** [RAHAT-AI-REAL-DIALOGUE-COLLECTION-PROTOCOL-001.md](./RAHAT-AI-REAL-DIALOGUE-COLLECTION-PROTOCOL-001.md)
+
+This schema is for genuine human teacher–student dialogue only. Synthetic or AI-generated records must use a separate schema and dataset.
+
+## Record shape
+
+| Field | Type | Required | Rule |
+|---|---|---:|---|
+| `record_id` | UUID | yes | Random record ID; never a student/account ID. |
+| `dialogue_id` | UUID | yes | Random ID linking turns in one supervised dialogue. |
+| `turn_index` | integer | yes | Zero-based or one-based, fixed per schema version; preserve exact turn order. |
+| `speaker_role` | enum | yes | `student` or `teacher`; no names. |
+| `speaker_ref` | opaque string | yes | Pseudonymous reference; mapping stored separately under restricted access. |
+| `text` | string | yes | Original human-authored text after approved redaction; no AI rewriting. |
+| `source_kind` | enum | yes | `in_platform_supervised_lesson` or `in_platform_assignment` only for v0.1. |
+| `subject_code` | string | yes | Controlled subject taxonomy. |
+| `grade_band` | enum | yes | Coarse grade band only; no birth date. |
+| `topic_code` | string | no | Controlled topic taxonomy. |
+| `learning_outcome_code` | string | no | Official curriculum reference where verified. |
+| `turn_type` | enum | yes | `student_question`, `student_attempt`, `teacher_hint`, `teacher_explanation`, `teacher_correction`, `student_revision`, `teacher_feedback`, `other`. |
+| `consent_ref_student` | opaque string | yes | Verified consent-ledger reference; never embed the signed form or identity. |
+| `consent_ref_teacher` | opaque string | yes | Verified teacher consent-ledger reference. |
+| `school_authorization_ref` | opaque string | yes | Verified school agreement reference. |
+| `student_rights_ref` | opaque string | yes | Verified permission/license for the student's authored contribution. |
+| `teacher_rights_ref` | opaque string | yes | Verified permission/license and employment-rights check for teacher content. |
+| `consent_scope_version` | string | yes | Version that explicitly includes the intended training/evaluation use. |
+| `redaction_status` | enum | yes | `pending`, `passed`, `rejected`. Only `passed` can proceed. |
+| `pedagogical_review_status` | enum | yes | `pending`, `approved`, `rejected`. Only `approved` can proceed. |
+| `rights_status` | enum | yes | `hold`, `verified`, `rejected`. Default is `hold`. |
+| `withdrawal_status` | enum | yes | `active`, `withdrawn`, `expired`. |
+| `split` | enum | yes | `train`, `validation`, `test`; test is held out. |
+| `provenance_ref` | opaque string | yes | Link to restricted source-session provenance; no raw account identifiers. |
+| `content_hash` | hex string | yes | Hash of the exact stored text after redaction. |
+| `schema_version` | string | yes | Explicit version, e.g. `rahat-human-dialogue-v0.1`. |
+
+## Hard validation rules
+
+1. A record without both speaker consent references, school authorization, and separate author-rights references is quarantined.
+2. A record with `rights_status != verified`, `redaction_status != passed`, `pedagogical_review_status != approved`, or `withdrawal_status != active` cannot enter any training manifest.
+3. No personal identifiers, exact location, exact date of birth, account IDs, contact information, audio/video, or sensitive disclosures are allowed in `text`.
+4. `source_kind` must be one of the two in-platform supervised sources. No imported private chat exports.
+5. Speaker IDs must be random pseudonyms; never use hashes of email, phone, username, or student ID as pseudonyms.
+6. Student and teacher contributions remain separate turns. Do not merge both speakers into a single un-attributed paragraph.
+7. Any normalized/translated/annotated text is a separate derived field with transformation provenance; it must not overwrite the original.
+8. `split=test` records are never used for gradient training, tokenizer fitting, prompt tuning, distillation, or synthetic generation.
+9. Public dataset release requires an additional explicit public-release permission from every relevant rights holder; internal training permission is insufficient.
+10. Until the collection protocol is legally approved, every record must remain in quarantine and must not be created in production.
+
+## Minimal JSONL example (illustrative only)
+
+The following is a schema illustration, not a real dialogue or a consent record:
+
+```json
+{
+  "record_id": "00000000-0000-4000-8000-000000000001",
+  "dialogue_id": "00000000-0000-4000-8000-000000000002",
+  "turn_index": 0,
+  "speaker_role": "student",
+  "speaker_ref": "pseudonym:random-opaque-id",
+  "text": "[redacted illustrative student question]",
+  "source_kind": "in_platform_assignment",
+  "subject_code": "MATH",
+  "grade_band": "5-6",
+  "topic_code": "FRACTIONS",
+  "learning_outcome_code": null,
+  "turn_type": "student_question",
+  "consent_ref_student": "consent-ledger:opaque-reference",
+  "consent_ref_teacher": "consent-ledger:opaque-reference",
+  "school_authorization_ref": "school-agreement:opaque-reference",
+  "student_rights_ref": "rights-ledger:opaque-reference",
+  "teacher_rights_ref": "rights-ledger:opaque-reference",
+  "consent_scope_version": "rahat-dialogue-training-v0.1",
+  "redaction_status": "passed",
+  "pedagogical_review_status": "approved",
+  "rights_status": "hold",
+  "withdrawal_status": "active",
+  "split": "train",
+  "provenance_ref": "restricted-source-ledger:opaque-reference",
+  "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "schema_version": "rahat-human-dialogue-v0.1"
+}
+```
+
+Even the illustrative record uses `rights_status: hold`; it is not training-eligible.
