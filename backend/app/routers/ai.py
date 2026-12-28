@@ -785,6 +785,7 @@ def get_my_rahat_ai_teacher_review_case(
         db.commit()
         raise HTTPException(status_code=404, detail="Müəllim yoxlaması tapılmadı")
     db.commit()
+    db.refresh(review_case)
     return review_case
 
 
