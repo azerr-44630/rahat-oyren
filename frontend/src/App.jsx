@@ -1413,6 +1413,121 @@ function ClassesTab({ activeOrgId, notify, user }) {
                     </li>
                   ))}
                 </ul>
+              ) : user?.role === 'student' && assignmentQuestions.length > 0 ? (
+                <section className="stack">
+                  <h4>Tapşırıq sualları</h4>
+                  {assignmentQuestions.map((question) => {
+                    const attempts = questionAttempts[question.id] || [];
+                    const latest = attempts[attempts.length - 1];
+                    const locked = Boolean(
+                      latest && (
+                        latest.result_status === 'correct'
+                        || latest.result_status === 'manual_review'
+                        || latest.attempts_remaining === 0
+                      )
+                    );
+                    const resultLabel = (status) => (
+                      status === 'correct'
+                        ? 'Düzgün'
+                        : status === 'manual_review'
+                          ? 'Müəllim yoxlaması'
+                          : 'Səhv'
+                    );
+                    return (
+                      <div key={question.id} className="subbox stack">
+                        <strong>{question.position + 1}. {question.prompt}</strong>
+                        <div className="muted small">
+                          {question.subject_code} · {question.grade_level}-ci sinif · {question.question_type}
+                        </div>
+                        {question.question_type === 'multiple_choice' ? (
+                          <select
+                            value={questionAnswers[question.id] ?? ''}
+                            disabled={locked || questionAnswerBusyId === question.id}
+                            onChange={(event) => setQuestionAnswers((current) => ({
+                              ...current,
+                              [question.id]: event.target.value,
+                            }))}
+                          >
+                            <option value="">Variant seçin</option>
+                            {question.options?.map((option) => (
+                              <option key={option.id} value={option.id}>{option.id}. {option.text}</option>
+                            ))}
+                          </select>
+                        ) : question.question_type === 'true_false' ? (
+                          <select
+                            value={questionAnswers[question.id] ?? ''}
+                            disabled={locked || questionAnswerBusyId === question.id}
+                            onChange={(event) => setQuestionAnswers((current) => ({
+                              ...current,
+                              [question.id]: event.target.value,
+                            }))}
+                          >
+                            <option value="">Cavab seçin</option>
+                            <option value="true">Doğru</option>
+                            <option value="false">Səhv</option>
+                          </select>
+                        ) : question.question_type === 'numeric' ? (
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={questionAnswers[question.id] ?? ''}
+                            disabled={locked || questionAnswerBusyId === question.id}
+                            onChange={(event) => setQuestionAnswers((current) => ({
+                              ...current,
+                              [question.id]: event.target.value,
+                            }))}
+                            placeholder="Rəqəm cavabını daxil edin"
+                          />
+                        ) : (
+                          <textarea
+                            rows={2}
+                            maxLength={2000}
+                            value={questionAnswers[question.id] ?? ''}
+                            disabled={locked || questionAnswerBusyId === question.id}
+                            onChange={(event) => setQuestionAnswers((current) => ({
+                              ...current,
+                              [question.id]: event.target.value,
+                            }))}
+                            placeholder="Cavabınızı yazın"
+                          />
+                        )}
+                        {attempts.length > 0 && (
+                          <div className="stack">
+                            <div className="muted small">
+                              Cəhd: {attempts.length}/3 · Son nəticə: {resultLabel(latest.result_status)}
+                              {latest.result_status === 'incorrect' ? ` · Qalan cəhd: ${latest.attempts_remaining}` : ''}
+                            </div>
+                            <ul className="list">
+                              {attempts.map((attempt) => (
+                                <li key={attempt.id} className="muted small">
+                                  {attempt.attempt_number}-ci cəhd: {resultLabel(attempt.result_status)}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {locked ? (
+                          <p className="muted small">
+                            {latest.result_status === 'correct'
+                              ? 'Bu sual düzgün cavablandırılıb.'
+                              : latest.result_status === 'manual_review'
+                                ? 'Cavab müəllim yoxlamasına göndərilib.'
+                                : 'Cəhd limiti tamamlanıb.'}
+                          </p>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={questionAnswerBusyId === question.id}
+                            onClick={() => handleSubmitQuestionAnswer(question)}
+                          >
+                            {questionAnswerBusyId === question.id ? 'Yoxlanır…' : 'Cavabı yoxla'}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </section>
               ) : mySubmission ? (
                 <div>
                   <span className="badge">{mySubmission.status}</span>
@@ -1421,7 +1536,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                     <p>Qiymət: <strong>{mySubmission.score}</strong> • Rəy: {mySubmission.feedback}</p>
                   )}
                 </div>
-              ) : (
+              ) : user?.role === 'student' ? (
                 <form onSubmit={handleSubmitAnswer} className="stack">
                   <textarea
                     required
@@ -1432,6 +1547,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
                   />
                   <button type="submit" className="btn-primary">Cavabı göndər</button>
                 </form>
+              ) : (
+                <p className="muted small">Hələ şagird təhvili yoxdur.</p>
               )}
             </div>
           )}
