@@ -1,6 +1,6 @@
-# Rahat AI Corpus Contract v1
+# Rahat AI Corpus Contract v1.1
 
-**Schema:** 1.0. **Normalization contract:** 1.
+**Schema:** 1.1. **Normalization contract:** 1.
 
 ## Isolation boundary
 
@@ -74,16 +74,44 @@ metadata. It detects exact content duplicates using normalization contract v1.
 It also checks every pair among train/validation/test for `group_id` leakage.
 A shared `group_id` is permitted within one split but never across splits.
 
-This validator reports issues; it is not yet an export gate. No dataset export
-or tokenizer training is authorized by this PR. Fuzzy/semantic paraphrase
-clustering (MinHash/SimHash), audit manifests, and verified-only export remain
-later stages.
+This validator reports corpus consistency issues. The export gate applies the additional rights-provenance checks described below.
 
 ## Deferred
 
-Audit manifest generation, export gate, tokenizer training/metrics,
-unk_rate/truncation measurements, and model training remain out of scope.
+Tokenizer training/metrics, unk_rate/truncation measurements, and model training remain out of scope.
 
+
+
+## Rights provenance and export eligibility (schema 1.1)
+
+Every record has an `origin_type` (`original_authored`, `derived_verified`,
+or `external_unverified`) and `source_rights_status` (`verified`, `hold`,
+or `excluded`). For legacy records that omit these fields, ingestion defaults
+to `external_unverified` and `hold`: they remain readable but cannot enter
+the main export until explicitly reviewed and updated.
+
+Optional `curriculum_ref` records the curriculum order, date, grade, topic,
+and learning-outcome identifier. Rights evidence fields include `source_url`,
+`source_hash`, `license_note`, `rights_evidence_ref`, `authorship_note`,
+`reviewed_by`, and timezone-aware `reviewed_at`.
+
+The export gate includes only records whose pedagogical review is
+`verified`, whose `source_rights_status` is `verified`, and whose evidence
+metadata is complete. For `original_authored` records, a non-empty
+`authorship_note` plus license/reviewer metadata is required. For
+`derived_verified` and `external_unverified` records, a rights evidence
+reference and source URL or source hash are required, in addition to the
+license note and reviewer metadata.
+
+`hold` and `excluded` records are omitted from the training JSONL and counted
+in the sidecar manifest as `blocked_hold_count` and
+`blocked_excluded_count`. Set `strict_mode=true` to fail the export instead
+of quarantining them. Legacy records therefore fail closed by default.
+
+**Important:** these fields and checks validate the presence and structure of
+an audit trail; they do not grant a license, prove a source's legal status, or
+replace legal review. A human reviewer must verify the underlying evidence.
+The manifest hash is not a digital signature.
 
 ## Minimal JSONL example
 
@@ -110,7 +138,7 @@ or lesson content has been licensed or approved. The validator's report must be
 valid before a later export gate can consider any record.
 
 
-## Verified-only export and audit manifest
+## Verified-only export and audit manifest (v1.1)
 
 `export_verified_jsonl` accepts only records with `review.status=verified`.
 It stages the JSONL file, re-reads it through the strict reader, runs the full
@@ -121,11 +149,11 @@ leakage issue is found. Existing output paths are never overwritten.
 Each successful export receives a sidecar
 `<dataset>.manifest.json` containing:
 
-- manifest, corpus-schema, and normalization-contract versions;
+- manifest (1.1), corpus-schema (1.1), and normalization-contract versions;
 - SHA-256 of the exact exported JSONL bytes;
 - record count and timezone-aware creation timestamp;
 - exporting auditor identity;
-- sorted SPDX license/version references and source IDs.
+- sorted SPDX license/version references and source IDs;\n- exported, HOLD-blocked, and EXCLUDED-blocked record counts.
 
 `verify_export` recomputes the dataset hash, re-reads and revalidates every
 record, and checks the count, source IDs, and license summary against the

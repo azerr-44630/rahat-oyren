@@ -16,11 +16,13 @@ from app.services.rahat_ai.corpus.schema import (
     NORMALIZATION_CONTRACT_VERSION,
     CorpusRecord,
     ReviewStatus,
+    OriginType,
+    SourceRightsStatus,
 )
 from app.services.rahat_ai.corpus.validation import validate_records
 
 
-MANIFEST_VERSION = "1.0"
+MANIFEST_VERSION = "1.1"
 
 
 class CorpusExportError(ValueError):
@@ -38,6 +40,9 @@ class AuditManifest:
     created_by: str
     license_refs: tuple[str, ...]
     source_ids: tuple[str, ...]
+    exported_count: int
+    blocked_hold_count: int
+    blocked_excluded_count: int
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -50,6 +55,9 @@ class AuditManifest:
             "created_by": self.created_by,
             "license_refs": list(self.license_refs),
             "source_ids": list(self.source_ids),
+            "exported_count": self.exported_count,
+            "blocked_hold_count": self.blocked_hold_count,
+            "blocked_excluded_count": self.blocked_excluded_count,
         }
 
 
@@ -90,6 +98,16 @@ def _record_payload(record: CorpusRecord) -> dict[str, Any]:
         "language": record.language,
         "context": record.context,
         "metadata": dict(record.metadata),
+        "origin_type": record.origin_type.value,
+        "curriculum_ref": dict(record.curriculum_ref) if record.curriculum_ref is not None else None,
+        "source_rights_status": record.source_rights_status.value,
+        "source_url": record.source_url,
+        "source_hash": record.source_hash,
+        "license_note": record.license_note,
+        "rights_evidence_ref": record.rights_evidence_ref,
+        "authorship_note": record.authorship_note,
+        "reviewed_by": record.reviewed_by,
+        "reviewed_at": record.reviewed_at,
     }
 
 
@@ -125,12 +143,22 @@ def _hash_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _has_rights_evidence(record: CorpusRecord) -> bool:
+    """Check evidence metadata completeness; this is not a legal determination."""
+    if not record.license_note or not record.reviewed_by or not _aware_timestamp(record.reviewed_at or ""):
+        return False
+    if record.origin_type is OriginType.ORIGINAL_AUTHORED:
+        return bool(record.authorship_note)
+    return bool(record.rights_evidence_ref and (record.source_url or record.source_hash))
+
+
 def export_verified_jsonl(
     records: Iterable[CorpusRecord],
     dataset_path: str | Path,
     *,
     auditor: str,
     created_at: str | None = None,
+    strict_mode: bool = False,
 ) -> AuditManifest:
     """Write only verified, fully audited, globally valid records.
 
@@ -164,13 +192,29 @@ def export_verified_jsonl(
             staged_dataset = Path(staged.name)
             digest = hashlib.sha256()
             record_count = 0
+            blocked_hold_count = 0
+            blocked_excluded_count = 0
             license_refs: set[str] = set()
             source_ids: set[str] = set()
 
             for record in records:
+                if record.source_rights_status is SourceRightsStatus.HOLD:
+                    blocked_hold_count += 1
+                    if strict_mode:
+                        raise CorpusExportError(f"{record.record_id}: source_rights_status=hold")
+                    continue
+                if record.source_rights_status is SourceRightsStatus.EXCLUDED:
+                    blocked_excluded_count += 1
+                    if strict_mode:
+                        raise CorpusExportError(f"{record.record_id}: source_rights_status=excluded")
+                    continue
                 if record.review.status is not ReviewStatus.VERIFIED:
                     raise CorpusExportError(
                         f"{record.record_id}: yalnız verified qeydlər ixrac edilə bilər"
+                    )
+                if not _has_rights_evidence(record):
+                    raise CorpusExportError(
+                        f"{record.record_id}: verified hüquq statusu üçün sübut sahələri natamamdır"
                     )
                 line = _record_line(record)
                 staged.write(line)
@@ -200,6 +244,9 @@ def export_verified_jsonl(
             created_by=auditor.strip(),
             license_refs=tuple(sorted(license_refs)),
             source_ids=tuple(sorted(source_ids)),
+            exported_count=record_count,
+            blocked_hold_count=blocked_hold_count,
+            blocked_excluded_count=blocked_excluded_count,
         )
         manifest_bytes = (
             json.dumps(manifest.to_dict(), ensure_ascii=False, sort_keys=True, indent=2)
@@ -253,6 +300,7 @@ def verify_export(
         "manifest_version", "corpus_schema_version",
         "normalization_contract_version", "dataset_sha256", "record_count",
         "created_at", "created_by", "license_refs", "source_ids",
+        "exported_count", "blocked_hold_count", "blocked_excluded_count",
     }
     if set(raw) != required:
         raise CorpusExportError("manifest sahələri müqaviləyə uyğun deyil")
@@ -272,6 +320,11 @@ def verify_export(
         raise CorpusExportError("manifest license_refs sahəsi yanlışdır")
     if not isinstance(raw["source_ids"], list) or not all(isinstance(x, str) for x in raw["source_ids"]):
         raise CorpusExportError("manifest source_ids sahəsi yanlışdır")
+    for counter in ("exported_count", "blocked_hold_count", "blocked_excluded_count"):
+        if not isinstance(raw[counter], int) or isinstance(raw[counter], bool) or raw[counter] < 0:
+            raise CorpusExportError(f"manifest {counter} sahəsi yanlışdır")
+    if raw["exported_count"] != raw["record_count"]:
+        raise CorpusExportError("manifest exported_count record_count ilə uyğun gəlmir")
 
     actual_hash = _hash_file(dataset)
     if actual_hash != raw["dataset_sha256"]:
@@ -284,6 +337,10 @@ def verify_export(
             if record.review.status is not ReviewStatus.VERIFIED:
                 raise CorpusExportError(
                     f"{record.record_id}: ixracda verified olmayan qeyd tapıldı"
+                )
+            if record.source_rights_status is not SourceRightsStatus.VERIFIED or not _has_rights_evidence(record):
+                raise CorpusExportError(
+                    f"{record.record_id}: ixracda hüquq statusu/sübutu uyğun deyil"
                 )
             summary["count"] += 1
             summary["licenses"].add(_license_ref(record))
@@ -311,4 +368,7 @@ def verify_export(
         created_by=raw["created_by"],
         license_refs=tuple(raw["license_refs"]),
         source_ids=tuple(raw["source_ids"]),
+        exported_count=raw["exported_count"],
+        blocked_hold_count=raw["blocked_hold_count"],
+        blocked_excluded_count=raw["blocked_excluded_count"],
     )

@@ -13,6 +13,8 @@ from app.services.rahat_ai.corpus.schema import (
     ReviewAudit,
     ReviewStatus,
     SourceType,
+    OriginType,
+    SourceRightsStatus,
 )
 
 
@@ -23,7 +25,9 @@ class CorpusJSONLError(ValueError):
 _RECORD_KEYS = {
     "record_id", "prompt", "target", "source_id", "topic_id", "lesson_id",
     "group_id", "split", "source_type", "license", "review", "language",
-    "context", "metadata",
+    "context", "metadata", "origin_type", "curriculum_ref", "source_rights_status",
+    "source_url", "source_hash", "license_note", "rights_evidence_ref",
+    "authorship_note", "reviewed_by", "reviewed_at",
 }
 _LICENSE_KEYS = {"spdx_id", "version"}
 _REVIEW_KEYS = {
@@ -148,6 +152,32 @@ def _parse_record(data: dict[str, Any], line_number: int) -> CorpusRecord:
     if not isinstance(metadata, dict):
         raise CorpusJSONLError(f"sətir {line_number}: metadata JSON obyekti olmalıdır")
 
+    try:
+        origin_type = OriginType(data.get("origin_type", OriginType.EXTERNAL_UNVERIFIED.value))
+        source_rights_status = SourceRightsStatus(
+            data.get("source_rights_status", SourceRightsStatus.HOLD.value)
+        )
+    except ValueError as exc:
+        raise CorpusJSONLError(f"sətir {line_number}: hüquq mənşəyi/status dəyəri tanınmır") from exc
+
+    curriculum_ref = data.get("curriculum_ref")
+    if curriculum_ref is not None and not isinstance(curriculum_ref, dict):
+        raise CorpusJSONLError(f"sətir {line_number}: curriculum_ref JSON obyekti və ya null olmalıdır")
+    provenance = {
+        key: _optional_string(data, key, line_number)
+        for key in (
+            "source_url", "source_hash", "license_note", "rights_evidence_ref",
+            "authorship_note", "reviewed_by", "reviewed_at",
+        )
+    }
+    if provenance["reviewed_at"] is not None:
+        try:
+            reviewed_at = datetime.fromisoformat(provenance["reviewed_at"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise CorpusJSONLError(f"sətir {line_number}: reviewed_at ISO-8601 olmalıdır") from exc
+        if reviewed_at.tzinfo is None or reviewed_at.utcoffset() is None:
+            raise CorpusJSONLError(f"sətir {line_number}: reviewed_at saat qurşağı daşımalıdır")
+
     return CorpusRecord(
         record_id=_required_string(data, "record_id", line_number),
         prompt=_required_string(data, "prompt", line_number),
@@ -163,6 +193,16 @@ def _parse_record(data: dict[str, Any], line_number: int) -> CorpusRecord:
         language=language,
         context=context,
         metadata=metadata,
+        origin_type=origin_type,
+        curriculum_ref=curriculum_ref,
+        source_rights_status=source_rights_status,
+        source_url=provenance["source_url"],
+        source_hash=provenance["source_hash"],
+        license_note=provenance["license_note"],
+        rights_evidence_ref=provenance["rights_evidence_ref"],
+        authorship_note=provenance["authorship_note"],
+        reviewed_by=provenance["reviewed_by"],
+        reviewed_at=provenance["reviewed_at"],
     )
 
 
