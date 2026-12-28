@@ -19,6 +19,9 @@ from app.services.rahat_ai.corpus import (
 
 
 _TOKEN_RE = re.compile(r"[^\w]+", flags=re.UNICODE)
+_AZ_INFLECTION_SUFFIXES = (
+    "nın", "nin", "nun", "nün", "nı", "ni", "nu", "nü",
+)
 
 
 def _tokens(text: str, *, language: str | None = None) -> list[str]:
@@ -28,10 +31,22 @@ def _tokens(text: str, *, language: str | None = None) -> list[str]:
         # before casefold so İ does not split into a one-letter token + suffix.
         normalized = normalized.translate(str.maketrans({"İ": "i", "I": "ı"}))
     normalized = normalized.casefold().replace("\u0307", "")
-    return [
+    tokens = [
         token for token in _TOKEN_RE.split(normalized)
         if token and (len(token) > 1 or token.isdigit() or token in {"x", "y", "a", "b", "c"})
     ]
+    if language == "az":
+        # Preserve the surface form and add a conservative stem for common
+        # Azerbaijani object/genitive endings (e.g. vurmanı -> vurma).
+        expanded = list(tokens)
+        for token in tokens:
+            for suffix in _AZ_INFLECTION_SUFFIXES:
+                stem = token[:-len(suffix)]
+                if token.endswith(suffix) and len(stem) >= 3:
+                    expanded.append(stem)
+                    break
+        tokens = expanded
+    return tokens
 
 
 @dataclass(frozen=True, slots=True)
