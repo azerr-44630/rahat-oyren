@@ -221,3 +221,48 @@ def test_local_model_never_runs_without_calibrated_answer_validator():
 
 def test_rag_tokenizer_preserves_math_numbers_and_variables():
     assert _tokens("1/2 + 1/3 = x") == ["1", "2", "1", "3", "x"]
+
+
+def test_multi_turn_tutor_reply_uses_contextual_provider_before_local_inference():
+    received = {}
+
+    def fallback(**kwargs):
+        received.update(kwargs)
+        return "Kontekstli cavab"
+
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(rahat_ai_local_enabled=True),
+        memory=object(),
+        plan=object(),
+        topic_id="vurmanın cədvəli",
+        message="12",
+        recent_messages=[
+            {"role": "assistant", "content": "3 × 4 neçədir?"},
+            {"role": "user", "content": "12"},
+        ],
+        fallback_generator=fallback,
+    )
+
+    assert result.answer == "Kontekstli cavab"
+    assert result.route == "fallback"
+    assert result.fallback_reason == "multi_turn_context_requires_provider"
+    assert received["message"] == "12"
+    assert received["recent_messages"][0]["content"] == "3 × 4 neçədir?"
+
+
+
+def test_initial_greeting_alone_does_not_force_provider_multi_turn_route():
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(rahat_ai_local_enabled=True),
+        memory=object(),
+        plan=object(),
+        topic_id="vurmanın cədvəli",
+        message="Vurma cədvəlini öyrənmək istəyirəm",
+        recent_messages=[
+            {"role": "assistant", "content": "Salam! Hansı mövzunu öyrənək?"},
+        ],
+        fallback_generator=lambda **kwargs: "Fallback",
+    )
+
+    assert result.route == "fallback"
+    assert result.fallback_reason == "answer_validator_not_calibrated"

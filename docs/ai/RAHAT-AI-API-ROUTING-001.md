@@ -32,6 +32,23 @@ Configuration validation rejects missing artifact paths or an uncalibrated
 likelihood ratio. The LR must come from a held-out calibration report; it must
 not be copied from the example values in tests.
 
+## Multi-turn conversation context
+
+The chat UI sends the recent bounded dialogue with each request. The provider
+adapter now preserves both learner and tutor turns in chronological order so a
+short learner reply (for example, "12") remains connected to the tutor's prior
+question ("3 × 4 neçədir?").
+
+Browser-supplied history is untrusted. It is serialized into a clearly labelled
+user-context transcript and is never replayed as a provider `assistant` role,
+so client-side content cannot impersonate trusted model output. The transcript
+is moderated before generation. The current local candidate model accepts one
+question rather than a dialogue; when prior tutor turns exist, routing uses the
+contextual provider fallback instead of generating from an isolated short reply.
+
+Conversation text remains request-scoped and is not persisted in the application
+database. Provider storage remains disabled with `store=False`.
+
 ## Chat response metadata
 
 `POST /api/v1/ai/chat` now returns:
