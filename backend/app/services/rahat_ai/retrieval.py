@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 import math
@@ -45,6 +46,11 @@ class RetrievedEvidence:
     context: str | None
     retrieval_score: float
     source_reference: str | None = None
+    grade_level: int | None = None
+    subject_code: str | None = None
+    language: str | None = None
+    curriculum_standard_code: str | None = None
+    curriculum_source_reference: str | None = None
 
 
 class VerifiedRAGIndex:
@@ -115,6 +121,9 @@ class VerifiedRAGIndex:
         query: str,
         *,
         topic_id: str | None = None,
+        grade_level: int | None = None,
+        subject_code: str | None = None,
+        language: str | None = None,
         top_k: int = 3,
     ) -> list[RetrievedEvidence]:
         if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 20:
@@ -126,6 +135,16 @@ class VerifiedRAGIndex:
         )
         if topic_id is not None and not requested_topic:
             return []
+        if grade_level is not None and (
+            isinstance(grade_level, bool)
+            or not isinstance(grade_level, int)
+            or not 1 <= grade_level <= 11
+        ):
+            raise ValueError("grade_level 1–11 aralığında tam ədəd olmalıdır")
+        if subject_code is not None and not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,39}", subject_code):
+            raise ValueError("subject_code formatı yanlışdır")
+        if language is not None and language not in {"az", "ru", "en"}:
+            raise ValueError("language az/ru/en olmalıdır")
 
         query_text = f"{topic_id or ''} {query}".strip()
         query_terms = _tokens(query_text)
@@ -141,6 +160,24 @@ class VerifiedRAGIndex:
                 record_topic = normalized_text(record.topic_id).casefold()
                 if record_topic != requested_topic:
                     continue
+            curriculum_ref = (
+                record.curriculum_ref
+                if isinstance(record.curriculum_ref, Mapping)
+                else {}
+            )
+            curriculum_verified = curriculum_ref.get("status") == "verified"
+            record_grade = curriculum_ref.get("grade_level") if curriculum_verified else None
+            record_subject = curriculum_ref.get("subject_code") if curriculum_verified else None
+            if grade_level is not None and (
+                not curriculum_verified
+                or isinstance(record_grade, bool)
+                or record_grade != grade_level
+            ):
+                continue
+            if subject_code is not None and record_subject != subject_code:
+                continue
+            if language is not None and record.language != language:
+                continue
             length = len(item["tokens"])
             frequencies = item["term_frequencies"]
             score = 0.0
@@ -186,6 +223,19 @@ class VerifiedRAGIndex:
                 target=record.target,
                 context=record.context,
                 retrieval_score=round(score, 8),
+                grade_level=record_grade if isinstance(record_grade, int) and not isinstance(record_grade, bool) else None,
+                subject_code=record_subject if isinstance(record_subject, str) else None,
+                language=record.language,
+                curriculum_standard_code=(
+                    curriculum_ref.get("standard_code")
+                    if curriculum_verified and isinstance(curriculum_ref.get("standard_code"), str)
+                    else None
+                ),
+                curriculum_source_reference=(
+                    curriculum_ref.get("source_reference")
+                    if curriculum_verified and isinstance(curriculum_ref.get("source_reference"), str)
+                    else None
+                ),
             ))
             if len(results) >= top_k:
                 break
