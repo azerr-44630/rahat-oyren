@@ -204,7 +204,7 @@ def generate_tutor_answer(
             instructions=build_tutor_instructions(plan, grade_level=grade_level, subject_code=subject_code, language=language),
             input=input_messages,
             store=False,
-            max_output_tokens=700,
+            max_output_tokens=1600,
         )
         answer = getattr(response, "output_text", "")
         if not isinstance(answer, str) or not answer.strip():
