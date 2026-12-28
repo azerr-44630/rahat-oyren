@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import heapq
 import json
 import math
 import re
@@ -80,7 +81,7 @@ def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
     seen_hashes: set[str] = set()
     duplicate_count = pii_email_count = pii_phone_count = 0
     latin_letters = cyrillic_letters = az_special_letters = total_letters = 0
-    sample_candidates: dict[str, list[tuple[str, dict[str, Any]]]] = defaultdict(list)
+    sample_candidates: dict[str, list[tuple[int, int, dict[str, Any]]]] = defaultdict(list)
 
     with input_path.open("r", encoding="utf-8") as stream:
         for line_number, line in enumerate(stream, start=1):
@@ -125,21 +126,32 @@ def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
 
             length_band = "short" if signals["characters"] < 160 else "medium" if signals["characters"] < 800 else "long"
             stratum = f"{source}|{length_band}|{'dialogue_signal' if signals['dialogue_signal'] else 'no_simple_dialogue_signal'}"
-            rank = hashlib.sha256(f"{seed}|{line_number}|{signals['text_sha256']}".encode("utf-8")).hexdigest()
-            sample_candidates[stratum].append((rank, {
+            rank = int(hashlib.sha256(f"{seed}|{line_number}|{signals['text_sha256']}".encode("utf-8")).hexdigest(), 16)
+            sample_record = {
                 "source": source, "source_record_id": record.get("id") or record.get("record_id"),
                 "text": text, "text_sha256": signals["text_sha256"],
                 "selection_stratum": stratum, "manual_review_status": "pending", "manual_label": None,
-            }))
+            }
+            # Keep only the best deterministic sample_size candidates per stratum.
+            # This bounds memory for multi-million-row corpora.
+            bucket = sample_candidates[stratum]
+            item = (-rank, line_number, sample_record)
+            if len(bucket) < sample_size:
+                heapq.heappush(bucket, item)
+            elif sample_size and item > bucket[0]:
+                heapq.heapreplace(bucket, item)
 
     total = counts["records_seen"]
     selected: list[dict[str, Any]] = []
     if sample_size and total:
-        buckets = {key: sorted(values, key=lambda item: item[0]) for key, values in sorted(sample_candidates.items())}
+        buckets = {
+            key: [item[2] for item in sorted(values, key=lambda item: (-item[0], item[1]))]
+            for key, values in sorted(sample_candidates.items()) if values
+        }
         while len(selected) < min(sample_size, total) and buckets:
             for key in list(buckets):
                 if buckets[key] and len(selected) < min(sample_size, total):
-                    selected.append(buckets[key].pop(0)[1])
+                    selected.append(buckets[key].pop(0))
                 if not buckets[key]:
                     del buckets[key]
 
