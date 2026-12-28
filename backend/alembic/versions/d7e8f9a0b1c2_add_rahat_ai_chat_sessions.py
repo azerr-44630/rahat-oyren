@@ -1,7 +1,7 @@
 """Add opt-in persistent Rahat AI chat sessions with expiry.
 
 Revision ID: d7e8f9a0b1c2
-Revises: f7a8b9c0d1e2
+Revises: a1c2e3f4b5c6
 Create Date: 2026-12-28
 """
 from typing import Sequence, Union
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision: str = "d7e8f9a0b1c2"
-down_revision: Union[str, Sequence[str], None] = "f7a8b9c0d1e2"
+down_revision: Union[str, Sequence[str], None] = "a1c2e3f4b5c6"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
