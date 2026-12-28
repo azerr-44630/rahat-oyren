@@ -634,7 +634,9 @@ def chat_with_rahat_ai(
     )
     source_claim_decision = check_unverified_authority_claims(
         answer,
-        has_verified_sources=bool(routed.sources),
+        has_verified_sources=any(
+            item.curriculum_source_reference for item in routed.sources
+        ),
     )
     source_claim_failed = not source_claim_decision.allowed
 
