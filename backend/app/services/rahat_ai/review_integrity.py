@@ -1,6 +1,7 @@
 """Integrity helpers for learner-consented teacher review snapshots."""
 import hashlib
 import hmac
+import json
 import re
 
 
@@ -25,3 +26,23 @@ def content_hmac(secret: str | None, content: str) -> str | None:
 def contains_contact_info(content: str) -> bool:
     """Conservatively reject obvious email addresses and long phone numbers."""
     return bool(_EMAIL_RE.search(content) or _LONG_PHONE_RE.search(content))
+
+
+def serialize_context_messages(messages) -> str:
+    """Canonicalize the exact bounded transcript turns supplied to the tutor."""
+    normalized = []
+    for item in list(messages or [])[-8:]:
+        if isinstance(item, dict):
+            role = item.get("role")
+            content = item.get("content")
+        else:
+            role = getattr(item, "role", None)
+            content = getattr(item, "content", None)
+        if (
+            role not in {"user", "assistant"}
+            or not isinstance(content, str)
+            or not content.strip()
+        ):
+            continue
+        normalized.append({"role": role, "content": content[:2000]})
+    return json.dumps(normalized, ensure_ascii=False, separators=(",", ":"))
