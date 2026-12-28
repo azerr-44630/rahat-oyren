@@ -515,6 +515,7 @@ class RahatAIReviewCaseRead(BaseModel):
     learner_comment: str | None = None
     rating: Literal["incorrect", "unclear"]
     status: Literal["pending", "reviewed"]
+    review_outcome: Literal["confirmed", "refuted", "needs_correction"] | None = None
     reviewed_by: uuid.UUID | None = None
     resolution_note: str | None = None
     created_at: datetime
