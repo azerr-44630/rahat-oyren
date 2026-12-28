@@ -664,3 +664,28 @@ class ClassLearningAnalyticsRead(BaseModel):
     manual_review_count: int
     accuracy_percent: float | None = None
     students: list[ClassLearningAnalyticsStudent]
+
+
+
+class RecallReviewCreate(BaseModel):
+    evidence_attempt_id: uuid.UUID
+    rating: Literal["again", "hard", "good", "easy"]
+
+
+class RecallReviewRead(BaseModel):
+    id: uuid.UUID
+    snapshot_id: uuid.UUID
+    prompt: str | None = None
+    subject_code: str | None = None
+    topic_code: str | None = None
+    self_rating: Literal["again", "hard", "good", "easy"]
+    applied_rating: Literal["again", "hard", "good", "easy"]
+    evidence_result: Literal["correct", "incorrect"]
+    interval_days: int
+    consecutive_successes: int
+    reviewed_at: datetime
+    due_at: datetime
+
+
+class RecallReviewDeleteRead(BaseModel):
+    deleted_count: int
