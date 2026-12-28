@@ -45,6 +45,8 @@ Persistent chat sessions are opt-in. The learner must explicitly confirm persist
 
 BM25 retrieval scores are relevance values and are not probabilities. A retrieval score is never accepted as answer confidence.
 
+Local RAG retrieval also applies an exact, case-insensitive `topic_id` scope before ranking. A matching keyword from another topic is not enough to enter the evidence set. If no verified record exists for the requested topic, local routing abstains and uses the provider fallback; it does not borrow evidence from a neighboring topic.
+
 ## Learner feedback and teacher review
 
 `POST /api/v1/ai/chat/feedback` accepts a `request_id` and one rating: `correct`, `incorrect`, or `unclear`. The endpoint verifies that the request belongs to the authenticated learner and accepts only one feedback submission per answer.
