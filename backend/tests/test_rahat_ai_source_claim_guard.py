@@ -17,6 +17,7 @@ from app.services.rahat_ai.source_claim_guard import check_unverified_authority_
     [
         "Bu, rəsmi kurikulumda belə göstərilir.",
         "ARTİ-nin 2024-cü il kurikulumuna əsasən bu mövzu belədir.",
+        "DİM-in 2025-ci il imtahanında bu qayda tətbiq olunub.",
         "Standart: 5.1.3 bu nəticəni tələb edir.",
         "Təlim nəticəsi: 4.2.1",
         "Dərslikdə qeyd olunur ki, cavab 12-dir.",
