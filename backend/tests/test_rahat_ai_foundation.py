@@ -129,3 +129,17 @@ def test_existing_topic_keeps_continue_opening():
     )
     plan = build_daily_plan(memory, "fractions")
     assert "Keçdiyimiz yerdən davam" in plan.opening_message
+
+
+def test_discussion_moves_signal_created_not_started_topic_to_introduced():
+    from app.services.rahat_ai.memory import apply_learning_signals, record_topic_discussed
+
+    memory = apply_learning_signals(
+        LearningMemory(learner_id="learner-1"),
+        "fractions",
+        [LearningSignal(kind="learner_requested_break", topic_id="fractions")],
+    )
+    assert memory.topics[0].status == LearningStatus.NOT_STARTED
+
+    updated = record_topic_discussed(memory, "fractions")
+    assert updated.topics[0].status == LearningStatus.INTRODUCED
