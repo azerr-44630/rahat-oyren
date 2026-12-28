@@ -33,6 +33,27 @@ from app.schemas import (
 router = APIRouter(tags=["assignments"])
 
 
+def _public_question_snapshot(row: AssignmentQuestionSnapshot) -> dict:
+    """Return only fields safe for learners and teacher assignment views."""
+    return {
+        "id": row.id,
+        "position": row.position,
+        "question_id": row.question_id,
+        **{
+            key: row.snapshot.get(key)
+            for key in (
+                "subject_code",
+                "grade_level",
+                "topic_code",
+                "learning_outcome_code",
+                "question_type",
+                "prompt",
+                "options",
+            )
+        },
+    }
+
+
 @router.post(
     "/api/v1/assignments/{assignment_id}/questions",
     response_model=list[AssignmentQuestionRead],
@@ -134,7 +155,7 @@ def attach_assignment_questions(
     db.commit()
     for snapshot in snapshots:
         db.refresh(snapshot)
-    return snapshots
+    return [_public_question_snapshot(snapshot) for snapshot in snapshots]
 
 
 @router.get(
@@ -159,26 +180,7 @@ def list_assignment_questions(
     ).all()
     # Explicit allow-list: answer keys, license/source evidence and review metadata
     # never cross the student-facing API boundary.
-    return [
-        {
-            "id": row.id,
-            "position": row.position,
-            "question_id": row.question_id,
-            **{
-                key: row.snapshot.get(key)
-                for key in (
-                    "subject_code",
-                    "grade_level",
-                    "topic_code",
-                    "learning_outcome_code",
-                    "question_type",
-                    "prompt",
-                    "options",
-                )
-            },
-        }
-        for row in rows
-    ]
+    return [_public_question_snapshot(row) for row in rows]
 
 
 @router.post(
