@@ -228,7 +228,7 @@ export default function AuthView({ onAuthenticated }) {
           </div>
         )}
 
-        {(mode === 'forgot' || mode === 'reset' || mode === 'invite') && (
+        {(mode === 'forgot' || mode === 'reset' || mode === 'invite' || mode === 'verify') && (
           <button type="button" className="btn-ghost" onClick={() => {
             setMode('login');
             setResetToken('');
