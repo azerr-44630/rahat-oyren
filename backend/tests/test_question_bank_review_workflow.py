@@ -111,6 +111,23 @@ def test_question_requires_independent_pedagogical_and_commercial_rights_reviews
         assert len(reviewer_queue.json()) == 1
         assert reviewer_queue.json()[0]["id"] == item_id
         assert reviewer_queue.json()[0]["answer_key"] == {"value": 42}
+        assert reviewer_queue.json()[0]["can_review_pedagogy"] is True
+        assert reviewer_queue.json()[0]["can_review_rights"] is False
+
+        author_queue = client.get(
+            f"/api/v1/question-bank/items?organization_id={organization_id}",
+            headers=author_headers,
+        )
+        assert author_queue.status_code == 200
+        assert author_queue.json()[0]["can_review_pedagogy"] is False
+        assert author_queue.json()[0]["can_review_rights"] is False
+
+        director_queue = client.get(
+            f"/api/v1/question-bank/items?organization_id={organization_id}",
+            headers=director_headers,
+        )
+        assert director_queue.status_code == 200
+        assert director_queue.json()[0]["can_review_rights"] is True
 
         outsider_queue = client.get(
             f"/api/v1/question-bank/items?organization_id={organization_id}",
@@ -169,6 +186,31 @@ def test_question_requires_independent_pedagogical_and_commercial_rights_reviews
         assert revoked.status_code == 200, revoked.text
         assert revoked.json()["review_status"] == "teacher_reviewed"
         assert revoked.json()["rights_verified_by"] is None
+
+        no_source = client.post(
+            "/api/v1/question-bank/items",
+            headers=author_headers,
+            json={
+                "organization_id": organization_id,
+                "grade_level": 6,
+                "question_type": "numeric",
+                "prompt": "9 × 9 neçədir?",
+                "answer_key": {"value": 81},
+            },
+        )
+        assert no_source.status_code == 201, no_source.text
+        no_source_id = no_source.json()["id"]
+        source_added = client.post(
+            f"/api/v1/question-bank/items/{no_source_id}/rights-review",
+            headers=director_headers,
+            json={
+                "rights_status": "verified_commercial",
+                "source_reference": "teacher-authored:school-rights-record-002",
+                "license_reference": "school-rights-record-002",
+            },
+        )
+        assert source_added.status_code == 200, source_added.text
+        assert source_added.json()["source_reference"] == "teacher-authored:school-rights-record-002"
 
         with client.app.state.session_factory() as db:
             item = db.get(QuestionBankItem, uuid.UUID(item_id))

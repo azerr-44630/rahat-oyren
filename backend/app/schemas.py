@@ -274,6 +274,7 @@ class QuestionBankRightsReview(BaseModel):
         "review_required",
         "unknown",
     ]
+    source_reference: str | None = Field(default=None, min_length=1, max_length=500)
     license_reference: str | None = Field(default=None, min_length=1, max_length=500)
 
 
@@ -299,6 +300,8 @@ class QuestionBankItemRead(BaseModel):
     pedagogical_reviewed_at: datetime | None = None
     rights_verified_by: uuid.UUID | None = None
     rights_verified_at: datetime | None = None
+    can_review_pedagogy: bool = False
+    can_review_rights: bool = False
     created_at: datetime | None = None
 
 

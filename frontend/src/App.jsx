@@ -329,6 +329,17 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [memberRole, setMemberRole] = useState('student');
 
   const [assignments, setAssignments] = useState([]);
+  const [assignmentQuestions, setAssignmentQuestions] = useState([]);
+  const [questionAttempts, setQuestionAttempts] = useState({});
+  const [questionAnswers, setQuestionAnswers] = useState({});
+  const [questionAnswerBusyId, setQuestionAnswerBusyId] = useState('');
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState([]);
+  const [rightsLicenseMap, setRightsLicenseMap] = useState({});
+  const [rightsSourceMap, setRightsSourceMap] = useState({});
+  const [rightsStatusMap, setRightsStatusMap] = useState({});
+  const [questionReviewBusyId, setQuestionReviewBusyId] = useState('');
+  const [attachingQuestions, setAttachingQuestions] = useState(false);
+  const [publishingAssignmentId, setPublishingAssignmentId] = useState('');
   const [asgTitle, setAsgTitle] = useState('');
   const [asgInstructions, setAsgInstructions] = useState('');
   const [asgDueAt, setAsgDueAt] = useState('');
@@ -370,6 +381,11 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setSelectedClass(null);
     setAssignments([]);
     setActiveAsg(null);
+    setAssignmentQuestions([]);
+    setQuestionAttempts({});
+    setQuestionAnswers({});
+    setQuestionAnswerBusyId('');
+    setSelectedQuestionIds([]);
   }, [loadClasses]);
 
   const loadQuestionItems = useCallback(async () => {
@@ -417,6 +433,11 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setActiveAsg(null);
     setSubmissions([]);
     setMySubmission(null);
+    setAssignmentQuestions([]);
+    setQuestionAttempts({});
+    setQuestionAnswers({});
+    setQuestionAnswerBusyId('');
+    setSelectedQuestionIds([]);
     try {
       const list = await apiRequest(`/api/v1/classes/${classObj.id}/assignments`);
       setAssignments(list);
@@ -429,6 +450,22 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setActiveAsg(asg);
     setSubmissions([]);
     setMySubmission(null);
+    setAssignmentQuestions([]);
+    setQuestionAttempts({});
+    setQuestionAnswers({});
+    setQuestionAnswerBusyId('');
+    setSelectedQuestionIds([]);
+    const questionList = await apiRequest(`/api/v1/assignments/${asg.id}/questions`).catch(() => []);
+    const safeQuestionList = Array.isArray(questionList) ? questionList : [];
+    setAssignmentQuestions(safeQuestionList);
+    if (user?.role === 'student' && safeQuestionList.length > 0) {
+      const attemptList = await apiRequest(`/api/v1/assignments/${asg.id}/attempts/me`).catch(() => []);
+      const grouped = {};
+      for (const attempt of Array.isArray(attemptList) ? attemptList : []) {
+        grouped[attempt.snapshot_id] = [...(grouped[attempt.snapshot_id] || []), attempt];
+      }
+      setQuestionAttempts(grouped);
+    }
     try {
       const list = await apiRequest(`/api/v1/assignments/${asg.id}/submissions`);
       setSubmissions(list);
@@ -504,24 +541,82 @@ function ClassesTab({ activeOrgId, notify, user }) {
   async function handleCreateAssignment(e) {
     e.preventDefault();
     if (!selectedClass) return;
+    let createdAssignment = null;
+    const questionIds = [...selectedQuestionIds];
     try {
-      await apiRequest(`/api/v1/classes/${selectedClass.id}/assignments`, {
+      createdAssignment = await apiRequest(`/api/v1/classes/${selectedClass.id}/assignments`, {
         method: 'POST',
         body: {
           title: asgTitle,
           instructions: asgInstructions || null,
           max_score: asgMaxScore ? Number(asgMaxScore) : null,
           due_at: asgDueAt ? new Date(asgDueAt).toISOString() : null,
-          is_published: asgPublished,
+          // Question snapshots can only be attached before publication.
+          is_published: questionIds.length > 0 ? false : asgPublished,
         },
       });
+      if (questionIds.length > 0) {
+        await apiRequest(`/api/v1/assignments/${createdAssignment.id}/questions`, {
+          method: 'POST',
+          body: { question_ids: questionIds },
+        });
+        if (asgPublished) {
+          await apiRequest(`/api/v1/assignments/${createdAssignment.id}`, {
+            method: 'PATCH',
+            body: { is_published: true },
+          });
+        }
+      }
       setAsgTitle('');
       setAsgInstructions('');
       setAsgDueAt('');
-      notify('Tapşırıq yaradıldı', 'ok');
+      setSelectedQuestionIds([]);
+      notify(questionIds.length ? 'Tapşırıq yaradıldı və sual dəsti əlavə edildi' : 'Tapşırıq yaradıldı', 'ok');
       await loadAssignments(selectedClass);
     } catch (err) {
+      notify(
+        createdAssignment
+          ? `Tapşırıq qaralama kimi yaradıldı. Sual əlavə etmə və ya dərc mərhələsi tamamlanmadı: ${err.message}`
+          : err.message,
+        'error',
+      );
+      if (createdAssignment) await loadAssignments(selectedClass);
+    }
+  }
+
+  async function handleAttachQuestions() {
+    if (!activeAsg || activeAsg.is_published || selectedQuestionIds.length === 0) return;
+    setAttachingQuestions(true);
+    try {
+      const rows = await apiRequest(`/api/v1/assignments/${activeAsg.id}/questions`, {
+        method: 'POST',
+        body: { question_ids: selectedQuestionIds },
+      });
+      setAssignmentQuestions(rows);
+      setSelectedQuestionIds([]);
+      notify('Sual dəsti tapşırığa əlavə edildi', 'ok');
+    } catch (err) {
       notify(err.message, 'error');
+    } finally {
+      setAttachingQuestions(false);
+    }
+  }
+
+  async function handlePublishAssignment(assignment) {
+    if (!assignment || assignment.is_published) return;
+    setPublishingAssignmentId(assignment.id);
+    try {
+      const updated = await apiRequest(`/api/v1/assignments/${assignment.id}`, {
+        method: 'PATCH',
+        body: { is_published: true },
+      });
+      setAssignments((items) => items.map((item) => item.id === updated.id ? updated : item));
+      if (activeAsg?.id === updated.id) setActiveAsg(updated);
+      notify('Tapşırıq dərc edildi', 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setPublishingAssignmentId('');
     }
   }
 
@@ -538,6 +633,41 @@ function ClassesTab({ activeOrgId, notify, user }) {
       notify('Cavab göndərildi', 'ok');
     } catch (err) {
       notify(err.message, 'error');
+    }
+  }
+
+  async function handleSubmitQuestionAnswer(question) {
+    if (!activeAsg || !question) return;
+    const answer = questionAnswers[question.id];
+    if (answer === undefined || answer === null || String(answer).trim() === '') {
+      notify('Cavabınızı daxil edin', 'error');
+      return;
+    }
+    setQuestionAnswerBusyId(question.id);
+    try {
+      const result = await apiRequest(
+        `/api/v1/assignments/${activeAsg.id}/questions/${question.id}/answer`,
+        {
+          method: 'POST',
+          body: { answer },
+        },
+      );
+      setQuestionAttempts((current) => ({
+        ...current,
+        [question.id]: [...(current[question.id] || []), result],
+      }));
+      setQuestionAnswers((current) => ({ ...current, [question.id]: '' }));
+      if (result.result_status === 'correct') {
+        notify('Düzgün cavab!', 'ok');
+      } else if (result.result_status === 'manual_review') {
+        notify('Bu cavab müəllim yoxlamasına göndərildi', 'info');
+      } else {
+        notify(`Cavab düzgün deyil. Qalan cəhd: ${result.attempts_remaining}`, 'info');
+      }
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setQuestionAnswerBusyId('');
     }
   }
 
@@ -567,6 +697,11 @@ function ClassesTab({ activeOrgId, notify, user }) {
     let options = null;
     let answerKey;
     const answerText = questionAnswerText.trim();
+    const sourceReference = questionSourceReference.trim();
+    if (!sourceReference) {
+      notify('Sualın mənbə və ya müəlliflik sübutunu daxil edin', 'error');
+      return;
+    }
 
     if (questionType === 'multiple_choice') {
       const lines = questionOptionsText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -610,7 +745,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
     setSavingQuestion(true);
     try {
-      const created = await apiRequest('/api/v1/question-bank/items', {
+      await apiRequest('/api/v1/question-bank/items', {
         method: 'POST',
         body: {
           organization_id: activeOrgId,
@@ -621,11 +756,11 @@ function ClassesTab({ activeOrgId, notify, user }) {
           prompt: questionPrompt.trim(),
           options,
           answer_key: answerKey,
-          source_reference: questionSourceReference.trim() || null,
+          source_reference: sourceReference,
           license_reference: questionLicenseReference.trim() || null,
         },
       });
-      setQuestionItems((prev) => [created, ...prev]);
+      await loadQuestionItems();
       setQuestionPrompt('');
       setQuestionTopicCode('');
       setQuestionLearningOutcomeCode('');
@@ -638,6 +773,74 @@ function ClassesTab({ activeOrgId, notify, user }) {
       notify(err.message, 'error');
     } finally {
       setSavingQuestion(false);
+    }
+  }
+
+  async function handlePedagogicalReview(item) {
+    if (!item?.can_review_pedagogy) return;
+    setQuestionReviewBusyId(item.id);
+    try {
+      await apiRequest(`/api/v1/question-bank/items/${item.id}/pedagogical-review`, {
+        method: 'POST',
+        body: { decision: 'approve' },
+      });
+      notify('Pedaqoji yoxlama təsdiqləndi', 'ok');
+      await loadQuestionItems();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setQuestionReviewBusyId('');
+    }
+  }
+
+  async function handleRightsReview(item) {
+    if (!item?.can_review_rights) return;
+    const rightsStatus = rightsStatusMap[item.id] || '';
+    const sourceReference = (rightsSourceMap[item.id] ?? item.source_reference ?? '').trim();
+    const licenseReference = (rightsLicenseMap[item.id] ?? item.license_reference ?? '').trim();
+    if (!rightsStatus) {
+      notify('Hüquq yoxlamasının nəticəsini seçin', 'error');
+      return;
+    }
+    if (rightsStatus === 'verified_commercial' && !sourceReference) {
+      notify('Kommersiya təsdiqi üçün mənbə istinadı tələb olunur', 'error');
+      return;
+    }
+    if (rightsStatus === 'verified_commercial' && !licenseReference) {
+      notify('Kommersiya təsdiqi üçün lisenziya sübutu tələb olunur', 'error');
+      return;
+    }
+    setQuestionReviewBusyId(item.id);
+    try {
+      await apiRequest(`/api/v1/question-bank/items/${item.id}/rights-review`, {
+        method: 'POST',
+        body: {
+          rights_status: rightsStatus,
+          source_reference: sourceReference || null,
+          license_reference: licenseReference || null,
+        },
+      });
+      setRightsStatusMap((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      setRightsLicenseMap((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      setRightsSourceMap((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      notify('Hüquq yoxlamasının nəticəsi qeydə alındı', 'ok');
+      await loadQuestionItems();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setQuestionReviewBusyId('');
     }
   }
 
@@ -679,6 +882,15 @@ function ClassesTab({ activeOrgId, notify, user }) {
       notify(err.message, 'error');
     }
   }
+
+  const attachableQuestionItems = selectedClass
+    ? questionItems.filter((item) => (
+        item.organization_id === selectedClass.organization_id
+        && item.review_status === 'approved'
+        && item.rights_status === 'verified_commercial'
+        && (!selectedClass.grade_level || item.grade_level === selectedClass.grade_level)
+      ))
+    : [];
 
   return (
     <div className="stack">
@@ -746,9 +958,12 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
       {(user?.role === 'teacher' || user?.role === 'admin') && (
       <section className="card stack">
-        <h3>Müəllim sual bankı ({questionItems.length})</h3>
+        <div className="section-heading">
+          <h3>Məktəbin sual bankı ({questionItems.length})</h3>
+          <button type="button" className="btn-secondary" onClick={loadQuestionItems}>Yenilə</button>
+        </div>
         <p className="muted small">
-          Yalnız müəllim tərəfindən daxil edilən qaralamalar saxlanılır. Şagirdin adı və şəxsi məlumatlarını yazmayın. Hər sual hüquq və məzmun yoxlaması tələb edir; şagirdlər bu bankı görə bilmir.
+          Eyni təşkilatın müəllimləri sualları bir-birinin yoxlaması üçün görə bilər. Şagird məlumatı daxil etməyin. Sual yalnız müstəqil pedaqoji yoxlama və direktorun hüquq təsdiqindən sonra tapşırığa əlavə oluna bilər.
         </p>
         <form onSubmit={handleCreateQuestion} className="stack">
           <div className="inline-form">
@@ -827,15 +1042,16 @@ function ClassesTab({ activeOrgId, notify, user }) {
             />
           )}
           <input
+            required
             value={questionSourceReference}
             onChange={(e) => setQuestionSourceReference(e.target.value)}
-            placeholder="Mənbə istinadı (opsional)"
+            placeholder="Mənbə URL-i və ya müəlliflik sübutunun qeydiyyat nömrəsi"
             maxLength={500}
           />
           <input
             value={questionLicenseReference}
             onChange={(e) => setQuestionLicenseReference(e.target.value)}
-            placeholder="Lisenziya istinadı (opsional)"
+            placeholder="Lisenziya sübutu (opsional; direktor yoxlamasında əlavə edilə bilər)"
             maxLength={500}
           />
           <button type="submit" className="btn-primary" disabled={!activeOrgId || savingQuestion}>
@@ -845,14 +1061,76 @@ function ClassesTab({ activeOrgId, notify, user }) {
         {questionItems.length > 0 && (
           <ul className="list">
             {questionItems.map((item) => (
-              <li key={item.id} className="list-item">
-                <div>
-                  <strong>{item.prompt}</strong>
-                  <div className="muted small">
-                    {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.learning_outcome_code || 'Təlim nəticəsi kodu yoxdur'} · {item.question_type}
+              <li key={item.id} className="list-item stack">
+                <div className="row-between">
+                  <div>
+                    <strong>{item.prompt}</strong>
+                    <div className="muted small">
+                      {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.learning_outcome_code || 'Təlim nəticəsi kodu yoxdur'} · {item.question_type}
+                    </div>
                   </div>
+                  <span className="badge">{item.review_status}</span>
                 </div>
-                <span className="badge">{item.review_status}</span>
+                <div className="muted small">
+                  Hüquq: {item.rights_status} · Mənbə: {item.source_reference || 'göstərilməyib'} · Lisenziya: {item.license_reference || 'göstərilməyib'}
+                </div>
+                <div className="muted small">
+                  Müəllim üçün düzgün cavab: <code>{JSON.stringify(item.answer_key)}</code>
+                </div>
+                {item.can_review_pedagogy && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={questionReviewBusyId === item.id}
+                    onClick={() => handlePedagogicalReview(item)}
+                  >
+                    {questionReviewBusyId === item.id ? 'Yoxlanır…' : 'Pedaqoji təsdiq et'}
+                  </button>
+                )}
+                {item.can_review_rights && (
+                  <div className="stack">
+                    <p className="muted small">Direktor səlahiyyəti tələb olunur. Kommersiya təsdiqini yalnız ilkin mənbə və lisenziya sübutunu yoxladıqdan sonra seçin.</p>
+                    <input
+                      value={rightsSourceMap[item.id] ?? item.source_reference ?? ''}
+                      onChange={(event) => setRightsSourceMap((current) => ({
+                        ...current,
+                        [item.id]: event.target.value,
+                      }))}
+                      placeholder="Mənbə URL-i və ya müəlliflik sübutunun istinadı"
+                      maxLength={500}
+                    />
+                    <input
+                      value={rightsLicenseMap[item.id] ?? item.license_reference ?? ''}
+                      onChange={(event) => setRightsLicenseMap((current) => ({
+                        ...current,
+                        [item.id]: event.target.value,
+                      }))}
+                      placeholder="Lisenziya sənədi / hüquq sübutu istinadı"
+                      maxLength={500}
+                    />
+                    <select
+                      value={rightsStatusMap[item.id] || ''}
+                      onChange={(event) => setRightsStatusMap((current) => ({
+                        ...current,
+                        [item.id]: event.target.value,
+                      }))}
+                    >
+                      <option value="">Hüquq nəticəsini seçin</option>
+                      <option value="verified_commercial">Kommersiya istifadəsi təsdiqləndi</option>
+                      <option value="verified_noncommercial">Yalnız qeyri-kommersiya</option>
+                      <option value="unknown">Naməlum</option>
+                      <option value="review_required">Əlavə yoxlama tələb olunur</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={questionReviewBusyId === item.id}
+                      onClick={() => handleRightsReview(item)}
+                    >
+                      {questionReviewBusyId === item.id ? 'Yoxlanır…' : 'Hüquq qərarını saxla'}
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -957,6 +1235,31 @@ function ClassesTab({ activeOrgId, notify, user }) {
                 onChange={(e) => setAsgDueAt(e.target.value)}
               />
             </label>
+            <div className="stack">
+              <strong>Təsdiqlənmiş sualları tapşırığa əlavə et</strong>
+              <p className="muted small">Yalnız pedaqoji yoxlamadan və kommersiya hüquq təsdiqindən keçmiş, sinif səviyyəsinə uyğun suallar seçilə bilər.</p>
+              {attachableQuestionItems.length === 0 ? (
+                <p className="muted small">Bu sinif üçün hələ təsdiqlənmiş sual yoxdur.</p>
+              ) : (
+                <div className="stack">
+                  {attachableQuestionItems.map((item) => (
+                    <label className="checkbox-row" key={item.id}>
+                      <input
+                        type="checkbox"
+                        checked={selectedQuestionIds.includes(item.id)}
+                        disabled={!selectedQuestionIds.includes(item.id) && selectedQuestionIds.length >= 100}
+                        onChange={(event) => setSelectedQuestionIds((current) => (
+                          event.target.checked
+                            ? [...current, item.id]
+                            : current.filter((id) => id !== item.id)
+                        ))}
+                      />
+                      <span>{item.prompt} <span className="muted small">({item.grade_level}-ci sinif · {item.subject_code})</span></span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="inline-form">
               <input
                 type="number"
@@ -988,9 +1291,21 @@ function ClassesTab({ activeOrgId, notify, user }) {
                   <span className="badge">{a.is_published ? 'Dərc edilib' : 'Qaralama'}</span>
                   {a.max_score !== null && <span className="muted small"> • {a.max_score} bal</span>}
                 </div>
-                <button type="button" className="btn-secondary" onClick={() => openAssignment(a)}>
-                  Təhvillər
-                </button>
+                <div className="inline-form">
+                  <button type="button" className="btn-secondary" onClick={() => openAssignment(a)}>
+                    Aç
+                  </button>
+                  {!a.is_published && (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={publishingAssignmentId === a.id}
+                      onClick={() => handlePublishAssignment(a)}
+                    >
+                      {publishingAssignmentId === a.id ? 'Dərc edilir…' : 'Dərc et'}
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -998,6 +1313,56 @@ function ClassesTab({ activeOrgId, notify, user }) {
           {activeAsg && (
             <div className="subbox stack">
               <strong>{activeAsg.title} — Təhvillər</strong>
+              {assignmentQuestions.length > 0 && user?.role !== 'student' && (
+                <section className="stack">
+                  <h4>Tapşırıq sualları ({assignmentQuestions.length})</h4>
+                  <ol className="list">
+                    {assignmentQuestions.map((question) => (
+                      <li key={question.id} className="list-item stack">
+                        <strong>{question.prompt}</strong>
+                        <div className="muted small">
+                          {question.subject_code} · {question.grade_level}-ci sinif · {question.question_type}
+                        </div>
+                        {question.options?.map((option) => (
+                          <div className="muted small" key={option.id}>{option.id}. {option.text}</div>
+                        ))}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+              {!activeAsg.is_published && assignmentQuestions.length === 0 && (user?.role === 'teacher' || user?.role === 'admin') && (
+                <section className="stack">
+                  <strong>Qaralama tapşırığa sual dəsti əlavə et</strong>
+                  {attachableQuestionItems.length === 0 ? (
+                    <p className="muted small">Əlavə etmək üçün təsdiqlənmiş sual yoxdur.</p>
+                  ) : (
+                    attachableQuestionItems.map((item) => (
+                      <label className="checkbox-row" key={item.id}>
+                        <input
+                          type="checkbox"
+                          checked={selectedQuestionIds.includes(item.id)}
+                          disabled={!selectedQuestionIds.includes(item.id) && selectedQuestionIds.length >= 100}
+                          onChange={(event) => setSelectedQuestionIds((current) => (
+                            event.target.checked
+                              ? [...current, item.id]
+                              : current.filter((id) => id !== item.id)
+                          ))}
+                        />
+                        <span>{item.prompt} <span className="muted small">({item.grade_level}-ci sinif)</span></span>
+                      </label>
+                    ))
+                  )}
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={attachingQuestions || selectedQuestionIds.length === 0}
+                    onClick={handleAttachQuestions}
+                  >
+                    {attachingQuestions ? 'Əlavə edilir…' : 'Sual dəstini əlavə et'}
+                  </button>
+                </section>
+              )}
               {submissions.length > 0 ? (
                 <ul className="list">
                   {submissions.map((s) => (
@@ -1054,6 +1419,121 @@ function ClassesTab({ activeOrgId, notify, user }) {
                     </li>
                   ))}
                 </ul>
+              ) : user?.role === 'student' && assignmentQuestions.length > 0 ? (
+                <section className="stack">
+                  <h4>Tapşırıq sualları</h4>
+                  {assignmentQuestions.map((question) => {
+                    const attempts = questionAttempts[question.id] || [];
+                    const latest = attempts[attempts.length - 1];
+                    const locked = Boolean(
+                      latest && (
+                        latest.result_status === 'correct'
+                        || latest.result_status === 'manual_review'
+                        || latest.attempts_remaining === 0
+                      )
+                    );
+                    const resultLabel = (status) => (
+                      status === 'correct'
+                        ? 'Düzgün'
+                        : status === 'manual_review'
+                          ? 'Müəllim yoxlaması'
+                          : 'Səhv'
+                    );
+                    return (
+                      <div key={question.id} className="subbox stack">
+                        <strong>{question.position + 1}. {question.prompt}</strong>
+                        <div className="muted small">
+                          {question.subject_code} · {question.grade_level}-ci sinif · {question.question_type}
+                        </div>
+                        {question.question_type === 'multiple_choice' ? (
+                          <select
+                            value={questionAnswers[question.id] ?? ''}
+                            disabled={locked || questionAnswerBusyId === question.id}
+                            onChange={(event) => setQuestionAnswers((current) => ({
+                              ...current,
+                              [question.id]: event.target.value,
+                            }))}
+                          >
+                            <option value="">Variant seçin</option>
+                            {question.options?.map((option) => (
+                              <option key={option.id} value={option.id}>{option.id}. {option.text}</option>
+                            ))}
+                          </select>
+                        ) : question.question_type === 'true_false' ? (
+                          <select
+                            value={questionAnswers[question.id] ?? ''}
+                            disabled={locked || questionAnswerBusyId === question.id}
+                            onChange={(event) => setQuestionAnswers((current) => ({
+                              ...current,
+                              [question.id]: event.target.value,
+                            }))}
+                          >
+                            <option value="">Cavab seçin</option>
+                            <option value="true">Doğru</option>
+                            <option value="false">Səhv</option>
+                          </select>
+                        ) : question.question_type === 'numeric' ? (
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={questionAnswers[question.id] ?? ''}
+                            disabled={locked || questionAnswerBusyId === question.id}
+                            onChange={(event) => setQuestionAnswers((current) => ({
+                              ...current,
+                              [question.id]: event.target.value,
+                            }))}
+                            placeholder="Rəqəm cavabını daxil edin"
+                          />
+                        ) : (
+                          <textarea
+                            rows={2}
+                            maxLength={2000}
+                            value={questionAnswers[question.id] ?? ''}
+                            disabled={locked || questionAnswerBusyId === question.id}
+                            onChange={(event) => setQuestionAnswers((current) => ({
+                              ...current,
+                              [question.id]: event.target.value,
+                            }))}
+                            placeholder="Cavabınızı yazın"
+                          />
+                        )}
+                        {attempts.length > 0 && (
+                          <div className="stack">
+                            <div className="muted small">
+                              Cəhd: {attempts.length}/3 · Son nəticə: {resultLabel(latest.result_status)}
+                              {latest.result_status === 'incorrect' ? ` · Qalan cəhd: ${latest.attempts_remaining}` : ''}
+                            </div>
+                            <ul className="list">
+                              {attempts.map((attempt) => (
+                                <li key={attempt.id} className="muted small">
+                                  {attempt.attempt_number}-ci cəhd: {resultLabel(attempt.result_status)}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {locked ? (
+                          <p className="muted small">
+                            {latest.result_status === 'correct'
+                              ? 'Bu sual düzgün cavablandırılıb.'
+                              : latest.result_status === 'manual_review'
+                                ? 'Cavab müəllim yoxlamasına göndərilib.'
+                                : 'Cəhd limiti tamamlanıb.'}
+                          </p>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            disabled={questionAnswerBusyId === question.id}
+                            onClick={() => handleSubmitQuestionAnswer(question)}
+                          >
+                            {questionAnswerBusyId === question.id ? 'Yoxlanır…' : 'Cavabı yoxla'}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </section>
               ) : mySubmission ? (
                 <div>
                   <span className="badge">{mySubmission.status}</span>
@@ -1062,7 +1542,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                     <p>Qiymət: <strong>{mySubmission.score}</strong> • Rəy: {mySubmission.feedback}</p>
                   )}
                 </div>
-              ) : (
+              ) : user?.role === 'student' ? (
                 <form onSubmit={handleSubmitAnswer} className="stack">
                   <textarea
                     required
@@ -1073,6 +1553,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
                   />
                   <button type="submit" className="btn-primary">Cavabı göndər</button>
                 </form>
+              ) : (
+                <p className="muted small">Hələ şagird təhvili yoxdur.</p>
               )}
             </div>
           )}
