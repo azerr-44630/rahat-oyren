@@ -894,9 +894,12 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
       {(user?.role === 'teacher' || user?.role === 'admin') && (
       <section className="card stack">
-        <h3>Müəllim sual bankı ({questionItems.length})</h3>
+        <div className="section-heading">
+          <h3>Məktəbin sual bankı ({questionItems.length})</h3>
+          <button type="button" className="btn-secondary" onClick={loadQuestionItems}>Yenilə</button>
+        </div>
         <p className="muted small">
-          Yalnız müəllim tərəfindən daxil edilən qaralamalar saxlanılır. Şagirdin adı və şəxsi məlumatlarını yazmayın. Hər sual hüquq və məzmun yoxlaması tələb edir; şagirdlər bu bankı görə bilmir.
+          Eyni təşkilatın müəllimləri sualları bir-birinin yoxlaması üçün görə bilər. Şagird məlumatı daxil etməyin. Sual yalnız müstəqil pedaqoji yoxlama və direktorun hüquq təsdiqindən sonra tapşırığa əlavə oluna bilər.
         </p>
         <form onSubmit={handleCreateQuestion} className="stack">
           <div className="inline-form">
@@ -975,15 +978,16 @@ function ClassesTab({ activeOrgId, notify, user }) {
             />
           )}
           <input
+            required
             value={questionSourceReference}
             onChange={(e) => setQuestionSourceReference(e.target.value)}
-            placeholder="Mənbə istinadı (opsional)"
+            placeholder="Mənbə URL-i və ya müəlliflik sübutunun qeydiyyat nömrəsi"
             maxLength={500}
           />
           <input
             value={questionLicenseReference}
             onChange={(e) => setQuestionLicenseReference(e.target.value)}
-            placeholder="Lisenziya istinadı (opsional)"
+            placeholder="Lisenziya sübutu (opsional; direktor yoxlamasında əlavə edilə bilər)"
             maxLength={500}
           />
           <button type="submit" className="btn-primary" disabled={!activeOrgId || savingQuestion}>
@@ -993,14 +997,67 @@ function ClassesTab({ activeOrgId, notify, user }) {
         {questionItems.length > 0 && (
           <ul className="list">
             {questionItems.map((item) => (
-              <li key={item.id} className="list-item">
-                <div>
-                  <strong>{item.prompt}</strong>
-                  <div className="muted small">
-                    {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.learning_outcome_code || 'Təlim nəticəsi kodu yoxdur'} · {item.question_type}
+              <li key={item.id} className="list-item stack">
+                <div className="row-between">
+                  <div>
+                    <strong>{item.prompt}</strong>
+                    <div className="muted small">
+                      {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.learning_outcome_code || 'Təlim nəticəsi kodu yoxdur'} · {item.question_type}
+                    </div>
                   </div>
+                  <span className="badge">{item.review_status}</span>
                 </div>
-                <span className="badge">{item.review_status}</span>
+                <div className="muted small">
+                  Hüquq: {item.rights_status} · Mənbə: {item.source_reference || 'göstərilməyib'} · Lisenziya: {item.license_reference || 'göstərilməyib'}
+                </div>
+                {item.can_review_pedagogy && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={questionReviewBusyId === item.id}
+                    onClick={() => handlePedagogicalReview(item)}
+                  >
+                    {questionReviewBusyId === item.id ? 'Yoxlanır…' : 'Pedaqoji təsdiq et'}
+                  </button>
+                )}
+                {item.can_review_rights && (
+                  <div className="stack">
+                    <p className="muted small">Direktor səlahiyyəti tələb olunur. Kommersiya təsdiqini yalnız ilkin mənbə və lisenziya sübutunu yoxladıqdan sonra seçin.</p>
+                    <input
+                      value={rightsLicenseMap[item.id] ?? item.license_reference ?? ''}
+                      onChange={(event) => setRightsLicenseMap((current) => ({
+                        ...current,
+                        [item.id]: event.target.value,
+                      }))}
+                      placeholder="Lisenziya sənədi / hüquq sübutu istinadı"
+                      maxLength={500}
+                    />
+                    <select
+                      value={rightsStatusMap[item.id] || ''}
+                      onChange={(event) => setRightsStatusMap((current) => ({
+                        ...current,
+                        [item.id]: event.target.value,
+                      }))}
+                    >
+                      <option value="">Hüquq nəticəsini seçin</option>
+                      <option value="verified_commercial">Kommersiya istifadəsi təsdiqləndi</option>
+                      <option value="verified_noncommercial">Yalnız qeyri-kommersiya</option>
+                      <option value="unknown">Naməlum</option>
+                      <option value="review_required">Əlavə yoxlama tələb olunur</option>
+                    </select>
+                    {!item.source_reference && (
+                      <p className="muted small">Mənbə istinadı olmadığı üçün hüquq təsdiqi bloklanıb.</p>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={questionReviewBusyId === item.id || !item.source_reference}
+                      onClick={() => handleRightsReview(item)}
+                    >
+                      {questionReviewBusyId === item.id ? 'Yoxlanır…' : 'Hüquq qərarını saxla'}
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
