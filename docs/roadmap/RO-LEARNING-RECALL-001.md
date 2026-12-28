@@ -1,6 +1,6 @@
 # RO-LEARNING-RECALL-001 — Aktiv xatırlama və aralıqlı təkrar
 
-**Status:** texniki prototip — yalnız təkrar vaxtının hesablanması  
+**Status:** server-sübutlu backend prototipi — UI və müəllim paneli hələ yoxdur  
 **Mənbə ideyası:** istifadəçinin paylaşdığı yaddaş və öyrənmə videosu  
 **Mərhələ:** Rahat Öyrən planının 1-ci mərhələsində mövcud qiymətləndirmə ilə uyğunluğun yoxlanması; tam inteqrasiya sonrakı mərhələdə
 
@@ -57,3 +57,31 @@ Bu dəyişiklik hələ tam təkrar modulu deyil:
 - Özünüqiymətləndirmə mənimsəmə statusunu təkbaşına dəyişmir.
 - Testlər uğurlu, uğursuz, gecikmiş və təkrar cəhd ssenarilərini əhatə edir.
 - Müəllim yoxlaması və pilot ölçmələri olmadan interval alqoritmi pedaqoji nəticə kimi təqdim edilmir.
+
+
+## 2026-12-28 — backend inteqrasiyası
+
+Yeni backend axını mövcud, server tərəfindən qiymətləndirilmiş cavab cəhdinə bağlanır:
+
+- Şagird yalnız özünün həmin sual üzrə **son** cavab cəhdinə əsasən təkrar planı yarada bilər.
+- Eyni cavab sübutu ikinci dəfə istifadə edilə bilməz.
+- Səhv cavabda şagird özünü `easy` seçsə belə, sistem tətbiq edilən qiyməti `again` edir və intervalı 1 günə qaytarır.
+- Düzgün cavabda şagirdin `again/hard/good/easy` özünüqiymətləndirməsi interval hesablamasına təsir edir, lakin ayrıca mənimsəmə/mastery statusu yaratmır.
+- `manual_review` nəticəsi təkrar intervalını dəyişə bilməz.
+- Şagird yalnız öz təkrar siyahısını görə və öz təkrar tarixçəsini silə bilər.
+- Təkrar hadisələri xam cavab və chat mətni saxlamır; yalnız cavab cəhdi ID-si, server nəticəsi və interval metadatası saxlanılır.
+- Təkrar qeydləri 365 gün sonra avtomatik təmizlənir; istifadəçi istədikdə öz təkrar qeydlərini daha tez silə bilər.
+- Yazma endpoint-i şagird başına 20 sorğu / 60 saniyə limitinə tabedir.
+
+### API
+- `POST /api/v1/students/me/recall/reviews`
+- `GET /api/v1/students/me/recall`
+- `DELETE /api/v1/students/me/recall`
+
+### Hələ tamamlanmayan hissələr
+- Şagird UI-si, due review kartları və bildirişlər.
+- Müəllimin səlahiyyətli sinif üzrə təkrar gedişatını görməsi.
+- Fərqli sual formaları (izah, sərbəst yazı, tətbiq) və müəllim yoxlamalı cavablar üçün recall sübut axını.
+- Pilot nəticələri ilə interval heuristikasının kalibrasiyası.
+
+Bu modul özünüqiymətləndirməni öyrənmə sübutu kimi təqdim etmir. Hazırda yalnız mövcud deterministik cavab yoxlayıcısının nəticəsi ilə əlaqələndirilmiş təkrar planı yaradır.
