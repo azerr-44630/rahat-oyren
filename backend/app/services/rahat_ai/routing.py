@@ -221,7 +221,7 @@ def generate_routed_tutor_answer(
                 route="fallback",
                 reason=reason,
                 posterior=posterior,
-                evidence_ids=evidence_ids,
+                evidence_ids=fallback_evidence_ids,
                 ignored_ids=ignored_ids,
                 dataset_sha256=fallback_dataset_sha,
                 corpus_manifest_sha256=corpus_manifest_sha,
