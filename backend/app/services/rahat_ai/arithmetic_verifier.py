@@ -131,35 +131,31 @@ def verify_question_answer_alignment(
         return ArithmeticVerificationResult(True, 0, ())
 
     checked = 0
-    mismatches: list[str] = []
+    last_result: tuple[bool, str] | None = None
     for raw_line in answer.splitlines():
         line = re.sub(r"^\s*\d+[.)]\s+", "", raw_line)
         for match in _EQUATION_RE.finditer(line):
+            checked += 1
+            equation_text = (
+                f"question={question_expressions[0].group('expression')} "
+                f"answer={match.group('left').strip()}={match.group('right').strip()}"
+            )
             try:
                 left = _evaluate_numeric_expression(match.group("left"))
                 right = _evaluate_numeric_expression(match.group("right"))
             except _InvalidArithmetic:
-                mismatches.append(
-                    f"question={question_expressions[0].group('expression')} "
-                    f"answer={match.group('left').strip()}={match.group('right').strip()}"
-                )
-                return ArithmeticVerificationResult(False, checked + 1, tuple(mismatches))
+                last_result = (False, equation_text)
+                continue
             if left is None or right is None:
                 continue
-            checked += 1
-            if left != expected or right != expected:
-                mismatches.append(
-                    f"question={question_expressions[0].group('expression')} "
-                    f"answer={match.group('left').strip()}={match.group('right').strip()}"
-                )
-            # The first explicit numeric equality is the answer's worked result.
-            return ArithmeticVerificationResult(
-                not mismatches,
-                checked,
-                tuple(mismatches),
-            )
+            last_result = (left == expected and right == expected, equation_text)
 
-    return ArithmeticVerificationResult(True, checked, tuple(mismatches))
+    if last_result is None:
+        return ArithmeticVerificationResult(True, checked, ())
+    if not last_result[0]:
+        return ArithmeticVerificationResult(False, checked, (last_result[1],))
+    return ArithmeticVerificationResult(True, checked, ())
+
 
 
 def verify_numeric_equalities(answer: str) -> ArithmeticVerificationResult:
