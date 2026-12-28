@@ -812,7 +812,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                 <div>
                   <strong>{item.prompt}</strong>
                   <div className="muted small">
-                    {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.question_type}
+                    {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.learning_outcome_code || 'Təlim nəticəsi kodu yoxdur'} · {item.question_type}
                   </div>
                 </div>
                 <span className="badge">{item.review_status}</span>
