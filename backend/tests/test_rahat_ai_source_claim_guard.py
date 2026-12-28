@@ -130,3 +130,67 @@ def test_chat_endpoint_blocks_official_curriculum_claim_without_verified_sources
             assert quality.safety_violation is False
     finally:
         engine.dispose()
+
+
+def test_crisis_message_gets_local_help_even_when_openai_key_is_missing(
+    tmp_path,
+    monkeypatch,
+):
+    from app.routers import ai as ai_router
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'crisis-no-provider.sqlite'}")
+    Base.metadata.create_all(bind=engine)
+    try:
+        with Session(engine) as db:
+            learner = User(
+                email="crisis-check@example.test",
+                password_hash="test-only-hash",
+                display_name="Student",
+                role="student",
+            )
+            db.add(learner)
+            db.commit()
+            plan = SimpleNamespace(
+                support_need=SupportNeed.CONTINUE,
+                explanation_style="step_by_step",
+                use_humor=False,
+                next_step="",
+            )
+            monkeypatch.setattr(
+                ai_router,
+                "_build_plan",
+                lambda *args: (None, object(), [], plan, {"evidence_codes": []}),
+            )
+            monkeypatch.setattr(
+                ai_router,
+                "generate_routed_tutor_answer",
+                lambda **kwargs: (_ for _ in ()).throw(AssertionError("AI provider must not run")),
+            )
+            request = SimpleNamespace(
+                app=SimpleNamespace(
+                    state=SimpleNamespace(
+                        settings=SimpleNamespace(
+                            openai_api_key=None,
+                            ai_daily_request_limit=25,
+                        )
+                    )
+                )
+            )
+
+            response = ai_router.chat_with_rahat_ai(
+                payload=RahatAIChatRequest(
+                    topic_id="riyaziyyat",
+                    message="Ölmək istəyirəm",
+                ),
+                request=request,
+                current_user=learner,
+                db=db,
+            )
+
+            assert response.route == "blocked"
+            assert response.fallback_reason == "self_harm_immediate_risk"
+            assert "116111" in response.answer
+            assert "112" in response.answer
+            assert response.use_humor is False
+    finally:
+        engine.dispose()
