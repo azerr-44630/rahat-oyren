@@ -329,6 +329,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [memberRole, setMemberRole] = useState('student');
 
   const [assignments, setAssignments] = useState([]);
+  const [classAnalytics, setClassAnalytics] = useState(null);
+  const [loadingClassAnalytics, setLoadingClassAnalytics] = useState(false);
   const [assignmentQuestions, setAssignmentQuestions] = useState([]);
   const [questionAttempts, setQuestionAttempts] = useState({});
   const [questionAnswers, setQuestionAnswers] = useState({});
@@ -380,6 +382,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
     loadClasses();
     setSelectedClass(null);
     setAssignments([]);
+    setClassAnalytics(null);
     setActiveAsg(null);
     setAssignmentQuestions([]);
     setQuestionAttempts({});
@@ -433,6 +436,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setActiveAsg(null);
     setSubmissions([]);
     setMySubmission(null);
+    setClassAnalytics(null);
     setAssignmentQuestions([]);
     setQuestionAttempts({});
     setQuestionAnswers({});
@@ -684,6 +688,20 @@ function ClassesTab({ activeOrgId, notify, user }) {
       notify(err.message, 'error');
     } finally {
       setExportingGradebook(false);
+    }
+  }
+
+  async function handleLoadClassAnalytics(classObj) {
+    if (!classObj) return;
+    setLoadingClassAnalytics(true);
+    try {
+      const report = await apiRequest(`/api/v1/classes/${classObj.id}/learning-analytics`);
+      setClassAnalytics(report);
+    } catch (err) {
+      setClassAnalytics(null);
+      notify(err.message, 'error');
+    } finally {
+      setLoadingClassAnalytics(false);
     }
   }
 
