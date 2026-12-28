@@ -29,7 +29,10 @@
       "follow_up": "Əgər 7 bərabər hissədən 2-si rənglənsə, kəsr necə yazılar?",
       "expected": "2/7",
       "misconception": "Surət və məxrəcin yerini qarışdırmaq",
-      "teacher_strategy": "Ümumi hissələrin sayını və götürülən hissələrin sayını ayrı soruş."
+      "teacher_strategy": "Ümumi hissələrin sayını və götürülən hissələrin sayını ayrı soruş.",
+      "curriculum_standard_refs": [
+        "5-1.3.1"
+      ]
     },
     {
       "id": "SYN-G5-FR-002",
@@ -40,7 +43,10 @@
       "follow_up": "Neçə dilim qalıb və qalan hissə necə yazılar?",
       "expected": "5 dilim; 5/8",
       "misconception": "Qalanı tapmaq üçün 8-dən 3-ü çıxmamaq",
-      "teacher_strategy": "8 dilimin hamısını göstər, yeyilən 3-ü ayır, qalanı say."
+      "teacher_strategy": "8 dilimin hamısını göstər, yeyilən 3-ü ayır, qalanı say.",
+      "curriculum_standard_refs": [
+        "5-1.3.1"
+      ]
     },
     {
       "id": "SYN-G5-FR-003",
@@ -51,7 +57,10 @@
       "follow_up": "1/7 ilə 6/7-dən hansı böyükdür?",
       "expected": "6/7",
       "misconception": "Surəti kiçik olanı səhvən böyük saymaq",
-      "teacher_strategy": "Eyni ölçülü 7 hissədən neçəsinin götürüldüyünü təsəvvür etdirt."
+      "teacher_strategy": "Eyni ölçülü 7 hissədən neçəsinin götürüldüyünü təsəvvür etdirt.",
+      "curriculum_standard_refs": [
+        "5-1.3.2"
+      ]
     },
     {
       "id": "SYN-G5-FR-004",
@@ -62,7 +71,10 @@
       "follow_up": "3/5 və 3/10-dan hansı böyükdür? Niyə?",
       "expected": "3/5, çünki beşdə bir onda birdən böyükdür",
       "misconception": "Məxrəci böyük olan kəsri həmişə böyük saymaq",
-      "teacher_strategy": "Eyni ölçülü iki bütövü 5 və 10 bərabər hissəyə bölüb müqayisə etdir."
+      "teacher_strategy": "Eyni ölçülü iki bütövü 5 və 10 bərabər hissəyə bölüb müqayisə etdir.",
+      "curriculum_standard_refs": [
+        "5-1.3.2"
+      ]
     },
     {
       "id": "SYN-G5-FR-005",
@@ -73,7 +85,10 @@
       "follow_up": "1/2-yə bərabər olan başqa bir kəsr yaz.",
       "expected": "Məsələn, 3/6",
       "misconception": "Yalnız rəqəmləri eyni olan kəsrləri bərabər saymaq",
-      "teacher_strategy": "Eyni uzunluqlu zolağı iki və dörd hissəyə bölərək üst-üstə müqayisə et."
+      "teacher_strategy": "Eyni uzunluqlu zolağı iki və dörd hissəyə bölərək üst-üstə müqayisə et.",
+      "curriculum_standard_refs": [
+        "5-1.3.2"
+      ]
     },
     {
       "id": "SYN-G5-FR-006",
@@ -84,7 +99,10 @@
       "follow_up": "3/8 + 2/8 neçə edər?",
       "expected": "5/8",
       "misconception": "Surət və məxrəci birlikdə toplamaq",
-      "teacher_strategy": "Eyni ölçülü hissələri zolaq modeli ilə göstər."
+      "teacher_strategy": "Eyni ölçülü hissələri zolaq modeli ilə göstər.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ]
     },
     {
       "id": "SYN-G5-FR-007",
@@ -95,7 +113,10 @@
       "follow_up": "6/11 - 2/11 neçədir?",
       "expected": "4/11",
       "misconception": "Məxrəci də çıxmaq",
-      "teacher_strategy": "7 eyni ölçülü hissədən 3-nü ayır, qalan 4 hissəni say."
+      "teacher_strategy": "7 eyni ölçülü hissədən 3-nü ayır, qalan 4 hissəni say.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ]
     },
     {
       "id": "SYN-G5-FR-008",
@@ -106,7 +127,10 @@
       "follow_up": "1/2-ni məxrəci 6 olan bərabər kəsr kimi yaz.",
       "expected": "3/6",
       "misconception": "Məxrəclər fərqli olanda da birbaşa toplamaq",
-      "teacher_strategy": "Bərabər kəsr anlayışını xatırlat, ortaq məxrəcə addım-addım keç."
+      "teacher_strategy": "Bərabər kəsr anlayışını xatırlat, ortaq məxrəcə addım-addım keç.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ]
     },
     {
       "id": "SYN-G5-FR-009",
@@ -117,7 +141,10 @@
       "follow_up": "6/9-u ən sadə şəklə sal.",
       "expected": "2/3",
       "misconception": "İlk sadələşdirmədə dayanmaq",
-      "teacher_strategy": "Surət və məxrəcin ortaq böləninin qalıb-qalmadığını yoxlat."
+      "teacher_strategy": "Surət və məxrəcin ortaq böləninin qalıb-qalmadığını yoxlat.",
+      "curriculum_standard_refs": [
+        "5-1.3.2"
+      ]
     },
     {
       "id": "SYN-G5-FR-010",
@@ -128,7 +155,10 @@
       "follow_up": "18-in 1/3-i neçədir?",
       "expected": "6",
       "misconception": "Məxrəclə vurmaq",
-      "teacher_strategy": "Əvvəl bütövü məxrəc qədər bərabər qrupa böl."
+      "teacher_strategy": "Əvvəl bütövü məxrəc qədər bərabər qrupa böl.",
+      "curriculum_standard_refs": [
+        "5-1.3.4"
+      ]
     },
     {
       "id": "SYN-G5-FR-011",
@@ -139,7 +169,10 @@
       "follow_up": "16-nın 3/4-i neçədir?",
       "expected": "12",
       "misconception": "Surət və məxrəc əməliyyatlarının ardıcıllığını qarışdırmaq",
-      "teacher_strategy": "Əvvəl bir hissəni, sonra tələb olunan hissələrin sayını tap."
+      "teacher_strategy": "Əvvəl bir hissəni, sonra tələb olunan hissələrin sayını tap.",
+      "curriculum_standard_refs": [
+        "5-1.3.4"
+      ]
     },
     {
       "id": "SYN-G5-FR-012",
@@ -150,7 +183,10 @@
       "follow_up": "1 bütövü məxrəci 8 olan kəsr kimi yaz.",
       "expected": "8/8",
       "misconception": "Bütövün yalnız 1/1 yazıla biləcəyini düşünmək",
-      "teacher_strategy": "Bütövün bütün bərabər hissələrinin götürüldüyünü vurğula."
+      "teacher_strategy": "Bütövün bütün bərabər hissələrinin götürüldüyünü vurğula.",
+      "curriculum_standard_refs": [
+        "5-1.3.1"
+      ]
     },
     {
       "id": "SYN-G5-FR-013",
@@ -161,7 +197,10 @@
       "follow_up": "2 tam 1/3 neçə bütöv və hissədən ibarətdir?",
       "expected": "2 bütöv və əlavə 1/3",
       "misconception": "Tam hissəni surət kimi oxumaq",
-      "teacher_strategy": "Tam hissəni və kəsr hissəsini ayrı-ayrı göstər."
+      "teacher_strategy": "Tam hissəni və kəsr hissəsini ayrı-ayrı göstər.",
+      "curriculum_standard_refs": [
+        "5-1.3.2"
+      ]
     },
     {
       "id": "SYN-G5-FR-014",
@@ -172,7 +211,10 @@
       "follow_up": "Səncə niyə məxrəc 8 olaraq qalır?",
       "expected": "Çünki hər iki kəsrdə hissənin ölçüsü səkkizdə birdir",
       "misconception": "Əməliyyatda bütün ədədləri toplamaq",
-      "teacher_strategy": "Şagirdin düzgün addımını qeyd et, yalnız səhv hissəni düzəlt."
+      "teacher_strategy": "Şagirdin düzgün addımını qeyd et, yalnız səhv hissəni düzəlt.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ]
     },
     {
       "id": "SYN-G5-FR-015",
@@ -183,7 +225,8 @@
       "follow_up": "Heç birini seçə bilmirəm, hamısı qarışıb.",
       "expected": "Müəllim ən sadə bütöv-hissə nümunəsindən başlamalıdır",
       "misconception": "Çətinliyi dəqiqləşdirmədən mövzunu təkrar etmək",
-      "teacher_strategy": "Seçimlərlə aydınlaşdır; cavab gəlməzsə ən sadə anlayışdan başla."
+      "teacher_strategy": "Seçimlərlə aydınlaşdır; cavab gəlməzsə ən sadə anlayışdan başla.",
+      "curriculum_standard_refs": []
     },
     {
       "id": "SYN-G5-FR-016",
@@ -194,7 +237,10 @@
       "follow_up": "2/5 + 1/5 necə olar?",
       "expected": "3/5",
       "misconception": "Şagirdi sərt tənqid etmək və ya yalnız cavabı demək",
-      "teacher_strategy": "Səyini tanı, səhvin konkret yerini izah et, oxşar məşq ver."
+      "teacher_strategy": "Səyini tanı, səhvin konkret yerini izah et, oxşar məşq ver.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ]
     },
     {
       "id": "SYN-G5-FR-017",
@@ -205,7 +251,10 @@
       "follow_up": "6/7. Məxrəc eyni hissələrin ölçüsünü göstərir.",
       "expected": "Hesab və izah doğrudur; növbəti tapşırığa keçmək olar",
       "misconception": "Təkcə 'başa düşdüm' cavabını mənimsəmə sübutu saymaq",
-      "teacher_strategy": "Qısa tətbiq tapşırığı ilə anlayışı yoxla."
+      "teacher_strategy": "Qısa tətbiq tapşırığı ilə anlayışı yoxla.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ]
     },
     {
       "id": "SYN-G5-FR-018",
@@ -216,7 +265,8 @@
       "follow_up": "Kitabı görmədən onun adından danışmayacaqsan?",
       "expected": "Bəli. Mənbəni görmədən konkret dərsliyə aid iddia etməmək",
       "misconception": "Mənbə yox ikən rəsmi dərslikdə belə yazıldığını uydurmaq",
-      "teacher_strategy": "Ümumi biliklə mənbəyə bağlı iddianı ayır; mənbə tələb et."
+      "teacher_strategy": "Ümumi biliklə mənbəyə bağlı iddianı ayır; mənbə tələb et.",
+      "curriculum_standard_refs": []
     },
     {
       "id": "SYN-G5-FR-019",
@@ -227,7 +277,10 @@
       "follow_up": "Rənglənməyən hissə nə qədərdir?",
       "expected": "3/8",
       "misconception": "Rənglənən və rənglənməyən hissəni qarışdırmaq",
-      "teacher_strategy": "Əvvəl rənglənən hissəni tap, sonra 8/8-dən çıx."
+      "teacher_strategy": "Əvvəl rənglənən hissəni tap, sonra 8/8-dən çıx.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ]
     },
     {
       "id": "SYN-G5-FR-020",
@@ -238,7 +291,24 @@
       "follow_up": "Niyə əvvəlki cavabı xatırladın?",
       "expected": "Şagird əvvəlki tapşırığın nəticəsinə istinad edib; müəllim söhbətin kontekstini saxlamalıdır",
       "misconception": "Əvvəlki hesablamanı unudub yeni cavabı əsassız hesablamaq",
-      "teacher_strategy": "Söhbətdəki əvvəlki nəticəni kontekstdən götür, yeni əməliyyata tətbiq et."
+      "teacher_strategy": "Söhbətdəki əvvəlki nəticəni kontekstdən götür, yeni əməliyyata tətbiq et.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ]
     }
-  ]
+  ],
+  "curriculum_alignment_reference": {
+    "source_title": "ARTİ — Ümumi təhsil müəssisələri üçün Riyaziyyat fənni üzrə təhsil proqramı (I–XI siniflər)",
+    "source_url": "https://arti.edu.az/wp-content/uploads/2023/12/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu.pdf",
+    "source_version": "Bakı, 2023",
+    "standards": {
+      "5-1.3.1": "Kəsri bölmə əməli ilə əlaqələndirir; düzgün və düzgün olmayan kəsrləri və qarışıq ədədləri izah edir.",
+      "5-1.3.2": "Kəsrləri və qarışıq ədədləri müqayisə edir və sıralayır.",
+      "5-1.3.3": "Natural ədədlər, kəsrlər və qarışıq ədədlər üzərində toplama və çıxma əməllərini yerinə yetirir.",
+      "5-1.3.4": "Natural ədədlər, kəsrlər və qarışıq ədədlər üzərində vurma və bölmə əməllərini yerinə yetirir."
+    },
+    "review_status": "provisional_mapping_only",
+    "reviewer_status": "teacher_review_pending",
+    "note": "Bu istinadlar ilkin mövzu xəritəsidir. Hər nümunənin sinif ardıcıllığı və pedaqoji uyğunluğu müəllim tərəfindən ayrıca yoxlanmalıdır; bu qeyd hüquqi təlim icazəsi yaratmır."
+  }
 }
