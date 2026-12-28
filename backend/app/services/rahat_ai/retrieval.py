@@ -45,6 +45,7 @@ class RetrievedEvidence:
     context: str | None
     retrieval_score: float
     source_reference: str | None = None
+    grade_level: int | None = None
 
 
 class VerifiedRAGIndex:
@@ -115,6 +116,7 @@ class VerifiedRAGIndex:
         query: str,
         *,
         topic_id: str | None = None,
+        grade_level: int | None = None,
         top_k: int = 3,
     ) -> list[RetrievedEvidence]:
         if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 20:
@@ -126,6 +128,12 @@ class VerifiedRAGIndex:
         )
         if topic_id is not None and not requested_topic:
             return []
+        if grade_level is not None and (
+            isinstance(grade_level, bool)
+            or not isinstance(grade_level, int)
+            or not 1 <= grade_level <= 11
+        ):
+            raise ValueError("grade_level 1–11 aralığında tam ədəd olmalıdır")
 
         query_text = f"{topic_id or ''} {query}".strip()
         query_terms = _tokens(query_text)
@@ -141,6 +149,13 @@ class VerifiedRAGIndex:
                 record_topic = normalized_text(record.topic_id).casefold()
                 if record_topic != requested_topic:
                     continue
+            record_grade = (
+                record.curriculum_ref.get("grade_level")
+                if isinstance(record.curriculum_ref, dict)
+                else None
+            )
+            if grade_level is not None and record_grade != grade_level:
+                continue
             length = len(item["tokens"])
             frequencies = item["term_frequencies"]
             score = 0.0
@@ -186,6 +201,7 @@ class VerifiedRAGIndex:
                 target=record.target,
                 context=record.context,
                 retrieval_score=round(score, 8),
+                grade_level=record_grade if isinstance(record_grade, int) and not isinstance(record_grade, bool) else None,
             ))
             if len(results) >= top_k:
                 break
