@@ -123,6 +123,7 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
         import uuid
         for user_id in (student_id, outsider_res.json()["id"]):
             account = db.get(User, uuid.UUID(user_id))
+            account.password_hash = hash_password("RbacFixturePassword123!")
             account.email_verified = True
         db.commit()
 
