@@ -37,10 +37,16 @@ For local RAG, a grade-scoped request retrieves only records whose `curriculum_r
 
     "curriculum_ref": {
       "grade_level": 5,
-      "standard_code": "5-1.3.3"
+      "subject_code": "az-math",
+      "standard_code": "5-1.3.3",
+      "source_reference": "official curriculum source URL",
+      "source_revision": "ARTI-2024-02-22",
+      "status": "verified",
+      "reviewed_by": "curriculum reviewer",
+      "reviewed_at": "2026-12-28T12:00:00+04:00"
     }
 
-The standard code itself must still be independently verified against the official curriculum; storing a code does not make it authoritative.
+A curriculum mapping defaults to `hold` unless it carries `status: verified`. Verified mappings require a grade, subject, standard code, official source reference, source revision, reviewer and timezone-aware review timestamp. A class grade by itself does not verify a curriculum standard. Hold/excluded/incomplete mappings are not used as grade-scoped local evidence.
 
 ## Multi-turn conversation context
 
