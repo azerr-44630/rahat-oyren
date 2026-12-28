@@ -502,6 +502,28 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
             headers=student_headers,
         ).json() == []
 
+        history = client.get(
+            f"/api/v1/assignments/{assignment_id}/attempts/me",
+            headers=student_headers,
+        )
+        assert history.status_code == 200, history.text
+        assert [item["result_status"] for item in history.json()] == [
+            "incorrect", "incorrect", "correct"
+        ]
+        assert [item["attempts_remaining"] for item in history.json()] == [2, 1, 0]
+        assert all("submitted_answer" not in item and "answer_key" not in item for item in history.json())
+
+        teacher_history = client.get(
+            f"/api/v1/assignments/{assignment_id}/attempts/me",
+            headers=teacher_headers,
+        )
+        assert teacher_history.status_code == 403
+        outsider_history = client.get(
+            f"/api/v1/assignments/{assignment_id}/attempts/me",
+            headers=outsider_headers,
+        )
+        assert outsider_history.status_code == 403
+
         exhausted = client.post(
             f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
             headers=student_headers,
