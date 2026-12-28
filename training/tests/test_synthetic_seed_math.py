@@ -40,13 +40,13 @@ def test_fraction_seed_numeric_examples_match_exact_arithmetic():
     assert 20 * Fraction(1, 4) == 5
     assert "5 manat" in records["SYN-G5-FR-010"]["teacher"]
     assert 18 * Fraction(1, 3) == 6
-    assert "6" in records["SYN-G5-FR-010"]["follow_up"]
+    assert records["SYN-G5-FR-010"]["expected"] == "6"
     assert 24 * Fraction(3, 4) == 18
     assert "18 şagirddir" in records["SYN-G5-FR-011"]["teacher"]
     assert 16 * Fraction(3, 4) == 12
-    assert "12" in records["SYN-G5-FR-011"]["follow_up"]
+    assert records["SYN-G5-FR-011"]["expected"] == "12"
     assert Fraction(8, 8) == 1
-    assert "8/8" in records["SYN-G5-FR-012"]["follow_up"]
+    assert records["SYN-G5-FR-012"]["expected"] == "8/8"
 
     # Multi-turn arithmetic and remaining-part calculations.
     assert Fraction(3, 8) + Fraction(2, 8) == Fraction(5, 8)
