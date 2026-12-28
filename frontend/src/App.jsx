@@ -633,6 +633,41 @@ function ClassesTab({ activeOrgId, notify, user }) {
     }
   }
 
+  async function handleSubmitQuestionAnswer(question) {
+    if (!activeAsg || !question) return;
+    const answer = questionAnswers[question.id];
+    if (answer === undefined || answer === null || String(answer).trim() === '') {
+      notify('Cavabınızı daxil edin', 'error');
+      return;
+    }
+    setQuestionAnswerBusyId(question.id);
+    try {
+      const result = await apiRequest(
+        `/api/v1/assignments/${activeAsg.id}/questions/${question.id}/answer`,
+        {
+          method: 'POST',
+          body: { answer },
+        },
+      );
+      setQuestionAttempts((current) => ({
+        ...current,
+        [question.id]: [...(current[question.id] || []), result],
+      }));
+      setQuestionAnswers((current) => ({ ...current, [question.id]: '' }));
+      if (result.result_status === 'correct') {
+        notify('Düzgün cavab!', 'ok');
+      } else if (result.result_status === 'manual_review') {
+        notify('Bu cavab müəllim yoxlamasına göndərildi', 'info');
+      } else {
+        notify(`Cavab düzgün deyil. Qalan cəhd: ${result.attempts_remaining}`, 'info');
+      }
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setQuestionAnswerBusyId('');
+    }
+  }
+
   async function handleExportGradebook(classObj) {
     if (!classObj) return;
     setExportingGradebook(true);
