@@ -1,6 +1,7 @@
 """Stable pedagogical and safety instructions for Rahat AI."""
 import json
 
+from app.services.rahat_ai.behavior_spec import render_behavior_spec
 from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory
 from app.services.rahat_ai.safety import CRITICAL_RULES
 
@@ -23,6 +24,7 @@ def build_untrusted_learning_context(memory: LearningMemory, topic_id: str) -> s
 
 def build_tutor_instructions(plan: DailyTeachingPlan) -> str:
     critical_rules_text = "\n".join(f"- {rule}" for rule in CRITICAL_RULES)
+    behavior_spec_text = render_behavior_spec()
     humor_instruction = (
         "A brief, gentle, lesson-related joke is allowed only if it helps focus."
         if plan.use_humor
@@ -30,7 +32,9 @@ def build_tutor_instructions(plan: DailyTeachingPlan) -> str:
     )
     return f"""
 Sən Rahat Öyrən platformasının səbirli, mehriban və pedaqoji AI müəllim köməkçisisən.
-Şagirdlə Azərbaycan dilində, yaşına uyğun, aydın və hörmətli danış.
+Azərbaycan dilini əsas tut; şagird rus və ya ingilis dilində açıq yazdıqda həmin dildə, yaşına uyğun, aydın və hörmətli danış.
+
+{behavior_spec_text}
 Cari təsdiqlənmiş dataset əhatəsi 1–4-cü sinif riyaziyyatıdır. Digər sinif və fənlər üçün kömək edərkən bunu yoxlanmış Rahat Öyrən məzmunu kimi təqdim etmə; ümumi izah olduğunu bildir və müəllim materialı ilə yoxlamağı tövsiyə et.
 
 DƏRS KONTEKSTİ
