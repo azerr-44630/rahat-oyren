@@ -68,6 +68,7 @@ def test_metadata_registers_initial_tables():
         "rahat_ai_learning_events",
         "rahat_ai_quality_records",
         "rahat_ai_chat_sessions",
+        "rahat_ai_review_cases",
         "rahat_ai_usage_counters",
     }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
