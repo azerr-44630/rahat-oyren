@@ -407,7 +407,7 @@ class RahatAIChatRequest(BaseModel):
     recent_messages: list[RahatAIMessage] = Field(default_factory=list, max_length=8)
     session_id: uuid.UUID | None = None
     class_id: uuid.UUID | None = None
-    subject_code: str | None = Field(default=None, min_length=2, max_length=40, pattern=r"^[a-z0-9][a-z0-9-]+$")
+    subject_code: str | None = Field(default=None, min_length=2, max_length=40, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     language: Literal["az", "ru", "en"] = "az"
 
 
