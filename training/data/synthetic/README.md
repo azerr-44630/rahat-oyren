@@ -30,7 +30,7 @@ The 20 examples cover fraction parts, equivalent fractions, comparing, adding/su
 
 ## Provisional curriculum map
 
-The seed now carries per-record references to the 2023 ARTİ Grade 5 mathematics standards:
+The seed now carries per-record references to the 2024 ARTİ Grade 5 mathematics standards:
 - `5-1.3.1` — fractions as division, proper/improper fractions, mixed numbers;
 - `5-1.3.2` — comparing fractions and mixed numbers;
 - `5-1.3.3` — addition and subtraction of natural numbers, fractions, and mixed numbers;
