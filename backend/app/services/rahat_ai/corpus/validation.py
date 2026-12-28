@@ -6,7 +6,10 @@ from datetime import datetime
 from hashlib import sha256
 from itertools import combinations
 import json
+import re
+from collections.abc import Mapping
 from typing import Iterable
+from urllib.parse import urlparse
 
 from app.services.rahat_ai.corpus.normalization import normalized_text
 from app.services.rahat_ai.corpus.schema import (
@@ -104,6 +107,85 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                     "verified/rejected qeyd tam və saat qurşaqlı audit məlumatı daşımalıdır",
                     (record.record_id,),
                 ))
+
+        if record.curriculum_ref is not None:
+            if not isinstance(record.curriculum_ref, Mapping):
+                issues.append(ValidationIssue(
+                    "invalid_curriculum_ref",
+                    "curriculum_ref obyekt olmalıdır",
+                    (record.record_id,),
+                ))
+            else:
+                curriculum_grade = record.curriculum_ref.get("grade_level")
+                if curriculum_grade is not None and (
+                    isinstance(curriculum_grade, bool)
+                    or not isinstance(curriculum_grade, int)
+                    or not 1 <= curriculum_grade <= 11
+                ):
+                    issues.append(ValidationIssue(
+                        "invalid_curriculum_grade_level",
+                        "curriculum_ref.grade_level 1–11 aralığında tam ədəd olmalıdır",
+                        (record.record_id,),
+                    ))
+                curriculum_status = record.curriculum_ref.get("status", "hold")
+                if (
+                    not isinstance(curriculum_status, str)
+                    or curriculum_status not in {"verified", "hold", "excluded"}
+                ):
+                    issues.append(ValidationIssue(
+                        "invalid_curriculum_status",
+                        "curriculum_ref.status verified/hold/excluded olmalıdır",
+                        (record.record_id,),
+                    ))
+                if curriculum_status == "verified":
+                    curriculum_subject = record.curriculum_ref.get("subject_code")
+                    if (
+                        not isinstance(curriculum_subject, str)
+                        or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", curriculum_subject)
+                    ):
+                        issues.append(ValidationIssue(
+                            "invalid_curriculum_subject_code",
+                            "verified curriculum_ref.subject_code formatı yanlışdır",
+                            (record.record_id,),
+                        ))
+                    required_curriculum_fields = (
+                        "subject_code",
+                        "standard_code",
+                        "source_reference",
+                        "source_revision",
+                        "reviewed_by",
+                        "reviewed_at",
+                    )
+                    missing_curriculum_fields = [
+                        field_name
+                        for field_name in required_curriculum_fields
+                        if (
+                            not isinstance(record.curriculum_ref.get(field_name), str)
+                            or not record.curriculum_ref.get(field_name).strip()
+                        )
+                    ]
+                    if curriculum_grade is None:
+                        missing_curriculum_fields.append("grade_level")
+                    reviewed_at = record.curriculum_ref.get("reviewed_at")
+                    source_reference = record.curriculum_ref.get("source_reference")
+                    parsed_source_reference = (
+                        urlparse(source_reference)
+                        if isinstance(source_reference, str)
+                        else None
+                    )
+                    if (
+                        missing_curriculum_fields
+                        or not isinstance(reviewed_at, str)
+                        or not _audit_timestamp_is_aware(reviewed_at)
+                        or parsed_source_reference is None
+                        or parsed_source_reference.scheme != "https"
+                        or not parsed_source_reference.netloc
+                    ):
+                        issues.append(ValidationIssue(
+                            "incomplete_curriculum_ref",
+                            "verified curriculum_ref tam standart, HTTPS mənbə, versiya və müəllim audit məlumatı daşımalıdır",
+                            (record.record_id,),
+                        ))
 
         try:
             teacher_self_confidence(record.metadata)

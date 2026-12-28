@@ -413,6 +413,9 @@ class RahatAIChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=3000)
     recent_messages: list[RahatAIMessage] = Field(default_factory=list, max_length=8)
     session_id: uuid.UUID | None = None
+    class_id: uuid.UUID | None = None
+    subject_code: str | None = Field(default=None, min_length=2, max_length=40, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    language: Literal["az", "ru", "en"] = "az"
 
 
 class RahatAIPlanRequest(BaseModel):
@@ -456,6 +459,11 @@ class RahatAISourceRead(BaseModel):
     review_audit_reference: str | None = None
     reviewed_by: str | None = None
     reviewed_at: str | None = None
+    grade_level: int | None = Field(default=None, ge=1, le=11)
+    subject_code: str | None = None
+    language: Literal["az", "ru", "en"] | None = None
+    curriculum_standard_code: str | None = None
+    curriculum_source_reference: str | None = None
     retrieval_score: float = Field(ge=0)
 
 
@@ -474,6 +482,9 @@ class RahatAIChatResponse(BaseModel):
     sources: list[RahatAISourceRead] = Field(default_factory=list, max_length=20)
     fallback_reason: str | None = Field(default=None, max_length=100)
     context_messages: list[RahatAIMessage] = Field(default_factory=list, max_length=8)
+    grade_level: int | None = Field(default=None, ge=1, le=11)
+    subject_code: str | None = None
+    language: Literal["az", "ru", "en"] = "az"
 
 
 class RahatAIFeedbackRequest(BaseModel):

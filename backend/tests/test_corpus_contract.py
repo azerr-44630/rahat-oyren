@@ -57,6 +57,106 @@ def test_unicode_whitespace_collapse():
     assert normalized_text('sürət\t\n   =\u00a0 yol / zaman') == 'sürət = yol / zaman'
 
 
+
+def test_curriculum_ref_grade_level_is_validated():
+    valid = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={
+            "grade_level": 5,
+            "subject_code": "az-math",
+            "standard_code": "5-1.3.3",
+            "source_reference": "https://www.arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf",
+            "source_revision": "ARTI-2024-02-22",
+            "status": "verified",
+            "reviewed_by": "curriculum-reviewer",
+            "reviewed_at": "2026-12-27T12:10:00+04:00",
+        })
+    ))))
+    assert validate_records(valid).is_valid
+
+    invalid = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={"grade_level": 12, "standard_code": "12-1.3.3"})
+    ))))
+    report = validate_records(invalid)
+    assert "invalid_curriculum_grade_level" in {issue.code for issue in report.issues}
+
+    boolean_grade = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={"grade_level": True})
+    ))))
+    boolean_report = validate_records(boolean_grade)
+    assert "invalid_curriculum_grade_level" in {
+        issue.code for issue in boolean_report.issues
+    }
+
+
+
+def test_verified_curriculum_ref_requires_independent_review_metadata():
+    records = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={
+            "grade_level": 5,
+            "subject_code": "az-math",
+            "standard_code": "5-1.3.3",
+            "status": "verified",
+        })
+    ))))
+    report = validate_records(records)
+    assert "incomplete_curriculum_ref" in {issue.code for issue in report.issues}
+
+
+
+
+
+def test_verified_curriculum_ref_requires_https_source_reference():
+    records = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={
+            "grade_level": 5,
+            "subject_code": "az-math",
+            "standard_code": "5-1.3.3",
+            "source_reference": "http://example.test/curriculum.pdf",
+            "source_revision": "ARTI-2024-02-22",
+            "status": "verified",
+            "reviewed_by": "curriculum-reviewer",
+            "reviewed_at": "2026-12-27T12:10:00+04:00",
+        })
+    ))))
+    report = validate_records(records)
+    assert "incomplete_curriculum_ref" in {issue.code for issue in report.issues}
+
+
+def test_verified_curriculum_ref_rejects_invalid_subject_code():
+    records = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={
+            "grade_level": 5,
+            "subject_code": "az_math",
+            "standard_code": "5-1.3.3",
+            "source_reference": "https://www.arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf",
+            "source_revision": "ARTI-2024-02-22",
+            "status": "verified",
+            "reviewed_by": "curriculum-reviewer",
+            "reviewed_at": "2026-12-27T12:10:00+04:00",
+        })
+    ))))
+    report = validate_records(records)
+    assert "invalid_curriculum_subject_code" in {
+        issue.code for issue in report.issues
+    }
+
+
+def test_verified_curriculum_ref_requires_grade_level():
+    records = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={
+            "subject_code": "az-math",
+            "standard_code": "5-1.3.3",
+            "source_reference": "https://www.arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf",
+            "source_revision": "ARTI-2024-02-22",
+            "status": "verified",
+            "reviewed_by": "curriculum-reviewer",
+            "reviewed_at": "2026-12-27T12:10:00+04:00",
+        })
+    ))))
+    report = validate_records(records)
+    assert "incomplete_curriculum_ref" in {issue.code for issue in report.issues}
+
+
 def test_teacher_confidence_is_metadata_not_evidence():
     assert teacher_self_confidence({'teacher_self_confidence': 0.82}) == 0.82
     assert teacher_self_confidence({}) is None
