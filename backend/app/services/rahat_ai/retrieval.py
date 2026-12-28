@@ -47,6 +47,8 @@ class RetrievedEvidence:
     retrieval_score: float
     source_reference: str | None = None
     grade_level: int | None = None
+    curriculum_standard_code: str | None = None
+    curriculum_source_reference: str | None = None
 
 
 class VerifiedRAGIndex:
@@ -150,13 +152,17 @@ class VerifiedRAGIndex:
                 record_topic = normalized_text(record.topic_id).casefold()
                 if record_topic != requested_topic:
                     continue
-            record_grade = (
-                record.curriculum_ref.get("grade_level")
+            curriculum_ref = (
+                record.curriculum_ref
                 if isinstance(record.curriculum_ref, Mapping)
-                else None
+                else {}
             )
+            curriculum_verified = curriculum_ref.get("status") == "verified"
+            record_grade = curriculum_ref.get("grade_level") if curriculum_verified else None
             if grade_level is not None and (
-                isinstance(record_grade, bool) or record_grade != grade_level
+                not curriculum_verified
+                or isinstance(record_grade, bool)
+                or record_grade != grade_level
             ):
                 continue
             length = len(item["tokens"])
@@ -205,6 +211,16 @@ class VerifiedRAGIndex:
                 context=record.context,
                 retrieval_score=round(score, 8),
                 grade_level=record_grade if isinstance(record_grade, int) and not isinstance(record_grade, bool) else None,
+                curriculum_standard_code=(
+                    curriculum_ref.get("standard_code")
+                    if curriculum_verified and isinstance(curriculum_ref.get("standard_code"), str)
+                    else None
+                ),
+                curriculum_source_reference=(
+                    curriculum_ref.get("source_reference")
+                    if curriculum_verified and isinstance(curriculum_ref.get("source_reference"), str)
+                    else None
+                ),
             ))
             if len(results) >= top_k:
                 break
