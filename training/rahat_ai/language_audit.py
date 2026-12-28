@@ -11,7 +11,8 @@ import heapq
 import json
 import math
 import re
-import statistics
+import sqlite3
+import tempfile
 import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -62,12 +63,16 @@ def _text_signals(text: str) -> dict[str, Any]:
     }
 
 
-def _percentile(values: list[int], p: float) -> int | None:
-    if not values:
+def _percentile_from_histogram(histogram: Counter[int], total: int, p: float) -> int | None:
+    if total == 0:
         return None
-    ordered = sorted(values)
-    index = min(len(ordered) - 1, max(0, math.ceil(p * len(ordered)) - 1))
-    return ordered[index]
+    target = max(1, math.ceil(p * total))
+    cumulative = 0
+    for length, count in sorted(histogram.items()):
+        cumulative += count
+        if cumulative >= target:
+            return length
+    return max(histogram)
 
 
 def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
@@ -77,69 +82,91 @@ def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
     counts: Counter[str] = Counter()
     source_counts: Counter[str] = Counter()
     marker_counts: Counter[str] = Counter()
-    lengths: list[int] = []
-    seen_hashes: set[str] = set()
-    duplicate_count = pii_email_count = pii_phone_count = 0
-    latin_letters = cyrillic_letters = az_special_letters = total_letters = 0
+    length_histogram: Counter[int] = Counter()
+    total_characters = total_letters = 0
+    min_length: int | None = None
+    max_length: int | None = None
+    duplicate_count = unique_count = pii_email_count = pii_phone_count = 0
+    latin_letters = cyrillic_letters = az_special_letters = 0
     sample_candidates: dict[str, list[tuple[int, int, dict[str, Any]]]] = defaultdict(list)
 
-    with input_path.open("r", encoding="utf-8") as stream:
-        for line_number, line in enumerate(stream, start=1):
-            if not line.strip():
-                continue
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"JSONL xətası, sətir {line_number}: {exc.msg}") from exc
-            if not isinstance(record, dict):
-                raise ValueError(f"JSONL sətir {line_number}: obyekt gözlənilirdi")
-            text = record.get("text")
-            if not isinstance(text, str) or not text.strip():
-                counts["records_missing_text"] += 1
-                continue
+    # Use a disk-backed index: millions of SHA-256 values should not live in RAM.
+    with tempfile.TemporaryDirectory(prefix="rahat-ai-language-audit-") as temp_dir:
+        db_path = Path(temp_dir) / "seen-hashes.sqlite3"
+        connection = sqlite3.connect(db_path)
+        try:
+            connection.execute("PRAGMA journal_mode=OFF")
+            connection.execute("PRAGMA synchronous=OFF")
+            connection.execute("CREATE TABLE seen (digest TEXT PRIMARY KEY) WITHOUT ROWID")
+            with input_path.open("r", encoding="utf-8") as stream:
+                for line_number, line in enumerate(stream, start=1):
+                    if not line.strip():
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise ValueError(f"JSONL xətası, sətir {line_number}: {exc.msg}") from exc
+                    if not isinstance(record, dict):
+                        raise ValueError(f"JSONL sətir {line_number}: obyekt gözlənilirdi")
+                    text = record.get("text")
+                    if not isinstance(text, str) or not text.strip():
+                        counts["records_missing_text"] += 1
+                        continue
 
-            signals = _text_signals(text)
-            counts["records_seen"] += 1
-            source = str(record.get("source") or record.get("source_id") or "unknown")
-            source_counts[source] += 1
-            lengths.append(signals["characters"])
-            total_letters += signals["letters"]
-            latin_letters += signals["latin_letter_count"]
-            cyrillic_letters += signals["cyrillic_letter_count"]
-            az_special_letters += signals["az_special_letter_count"]
-            pii_email_count += int(signals["email_pattern_detected"])
-            pii_phone_count += int(signals["phone_pattern_detected"])
-            counts["question_records"] += int(signals["question_count"] > 0)
-            counts["exclamation_records"] += int(signals["exclamation_count"] > 0)
-            counts["dialogue_signal_records"] += int(signals["dialogue_signal"])
-            counts["records_with_az_special_letters"] += int(signals["az_special_letter_count"] > 0)
-            counts["records_with_cyrillic_letters"] += int(signals["cyrillic_letter_count"] > 0)
-            counts["records_with_email_pattern"] += int(signals["email_pattern_detected"])
-            counts["records_with_phone_pattern"] += int(signals["phone_pattern_detected"])
-            for group, hits in signals["dialogue_marker_hits"].items():
-                if hits:
-                    marker_counts[group] += 1
-            if signals["text_sha256"] in seen_hashes:
-                duplicate_count += 1
-            else:
-                seen_hashes.add(signals["text_sha256"])
+                    signals = _text_signals(text)
+                    counts["records_seen"] += 1
+                    source = str(record.get("source") or record.get("source_id") or "unknown")
+                    source_counts[source] += 1
+                    text_length = signals["characters"]
+                    length_histogram[text_length] += 1
+                    total_characters += text_length
+                    min_length = text_length if min_length is None else min(min_length, text_length)
+                    max_length = text_length if max_length is None else max(max_length, text_length)
+                    total_letters += signals["letters"]
+                    latin_letters += signals["latin_letter_count"]
+                    cyrillic_letters += signals["cyrillic_letter_count"]
+                    az_special_letters += signals["az_special_letter_count"]
+                    pii_email_count += int(signals["email_pattern_detected"])
+                    pii_phone_count += int(signals["phone_pattern_detected"])
+                    counts["question_records"] += int(signals["question_count"] > 0)
+                    counts["exclamation_records"] += int(signals["exclamation_count"] > 0)
+                    counts["dialogue_signal_records"] += int(signals["dialogue_signal"])
+                    counts["records_with_az_special_letters"] += int(signals["az_special_letter_count"] > 0)
+                    counts["records_with_cyrillic_letters"] += int(signals["cyrillic_letter_count"] > 0)
+                    counts["records_with_email_pattern"] += int(signals["email_pattern_detected"])
+                    counts["records_with_phone_pattern"] += int(signals["phone_pattern_detected"])
+                    for group, hits in signals["dialogue_marker_hits"].items():
+                        if hits:
+                            marker_counts[group] += 1
 
-            length_band = "short" if signals["characters"] < 160 else "medium" if signals["characters"] < 800 else "long"
-            stratum = f"{source}|{length_band}|{'dialogue_signal' if signals['dialogue_signal'] else 'no_simple_dialogue_signal'}"
-            rank = int(hashlib.sha256(f"{seed}|{line_number}|{signals['text_sha256']}".encode("utf-8")).hexdigest(), 16)
-            sample_record = {
-                "source": source, "source_record_id": record.get("id") or record.get("record_id"),
-                "text": text, "text_sha256": signals["text_sha256"],
-                "selection_stratum": stratum, "manual_review_status": "pending", "manual_label": None,
-            }
-            # Keep only the best deterministic sample_size candidates per stratum.
-            # This bounds memory for multi-million-row corpora.
-            bucket = sample_candidates[stratum]
-            item = (-rank, line_number, sample_record)
-            if len(bucket) < sample_size:
-                heapq.heappush(bucket, item)
-            elif sample_size and item > bucket[0]:
-                heapq.heapreplace(bucket, item)
+                    inserted = connection.execute(
+                        "INSERT OR IGNORE INTO seen(digest) VALUES (?)", (signals["text_sha256"],)
+                    ).rowcount
+                    if inserted:
+                        unique_count += 1
+                    else:
+                        duplicate_count += 1
+                    if line_number % 5000 == 0:
+                        connection.commit()
+
+                    length_band = "short" if text_length < 160 else "medium" if text_length < 800 else "long"
+                    stratum = f"{source}|{length_band}|{'dialogue_signal' if signals['dialogue_signal'] else 'no_simple_dialogue_signal'}"
+                    rank = int(hashlib.sha256(f"{seed}|{line_number}|{signals['text_sha256']}".encode("utf-8")).hexdigest(), 16)
+                    sample_record = {
+                        "source": source, "source_record_id": record.get("id") or record.get("record_id"),
+                        "text": text, "text_sha256": signals["text_sha256"],
+                        "selection_stratum": stratum, "manual_review_status": "pending", "manual_label": None,
+                    }
+                    # Keep only the best deterministic sample_size candidates per stratum.
+                    bucket = sample_candidates[stratum]
+                    item = (-rank, line_number, sample_record)
+                    if len(bucket) < sample_size:
+                        heapq.heappush(bucket, item)
+                    elif sample_size and item > bucket[0]:
+                        heapq.heapreplace(bucket, item)
+            connection.commit()
+        finally:
+            connection.close()
 
     total = counts["records_seen"]
     selected: list[dict[str, Any]] = []
@@ -160,9 +187,9 @@ def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
         "records_seen": total, "records_missing_text": counts["records_missing_text"],
         "source_record_counts": dict(sorted(source_counts.items())),
         "text_length_characters": {
-            "min": min(lengths) if lengths else None, "p50": _percentile(lengths, 0.50),
-            "p90": _percentile(lengths, 0.90), "max": max(lengths) if lengths else None,
-            "mean": round(statistics.mean(lengths), 2) if lengths else None,
+            "min": min_length, "p50": _percentile_from_histogram(length_histogram, total, 0.50),
+            "p90": _percentile_from_histogram(length_histogram, total, 0.90),
+            "max": max_length, "mean": round(total_characters / total, 2) if total else None,
         },
         "language_script_signals": {
             "latin_letter_count": latin_letters, "cyrillic_letter_count": cyrillic_letters,
@@ -181,7 +208,8 @@ def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
         },
         "duplicates": {
             "exact_normalized_duplicates_after_first_occurrence": duplicate_count,
-            "unique_normalized_texts": len(seen_hashes),
+            "unique_normalized_texts": unique_count,
+            "method": "disk-backed SQLite index of SHA-256 hashes after NFKC/casefold/strip normalization",
         },
         "privacy_screening": {
             "records_with_email_pattern": pii_email_count, "records_with_phone_pattern": pii_phone_count,
@@ -189,7 +217,7 @@ def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
         },
         "sample": {
             "requested_size": sample_size, "written_size": len(selected), "seed": seed,
-            "method": "deterministic round-robin across source, length, and dialogue-signal strata",
+            "method": "deterministic round-robin across source, length, and dialogue-signal strata; bounded heap per stratum",
             "review_status": "pending_manual_review",
         },
         "training_eligibility": False,
@@ -202,10 +230,10 @@ def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
     }
     report_path.parent.mkdir(parents=True, exist_ok=True)
     sample_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
     with sample_path.open("w", encoding="utf-8") as output:
         for record in selected:
-            output.write(json.dumps(record, ensure_ascii=False) + "\n")
+            output.write(json.dumps(record, ensure_ascii=False) + "\\n")
     return report
 
 
