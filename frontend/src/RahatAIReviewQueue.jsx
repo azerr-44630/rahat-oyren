@@ -62,7 +62,7 @@ export default function RahatAIReviewQueue({ organizationId, notify }) {
           body: { outcome, resolution_note: resolutionNote },
         },
       );
-      notify('Müəllim yoxlaması qeydə alındı. Bu nəticə avtomatik təlim məlumatına çevrilmir.', 'success');
+      notify('Müəllim yoxlaması qeydə alındı. Bu nəticə avtomatik təlim məlumatına çevrilmir.', 'ok');
       await loadCases();
     } catch (error) {
       notify(error.message || 'Yoxlamanı tamamlamaq mümkün olmadı.', 'error');
