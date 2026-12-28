@@ -230,10 +230,10 @@ def audit_jsonl(input_path: Path, report_path: Path, sample_path: Path,
     }
     report_path.parent.mkdir(parents=True, exist_ok=True)
     sample_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with sample_path.open("w", encoding="utf-8") as output:
         for record in selected:
-            output.write(json.dumps(record, ensure_ascii=False) + "\\n")
+            output.write(json.dumps(record, ensure_ascii=False) + "\n")
     return report
 
 
