@@ -22,6 +22,7 @@ def _record(record_id, split, prompt, target):
         target=target,
         source_id=f"source-{record_id}",
         topic_id="multiplication",
+        language="az",
         lesson_id=f"lesson-{split}",
         group_id=f"group-{split}",
         split=split,
@@ -40,6 +41,16 @@ def _record(record_id, split, prompt, target):
         authorship_note="Original synthetic test prompt and answer; not production training data.",
         reviewed_by="test-rights-reviewer",
         reviewed_at="2026-12-27T12:05:00+04:00",
+        curriculum_ref={
+            "grade_level": 4,
+            "subject_code": "az-math",
+            "standard_code": "4-1.3.1",
+            "source_reference": "https://www.arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf",
+            "source_revision": "ARTI-2024-02-22",
+            "status": "verified",
+            "reviewed_by": "test-curriculum-reviewer",
+            "reviewed_at": "2026-12-27T12:10:00+04:00",
+        },
     )
 
 
@@ -120,6 +131,9 @@ def test_small_verified_corpus_runs_through_train_rag_probability_and_route(
         topic_id="multiplication",
         message="2 × 3 neçə edir?",
         recent_messages=[],
+        grade_level=4,
+        subject_code="az-math",
+        language="az",
         fallback_generator=lambda **kwargs: fallback_calls.append(kwargs) or "Fallback",
     )
 
