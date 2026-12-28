@@ -274,6 +274,7 @@ def _consume_topic_action_signals(db: Session, user: User, topic_id: str) -> Non
     db.query(RahatAILearningEvent).filter(
         RahatAILearningEvent.learner_id == user.id,
         RahatAILearningEvent.topic_id == topic_id,
+        RahatAILearningEvent.source == "learner_action",
         RahatAILearningEvent.event_type.in_(
             ("asked_for_reexplanation", "requested_simpler_example", "learner_requested_break")
         ),
