@@ -509,7 +509,6 @@ class RahatAIReviewCaseRead(BaseModel):
 
     id: uuid.UUID
     request_id: uuid.UUID
-    learner_id: uuid.UUID
     organization_id: uuid.UUID
     topic_id: str
     question_text: str
