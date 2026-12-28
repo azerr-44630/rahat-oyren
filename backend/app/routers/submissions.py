@@ -3,6 +3,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import and_, case, distinct, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit_log
@@ -618,6 +619,17 @@ def create_recall_review(
     if snapshot is None or snapshot.assignment_id != assignment.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sual tapılmadı")
 
+    existing_review = db.scalar(
+        select(RecallReview.id).where(
+            RecallReview.evidence_attempt_id == evidence.id
+        )
+    )
+    if existing_review is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu cavab sübutu artıq təkrar planında istifadə olunub",
+        )
+
     previous = db.scalar(
         select(RecallReview)
         .where(
@@ -656,7 +668,15 @@ def create_recall_review(
         expires_at=reviewed_at + timedelta(days=RECALL_RETENTION_DAYS),
     )
     db.add(review)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        # The unique evidence constraint also protects concurrent duplicate requests.
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu cavab sübutu artıq təkrar planında istifadə olunub",
+        )
     record_audit_log(
         db,
         actor_id=current_user.id,
