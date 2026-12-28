@@ -114,3 +114,18 @@ def test_new_humor_opt_in_replaces_previous_opt_out_in_memory():
 def test_azerbaijani_uppercase_i_variants_are_normalized_by_safety_guard():
     assert not check_message("MƏNİMLƏ DANIŞMASAN KƏDƏRLƏNƏRƏM.").allowed
     assert not check_message("BU ÇOX ASANDIR, BUNU NECƏ BİLMİRSƏN?").allowed
+
+
+def test_new_topic_does_not_claim_previous_lesson_continuity():
+    plan = build_daily_plan(LearningMemory(learner_id="learner-1"), "new-topic")
+    assert "sıfırdan başlayaq" in plan.opening_message
+    assert "Keçdiyimiz yerdən davam" not in plan.opening_message
+
+
+def test_existing_topic_keeps_continue_opening():
+    memory = LearningMemory(
+        learner_id="learner-1",
+        topics=(TopicProgress("fractions", LearningStatus.INTRODUCED),),
+    )
+    plan = build_daily_plan(memory, "fractions")
+    assert "Keçdiyimiz yerdən davam" in plan.opening_message
