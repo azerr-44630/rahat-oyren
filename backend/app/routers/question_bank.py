@@ -86,7 +86,7 @@ def list_question_bank_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[QuestionBankItem]:
-    roles = require_org_role(
+    require_org_role(
         organization_id,
         ("director", "deputy", "teacher"),
         current_user,
