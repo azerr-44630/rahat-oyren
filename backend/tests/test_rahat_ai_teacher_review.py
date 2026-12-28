@@ -133,6 +133,7 @@ def test_explicit_teacher_share_creates_owner_scoped_review_case(tmp_path):
         with Session(engine) as db:
             learner = _create_user(db, "share-owner@example.test", "student")
             teacher = _create_user(db, "review-teacher@example.test", "teacher")
+            other_learner = _create_user(db, "other-review-student@example.test", "student")
             organization = _create_org(db, "review-owner-school")
             _add_membership(db, learner, organization, "student")
             _add_membership(db, teacher, organization, "teacher")
@@ -176,7 +177,7 @@ def test_explicit_teacher_share_creates_owner_scoped_review_case(tmp_path):
             with pytest.raises(HTTPException) as other_learner:
                 ai_router.get_my_rahat_ai_teacher_review_case(
                     request_id=record.id,
-                    current_user=teacher,
+                    current_user=other_learner,
                     db=db,
                 )
             assert other_learner.value.status_code == 404
