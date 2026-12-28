@@ -57,7 +57,6 @@ def _require_student(user: User) -> None:
         )
 
 
-
 CHAT_SESSION_RETENTION_DAYS = 30
 CHAT_SESSION_MAX_MESSAGES = 80
 
@@ -93,16 +92,20 @@ def _append_chat_session_turn(
 ) -> None:
     current_time = now or datetime.now(timezone.utc)
     messages = list(record.messages or [])
-    messages.extend((
+    messages.extend([
         {"role": "user", "content": learner_message.strip()[:3000]},
         {"role": "assistant", "content": assistant_message.strip()[:2000]},
-    ))
+    ])
     record.messages = messages[-CHAT_SESSION_MAX_MESSAGES:]
     record.last_activity_at = current_time
     record.expires_at = current_time + timedelta(days=CHAT_SESSION_RETENTION_DAYS)
 
 
-@router.post("/chat/sessions", response_model=RahatAIChatSessionRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/chat/sessions",
+    response_model=RahatAIChatSessionRead,
+    status_code=status.HTTP_201_CREATED,
+)
 def create_rahat_ai_chat_session(
     payload: RahatAIChatSessionCreate,
     current_user: User = Depends(get_current_user),
