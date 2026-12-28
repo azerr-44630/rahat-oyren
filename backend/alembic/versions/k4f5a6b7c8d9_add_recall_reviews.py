@@ -45,7 +45,6 @@ def upgrade() -> None:
     )
     op.create_index("ix_recall_reviews_student_id", "recall_reviews", ["student_id"])
     op.create_index("ix_recall_reviews_snapshot_id", "recall_reviews", ["snapshot_id"])
-    op.create_index("ix_recall_reviews_evidence_attempt_id", "recall_reviews", ["evidence_attempt_id"])
     op.create_index("ix_recall_reviews_expires_at", "recall_reviews", ["expires_at"])
     op.create_index("ix_recall_reviews_student_due", "recall_reviews", ["student_id", "due_at"])
 
@@ -53,7 +52,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index("ix_recall_reviews_student_due", table_name="recall_reviews")
     op.drop_index("ix_recall_reviews_expires_at", table_name="recall_reviews")
-    op.drop_index("ix_recall_reviews_evidence_attempt_id", table_name="recall_reviews")
     op.drop_index("ix_recall_reviews_snapshot_id", table_name="recall_reviews")
     op.drop_index("ix_recall_reviews_student_id", table_name="recall_reviews")
     op.drop_table("recall_reviews")
