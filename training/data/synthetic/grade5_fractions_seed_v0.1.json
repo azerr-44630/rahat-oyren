@@ -142,9 +142,7 @@
       "expected": "2/3",
       "misconception": "İlk sadələşdirmədə dayanmaq",
       "teacher_strategy": "Surət və məxrəcin ortaq böləninin qalıb-qalmadığını yoxlat.",
-      "curriculum_standard_refs": [
-        "5-1.3.2"
-      ]
+      "curriculum_standard_refs": []
     },
     {
       "id": "SYN-G5-FR-010",
@@ -299,8 +297,8 @@
   ],
   "curriculum_alignment_reference": {
     "source_title": "ARTİ — Ümumi təhsil müəssisələri üçün Riyaziyyat fənni üzrə təhsil proqramı (I–XI siniflər)",
-    "source_url": "https://arti.edu.az/wp-content/uploads/2023/12/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu.pdf",
-    "source_version": "Bakı, 2023",
+    "source_url": "https://arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf",
+    "source_version": "Bakı, 2024; təsdiq əmri: 22.02.2024; hazırda I–V siniflərdə tətbiq olunur",
     "standards": {
       "5-1.3.1": "Kəsri bölmə əməli ilə əlaqələndirir; düzgün və düzgün olmayan kəsrləri və qarışıq ədədləri izah edir.",
       "5-1.3.2": "Kəsrləri və qarışıq ədədləri müqayisə edir və sıralayır.",
@@ -309,6 +307,13 @@
     },
     "review_status": "provisional_mapping_only",
     "reviewer_status": "teacher_review_pending",
-    "note": "Bu istinadlar ilkin mövzu xəritəsidir. Hər nümunənin sinif ardıcıllığı və pedaqoji uyğunluğu müəllim tərəfindən ayrıca yoxlanmalıdır; bu qeyd hüquqi təlim icazəsi yaratmır."
+    "note": "Standart kodları 2024-cü il kurikulumundan götürülüb. Bu istinadlar ilkin mövzu xəritəsidir. Hər nümunənin sinif ardıcıllığı və pedaqoji uyğunluğu müəllim tərəfindən ayrıca yoxlanmalıdır; bu qeyd hüquqi təlim icazəsi yaratmır.",
+    "mapping_notes": [
+      "5-1.3.1: kəsri bölmə əməli ilə əlaqələndirmə, düzgün/düzgün olmayan kəsr və qarışıq ədəd.",
+      "5-1.3.2: kəsr və qarışıq ədədlərin müqayisəsi/sıralanması.",
+      "5-1.3.3: natural ədədlər, kəsrlər və qarışıq ədədlər üzərində toplama/çıxma.",
+      "5-1.3.4: natural ədədlər, kəsrlər və qarışıq ədədlər üzərində vurma/bölmə.",
+      "Sadələşdirmə kimi ayrıca altstandartda açıq göstərilməyən bacarıqlar üçün istinad yalnız əlaqəli müqayisə/əməl mövzusu kimi ilkin verilib; müəllim yoxlaması tələb olunur."
+    ]
   }
 }
