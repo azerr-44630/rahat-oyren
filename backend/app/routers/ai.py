@@ -699,6 +699,7 @@ def submit_rahat_ai_feedback(
             question_text=(payload.question_text or "").strip(),
             answer_text=(payload.answer_text or "").strip(),
             learner_comment=payload.comment.strip() if payload.comment and payload.comment.strip() else None,
+            consent_at=now,
             rating=payload.rating,
             expires_at=now + timedelta(days=30),
         )
