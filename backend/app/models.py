@@ -236,7 +236,7 @@ class QuestionBankItem(Base):
 
     __tablename__ = "question_bank_items"
     __table_args__ = (
-        CheckConstraint("grade_level BETWEEN 1 AND 4", name="ck_question_bank_items_grade_level"),
+        CheckConstraint("grade_level BETWEEN 1 AND 11", name="ck_question_bank_items_grade_level"),
         CheckConstraint(
             "question_type IN ('multiple_choice', 'true_false', 'numeric', 'short_text')",
             name="ck_question_bank_items_question_type",
