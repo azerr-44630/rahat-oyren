@@ -22,7 +22,7 @@ from app.services.rahat_ai.corpus.schema import (
 from app.services.rahat_ai.corpus.validation import validate_records
 
 
-MANIFEST_VERSION = "1.0"
+MANIFEST_VERSION = "1.1"
 
 
 class CorpusExportError(ValueError):
