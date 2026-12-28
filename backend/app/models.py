@@ -253,7 +253,7 @@ class QuestionBankItem(Base):
             name="ck_question_bank_items_review_status",
         ),
         CheckConstraint(
-            "rights_status IN ('review_required', 'unknown')",
+            "rights_status IN ('review_required', 'unknown', 'verified_commercial', 'verified_noncommercial')",
             name="ck_question_bank_items_rights_status",
         ),
         Index(
@@ -288,6 +288,18 @@ class QuestionBankItem(Base):
     )
     review_status: Mapped[str] = mapped_column(
         String(32), default="draft", server_default="draft", nullable=False
+    )
+    pedagogical_reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    pedagogical_reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    rights_verified_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    rights_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
