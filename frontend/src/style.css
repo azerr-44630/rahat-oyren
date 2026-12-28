@@ -45,6 +45,10 @@ code { background: #eef2f6; padding: 2px 5px; border-radius: 4px; word-break: br
 /* Rahat AI student workspace */
 .rahat-ai-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, .9fr); gap: 14px; align-items: start; }
 .rahat-ai-main, .rahat-ai-side { min-width: 0; }
+.rahat-ai-context-selectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.rahat-ai-source-status { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: .82rem; }
+.rahat-ai-source-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
 .rahat-ai-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .rahat-ai-heading h2 { margin: 0 0 6px; }
 .rahat-ai-heading p { margin: 0; }
@@ -67,6 +71,7 @@ code { background: #eef2f6; padding: 2px 5px; border-radius: 4px; word-break: br
 .rahat-ai-memory-note p { margin: 7px 0; }
 @media (max-width: 760px) {
   .rahat-ai-layout { grid-template-columns: 1fr; }
+  .rahat-ai-context-selectors { grid-template-columns: 1fr; }
   .rahat-ai-chat { max-height: 48vh; }
   .rahat-ai-heading { flex-direction: column; }
   .rahat-ai-compose { grid-template-columns: 1fr; }
