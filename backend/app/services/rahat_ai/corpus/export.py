@@ -145,7 +145,7 @@ def _hash_file(path: Path) -> str:
 
 def _has_rights_evidence(record: CorpusRecord) -> bool:
     """Check evidence metadata completeness; this is not a legal determination."""
-    if not record.license_note or not record.reviewed_by or not record.reviewed_at:
+    if not record.license_note or not record.reviewed_by or not _aware_timestamp(record.reviewed_at or ""):
         return False
     if record.origin_type is OriginType.ORIGINAL_AUTHORED:
         return bool(record.authorship_note)
@@ -337,6 +337,10 @@ def verify_export(
             if record.review.status is not ReviewStatus.VERIFIED:
                 raise CorpusExportError(
                     f"{record.record_id}: ixracda verified olmayan qeyd tapıldı"
+                )
+            if record.source_rights_status is not SourceRightsStatus.VERIFIED or not _has_rights_evidence(record):
+                raise CorpusExportError(
+                    f"{record.record_id}: ixracda hüquq statusu/sübutu uyğun deyil"
                 )
             summary["count"] += 1
             summary["licenses"].add(_license_ref(record))
