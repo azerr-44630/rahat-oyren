@@ -216,6 +216,8 @@ def review_question_rights(
             detail="Arxivləşdirilmiş sualın hüquq statusu dəyişdirilə bilməz",
         )
 
+    if payload.source_reference is not None:
+        item.source_reference = payload.source_reference.strip()
     license_reference = (
         payload.license_reference.strip()
         if payload.license_reference is not None
