@@ -447,7 +447,10 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
 
         assert purge_expired_recall_reviews_with_factory(
             client.app.state.session_factory
-        ) == 3
+        ) == 1
+        with client.app.state.session_factory() as db:
+            # The root's self-FK cascade removes both follow-up events.
+            assert db.query(RecallReview).count() == 1
 
         deleted_recall = client.delete(
             "/api/v1/students/me/recall",
