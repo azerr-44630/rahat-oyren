@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Mapping
 
-CORPUS_SCHEMA_VERSION = '1.0'
+CORPUS_SCHEMA_VERSION = '1.1'
 NORMALIZATION_CONTRACT_VERSION = '1'
 ALLOWED_SPLITS = ('train', 'validation', 'test')
 
