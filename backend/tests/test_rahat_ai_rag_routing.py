@@ -425,3 +425,34 @@ def test_initial_greeting_alone_does_not_force_provider_multi_turn_route():
 
     assert result.route == "fallback"
     assert result.fallback_reason == "answer_validator_not_calibrated"
+
+
+def test_provider_fallback_uses_verified_rag_evidence_when_local_model_is_disabled(tmp_path):
+    dataset = _export(tmp_path)
+    captured = {}
+
+    def fallback_generator(**kwargs):
+        captured.update(kwargs)
+        return "Məxrəclər eynidirsə surətləri toplayırıq."
+
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(
+            rahat_ai_local_enabled=False,
+            rahat_ai_verified_corpus_path=str(dataset),
+            rahat_ai_local_top_k=3,
+        ),
+        memory=SimpleNamespace(),
+        plan=SimpleNamespace(),
+        topic_id="fractions",
+        message="Kəsrləri necə toplayırıq?",
+        recent_messages=[],
+        subject_code="az-math",
+        language="az",
+        fallback_generator=fallback_generator,
+    )
+
+    assert result.route == "fallback"
+    assert result.sources
+    assert result.evidence_ids == tuple(item.record_id for item in result.sources)
+    assert captured["retrieved_evidence"] == list(result.sources)
+    assert any(item.record_id.startswith("frac-") for item in result.sources)
