@@ -102,6 +102,23 @@ def test_verified_curriculum_ref_requires_independent_review_metadata():
     assert "incomplete_curriculum_ref" in {issue.code for issue in report.issues}
 
 
+
+def test_verified_curriculum_ref_requires_grade_level():
+    records = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={
+            "subject_code": "az-math",
+            "standard_code": "5-1.3.3",
+            "source_reference": "https://arti.edu.az/official-curriculum.pdf",
+            "source_revision": "ARTI-2024-02-22",
+            "status": "verified",
+            "reviewed_by": "curriculum-reviewer",
+            "reviewed_at": "2026-12-27T12:10:00+04:00",
+        })
+    ))))
+    report = validate_records(records)
+    assert "incomplete_curriculum_ref" in {issue.code for issue in report.issues}
+
+
 def test_teacher_confidence_is_metadata_not_evidence():
     assert teacher_self_confidence({'teacher_self_confidence': 0.82}) == 0.82
     assert teacher_self_confidence({}) is None
