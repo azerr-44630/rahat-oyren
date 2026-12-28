@@ -266,10 +266,15 @@ def _load_topic_signals(db: Session, user: User, topic_id: str) -> list[Learning
 
 
 def _consume_topic_action_signals(db: Session, user: User, topic_id: str) -> None:
-    """Treat learner action signals as one-turn instructions, not permanent state."""
+    """Consume only fresh, one-turn teaching requests; retain the learning history."""
     db.query(RahatAILearningEvent).filter(
         RahatAILearningEvent.learner_id == user.id,
         RahatAILearningEvent.topic_id == topic_id,
+        RahatAILearningEvent.event_type.in_(
+            ("asked_for_reexplanation", "requested_simpler_example", "learner_requested_break")
+        ),
+        RahatAILearningEvent.created_at
+        >= datetime.now(timezone.utc) - timedelta(minutes=2),
     ).delete(synchronize_session=False)
 
 
