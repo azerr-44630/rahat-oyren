@@ -17,7 +17,13 @@ from app.deps import (
 )
 from app.models import ClassMember, Classroom, OrganizationMembership, User
 from app.rate_limit import consume_rate_limit
-from app.schemas import ClassCreate, ClassGradeUpdate, ClassJoinByCode, ClassMemberAdd, ClassRead
+from app.schemas import (
+    ClassCreate,
+    ClassGradeUpdate,
+    ClassJoinByCode,
+    ClassMemberAdd,
+    ClassRead,
+)
 
 router = APIRouter(prefix="/api/v1/classes", tags=["classes"])
 
