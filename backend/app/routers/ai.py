@@ -1,5 +1,6 @@
 """Authenticated student-facing Rahat AI endpoints."""
 from datetime import datetime, timedelta, timezone
+import hmac
 import logging
 import uuid
 
@@ -8,13 +9,16 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from app.deps import get_current_user, get_db, require_admin
+from app.audit import record_audit_log
+from app.deps import get_current_user, get_db, require_admin, require_org_role
 from app.models import (
     RahatAILearningEvent,
     RahatAILearningMemory,
     RahatAIChatSession,
     RahatAIQualityRecord,
+    RahatAIReviewCase,
     RahatAIUsageCounter,
+    OrganizationMembership,
     User,
 )
 from app.schemas import (
@@ -24,6 +28,8 @@ from app.schemas import (
     RahatAIChatSessionRead,
     RahatAIFeedbackRequest,
     RahatAIFeedbackResponse,
+    RahatAIReviewCaseRead,
+    RahatAIReviewResolution,
     RahatAISourceRead,
     RahatAILearningSignalCreate,
     RahatAIMemoryUpdate,
@@ -610,10 +616,11 @@ def chat_with_rahat_ai(
 @router.post("/chat/feedback", response_model=RahatAIFeedbackResponse)
 def submit_rahat_ai_feedback(
     payload: RahatAIFeedbackRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Place learner feedback in pending_review; never send it directly to training."""
+    """Record learner feedback; share Q/A with a teacher only after explicit consent."""
     _require_student(current_user)
     record = db.scalar(
         select(RahatAIQualityRecord)
@@ -630,28 +637,232 @@ def submit_rahat_ai_feedback(
         code in {"route_local", "route_fallback"} for code in codes
     ):
         raise HTTPException(status_code=409, detail="Bu cavab üçün rəy qəbul edilmir")
-    if "feedback_pending_review" in codes:
+    if "feedback_recorded" in codes or "feedback_pending_review" in codes:
         raise HTTPException(status_code=409, detail="Bu cavab üçün rəy artıq göndərilib")
 
+    review_case = None
+    now = datetime.now(timezone.utc)
+    if payload.share_with_teacher:
+        settings = request.app.state.settings
+        hmac_key = getattr(settings, "jwt_secret_key", None)
+        if not hmac_key:
+            raise HTTPException(
+                status_code=503,
+                detail="Müəllim yoxlaması üçün təhlükəsiz təsdiq açarı konfiqurasiya edilməyib",
+            )
+        question_digest = content_hmac(hmac_key, payload.question_text or "")
+        answer_digest = content_hmac(hmac_key, payload.answer_text or "")
+        if (
+            not record.question_hmac
+            or not record.answer_hmac
+            or not question_digest
+            or not answer_digest
+            or not hmac.compare_digest(record.question_hmac, question_digest)
+            or not hmac.compare_digest(record.answer_hmac, answer_digest)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Paylaşılan sual və cavab bu AI sorğusunun orijinal məzmunu ilə uyğun gəlmir",
+            )
+
+        shared_text = "\n".join((
+            payload.question_text or "",
+            payload.answer_text or "",
+            payload.comment or "",
+        ))
+        if contains_contact_info(shared_text):
+            raise HTTPException(
+                status_code=422,
+                detail="Müəllimlə paylaşmazdan əvvəl e-poçt və telefon kimi əlaqə məlumatlarını sil",
+            )
+
+        membership_id = db.scalar(
+            select(OrganizationMembership.id).where(
+                OrganizationMembership.organization_id == payload.organization_id,
+                OrganizationMembership.user_id == current_user.id,
+                OrganizationMembership.role == "student",
+                OrganizationMembership.is_active.is_(True),
+                OrganizationMembership.ended_at.is_(None),
+            )
+        )
+        if membership_id is None:
+            raise HTTPException(
+                status_code=403,
+                detail="Bu məktəb üçün aktiv şagird üzvlüyün yoxdur",
+            )
+
+        review_case = RahatAIReviewCase(
+            request_id=record.id,
+            learner_id=current_user.id,
+            organization_id=payload.organization_id,
+            topic_id=record.topic_id or "general",
+            question_text=(payload.question_text or "").strip(),
+            answer_text=(payload.answer_text or "").strip(),
+            learner_comment=payload.comment.strip() if payload.comment and payload.comment.strip() else None,
+            rating=payload.rating,
+            expires_at=now + timedelta(days=30),
+        )
+        db.add(review_case)
+        db.flush()
+        record_audit_log(
+            db,
+            actor_id=current_user.id,
+            action="rahat_ai.review_case.create",
+            target_type="rahat_ai_review_case",
+            target_id=review_case.id,
+            organization_id=review_case.organization_id,
+            details={"request_id": str(record.id), "rating": payload.rating},
+        )
+
     codes.extend((
-        "feedback_pending_review",
+        "feedback_recorded",
         f"feedback_rating:{payload.rating}",
-        f"feedback_submitted_at:{datetime.now(timezone.utc).isoformat()}",
+        f"feedback_submitted_at:{now.isoformat()}",
     ))
     if payload.rating in {"incorrect", "unclear"}:
-        # Learner feedback disputes the current claim; it does not train or
-        # silently reject the claim until a human review is completed.
         codes.extend((
             "knowledge_status:disputed",
             "knowledge_dispute_source:learner_feedback",
+        ))
+    if review_case is not None:
+        codes.extend((
+            "feedback_shared_with_teacher",
+            "teacher_review_pending",
+            f"review_case:{review_case.id}",
         ))
     record.event_codes = codes
     db.commit()
     return RahatAIFeedbackResponse(
         request_id=payload.request_id,
         accepted=True,
-        review_status="pending_review",
+        review_status="pending_review" if review_case is not None else "recorded",
+        review_case_id=review_case.id if review_case is not None else None,
     )
+
+
+@router.delete(
+    "/chat/feedback/{request_id}/review-case",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def revoke_rahat_ai_teacher_review_share(
+    request_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Allow a learner to withdraw a pending teacher-review share."""
+    _require_student(current_user)
+    review_case = db.scalar(
+        select(RahatAIReviewCase)
+        .where(
+            RahatAIReviewCase.request_id == request_id,
+            RahatAIReviewCase.learner_id == current_user.id,
+        )
+        .with_for_update()
+    )
+    if review_case is None:
+        raise HTTPException(status_code=404, detail="Müəllim yoxlaması tapılmadı")
+    if review_case.status != "pending":
+        raise HTTPException(
+            status_code=409,
+            detail="Müəllim yoxlaması artıq tamamlanıb və geri götürülə bilməz",
+        )
+    record = db.get(RahatAIQualityRecord, request_id)
+    if record is not None:
+        codes = list(record.event_codes or [])
+        codes.append("teacher_review_share_revoked")
+        record.event_codes = codes
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="rahat_ai.review_case.revoke",
+        target_type="rahat_ai_review_case",
+        target_id=review_case.id,
+        organization_id=review_case.organization_id,
+        details={"request_id": str(request_id)},
+    )
+    db.delete(review_case)
+    db.commit()
+    return None
+
+
+@router.get("/review-queue", response_model=list[RahatAIReviewCaseRead])
+def list_rahat_ai_teacher_review_cases(
+    organization_id: uuid.UUID = Query(...),
+    case_status: str = Query(default="pending", pattern="^(pending|reviewed)$"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """List only review cases belonging to an organization the teacher may access."""
+    require_org_role(
+        organization_id,
+        ("director", "deputy", "teacher"),
+        current_user,
+        db,
+    )
+    statement = select(RahatAIReviewCase).where(
+        RahatAIReviewCase.organization_id == organization_id,
+        RahatAIReviewCase.expires_at > datetime.now(timezone.utc),
+        RahatAIReviewCase.status == case_status,
+    ).order_by(RahatAIReviewCase.created_at.desc()).limit(100)
+    return list(db.scalars(statement).all())
+
+
+@router.post(
+    "/review-queue/{case_id}/resolve",
+    response_model=RahatAIReviewCaseRead,
+)
+def resolve_rahat_ai_teacher_review_case(
+    case_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    payload: RahatAIReviewResolution,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Record a teacher's explicit review outcome without training the model."""
+    require_org_role(
+        organization_id,
+        ("director", "deputy", "teacher"),
+        current_user,
+        db,
+    )
+    review_case = db.scalar(
+        select(RahatAIReviewCase)
+        .where(
+            RahatAIReviewCase.id == case_id,
+            RahatAIReviewCase.organization_id == organization_id,
+        )
+        .with_for_update()
+    )
+    if review_case is None:
+        raise HTTPException(status_code=404, detail="Müəllim yoxlaması tapılmadı")
+    if review_case.status != "pending":
+        raise HTTPException(status_code=409, detail="Bu yoxlama artıq tamamlanıb")
+
+    review_case.status = "reviewed"
+    review_case.review_outcome = payload.outcome
+    review_case.reviewed_by = current_user.id
+    review_case.resolution_note = payload.resolution_note.strip()
+    quality_record = db.get(RahatAIQualityRecord, review_case.request_id)
+    if quality_record is not None:
+        codes = list(quality_record.event_codes or [])
+        codes.extend((
+            "teacher_reviewed",
+            f"teacher_review_outcome:{payload.outcome}",
+            f"knowledge_status:{payload.outcome}",
+        ))
+        quality_record.event_codes = codes
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="rahat_ai.review_case.resolve",
+        target_type="rahat_ai_review_case",
+        target_id=review_case.id,
+        organization_id=organization_id,
+        details={"outcome": payload.outcome},
+    )
+    db.commit()
+    db.refresh(review_case)
+    return review_case
 
 
 @router.get("/opportunities")
