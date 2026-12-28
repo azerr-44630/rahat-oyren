@@ -274,6 +274,7 @@ class QuestionBankRightsReview(BaseModel):
         "review_required",
         "unknown",
     ]
+    source_reference: str | None = Field(default=None, min_length=1, max_length=500)
     license_reference: str | None = Field(default=None, min_length=1, max_length=500)
 
 
