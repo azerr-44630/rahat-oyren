@@ -373,6 +373,22 @@ def validate_human_dialogue_records(
                 "Hər dialoq v0.1-də bir şagird və bir müəllim spikeri daşımalıdır",
                 record_ids, dialogue_id,
             ))
+        if student_refs & teacher_refs:
+            errors.append(DialogueValidationIssue(
+                "speaker_identity_collision", "Şagird və müəllim üçün eyni speaker_ref istifadə edilə bilməz",
+                record_ids, dialogue_id,
+            ))
+        for turn in turns:
+            allowed_turn_types = (
+                {"student_question", "student_attempt", "student_revision", "other"}
+                if turn.speaker_role == "student"
+                else {"teacher_hint", "teacher_explanation", "teacher_correction", "teacher_feedback", "other"}
+            )
+            if turn.turn_type not in allowed_turn_types:
+                errors.append(DialogueValidationIssue(
+                    "speaker_turn_type_mismatch", "turn_type spikerin roluna uyğun deyil",
+                    (turn.record_id,), dialogue_id,
+                ))
         indices = [turn.turn_index for turn in turns]
         if len(indices) != len(set(indices)):
             errors.append(DialogueValidationIssue(
