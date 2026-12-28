@@ -426,6 +426,12 @@ class RecallReview(Base):
     __tablename__ = "recall_reviews"
     __table_args__ = (
         UniqueConstraint("evidence_attempt_id", name="uq_recall_reviews_evidence_attempt"),
+        UniqueConstraint("previous_review_id", name="uq_recall_reviews_previous_review"),
+        CheckConstraint(
+            "(evidence_attempt_id IS NOT NULL AND previous_review_id IS NULL) OR "
+            "(evidence_attempt_id IS NULL AND previous_review_id IS NOT NULL)",
+            name="ck_recall_reviews_single_evidence_source",
+        ),
         CheckConstraint(
             "self_rating IN ('again', 'hard', 'good', 'easy')",
             name="ck_recall_reviews_self_rating",
@@ -457,8 +463,11 @@ class RecallReview(Base):
         Uuid, ForeignKey("assignment_question_snapshots.id", ondelete="CASCADE"),
         index=True, nullable=False
     )
-    evidence_attempt_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("answer_attempts.id", ondelete="CASCADE"), nullable=False
+    evidence_attempt_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("answer_attempts.id", ondelete="CASCADE"), nullable=True
+    )
+    previous_review_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("recall_reviews.id", ondelete="CASCADE"), nullable=True
     )
     self_rating: Mapped[str] = mapped_column(String(16), nullable=False)
     applied_rating: Mapped[str] = mapped_column(String(16), nullable=False)
