@@ -34,6 +34,15 @@ def _turn(*, role: str, turn_index: int, dialogue_id: str, text: str, **override
         "student_rights_ref": "rights-ledger:student-opaque-ref",
         "teacher_rights_ref": "rights-ledger:teacher-opaque-ref",
         "consent_scope_version": "rahat-dialogue-training-v0.1",
+        "consent_status": "verified",
+        "consent_verified_by": "reviewer:consent-opaque",
+        "consent_verified_at": "2026-12-28T12:00:00+04:00",
+        "rights_reviewed_by": "reviewer:rights-opaque",
+        "rights_reviewed_at": "2026-12-28T12:01:00+04:00",
+        "redaction_reviewed_by": "reviewer:redaction-opaque",
+        "redaction_reviewed_at": "2026-12-28T12:02:00+04:00",
+        "pedagogical_reviewed_by": "reviewer:pedagogy-opaque",
+        "pedagogical_reviewed_at": "2026-12-28T12:03:00+04:00",
         "redaction_status": "passed",
         "pedagogical_review_status": "approved",
         "rights_status": "verified",
@@ -76,11 +85,12 @@ def test_verified_real_dialogue_is_training_eligible():
 
 def test_hold_status_is_valid_but_never_training_eligible():
     dialogue = _valid_dialogue()
-    held = [replace(record, rights_status="hold") for record in dialogue]
+    held = [replace(record, consent_status="hold", rights_status="hold") for record in dialogue]
     report = validate_human_dialogue_records(held)
     assert report.is_valid
     assert not report.training_eligible
     assert "rights_not_verified" in {issue.code for issue in report.training_blockers}
+    assert "consent_not_verified" in {issue.code for issue in report.training_blockers}
 
 
 def test_test_and_validation_splits_are_never_training_eligible():
@@ -205,3 +215,20 @@ def test_content_hash_mismatch_is_invalid():
     first = replace(dialogue[0], content_hash="0" * 64)
     report = validate_human_dialogue_records([first, dialogue[1]])
     assert "content_hash_mismatch" in {issue.code for issue in report.errors}
+
+
+
+def test_verified_status_requires_reviewer_and_aware_timestamp():
+    record = _valid_dialogue()[0]
+    incomplete = replace(record, rights_reviewed_at=None)
+    report = validate_human_dialogue_records([incomplete, _valid_dialogue()[1]])
+    assert "incomplete_review_audit" in {issue.code for issue in report.errors}
+
+
+def test_consent_status_is_separate_from_copyright_rights():
+    dialogue = _valid_dialogue()
+    no_consent = [replace(item, consent_status="hold") for item in dialogue]
+    report = validate_human_dialogue_records(no_consent)
+    assert report.is_valid
+    assert not report.training_eligible
+    assert "consent_not_verified" in {issue.code for issue in report.training_blockers}
