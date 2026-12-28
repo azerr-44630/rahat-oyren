@@ -378,7 +378,7 @@ class TeacherInvitationAccept(BaseModel):
 
 class RahatAIMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=2000)
+    content: str = Field(min_length=1, max_length=3000)
 
 
 class RahatAIChatSessionCreate(BaseModel):
