@@ -19,6 +19,7 @@ This schema is for genuine human teacher–student dialogue only. Synthetic or A
 | `subject_code` | string | yes | Controlled subject taxonomy. |
 | `grade_band` | enum | yes | Coarse grade band only; no birth date. |
 | `topic_code` | string | no | Controlled topic taxonomy. |
+| `language` | enum | yes | `az`, `ru`, or `en`; default `az`. |
 | `learning_outcome_code` | string | no | Official curriculum reference where verified. |
 | `language` | enum | yes | `az`, `ru`, or `en`; default `az`. |
 | `turn_type` | enum | yes | `student_question`, `student_attempt`, `teacher_hint`, `teacher_explanation`, `teacher_correction`, `student_revision`, `teacher_feedback`, `other`. |
@@ -70,8 +71,8 @@ The following is a schema illustration, not a real dialogue or a consent record:
   "speaker_ref": "00000000-0000-4000-8000-000000000003",
   "text": "[redacted illustrative student question]",
   "source_kind": "in_platform_assignment",
-  "subject_code": "MATH",
-  "grade_band": "5-6",
+  "subject_code": "math",
+  "grade_band": "5-7",
   "topic_code": "FRACTIONS",
   "learning_outcome_code": null,
   "turn_type": "student_question",
@@ -97,8 +98,9 @@ The following is a schema illustration, not a real dialogue or a consent record:
   "split": "train",
   "provenance_ref": "restricted-source-ledger:opaque-reference",
   "content_hash": "19960066be1fcc6c47152c612fdaa6ecc4d00e44dbc19197abe6b979596a8f9a",
+  "language": "az",
   "schema_version": "rahat-human-dialogue-v0.1"
 }
 ```
 
-Even the illustrative record uses `rights_status: hold`; it is not training-eligible.
+This is a single-turn schema illustration, not a complete dialogue or evidence of consent. A complete v0.1 dialogue needs matching student and teacher turns. The placeholder references must never be treated as real approval evidence.
