@@ -288,8 +288,8 @@ def _build_plan(db: Session, user: User, topic_id: str):
     return record, memory, signals, plan, decision_map
 
 
-def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
-    """Atomic PostgreSQL upsert; the quota is per learner and UTC day."""
+def _consume_daily_quota(db: Session, user: User, daily_limit: int):
+    """Atomic PostgreSQL upsert; return the UTC date reserved for this request."""
     today = datetime.now(timezone.utc).date()
     statement = (
         pg_insert(RahatAIUsageCounter)
@@ -313,6 +313,29 @@ def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Gündəlik AI istifadə həddi tamamlanıb. Sabah yenidən davam edə bilərsən.",
         )
+    db.commit()
+    return today
+
+
+def _release_daily_quota(
+    db: Session,
+    user: User,
+    usage_date,
+) -> None:
+    """Refund a reserved request when the AI provider fails before answering."""
+    db.query(RahatAIUsageCounter).filter(
+        RahatAIUsageCounter.learner_id == user.id,
+        RahatAIUsageCounter.usage_date == usage_date,
+        RahatAIUsageCounter.request_count > 0,
+    ).update(
+        {RahatAIUsageCounter.request_count: RahatAIUsageCounter.request_count - 1},
+        synchronize_session=False,
+    )
+    db.query(RahatAIUsageCounter).filter(
+        RahatAIUsageCounter.learner_id == user.id,
+        RahatAIUsageCounter.usage_date == usage_date,
+        RahatAIUsageCounter.request_count <= 0,
+    ).delete(synchronize_session=False)
     db.commit()
 
 
@@ -521,7 +544,9 @@ def chat_with_rahat_ai(
     # Consume one-turn learner actions when this chat request is accepted. The
     # quota commit persists this together with the quota reservation.
     _consume_topic_action_signals(db, current_user, topic_id)
-    _consume_daily_quota(db, current_user, getattr(settings, "ai_daily_request_limit", 25))
+    quota_date = _consume_daily_quota(
+        db, current_user, getattr(settings, "ai_daily_request_limit", 25)
+    )
     if payload.session_id is not None:
         # Re-lock and refresh after the quota transaction committed. Concurrent
         # turns are serialized so one learner reply cannot overwrite another.
@@ -555,6 +580,7 @@ def chat_with_rahat_ai(
             fallback_generator=generate_tutor_answer,
         )
     except AIConfigurationError as exc:
+        _release_daily_quota(db, current_user, quota_date)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except AIContentSafetyError as exc:
         event_code = "generated_output_moderated" if exc.stage == "output" else "learner_input_moderated"
@@ -592,6 +618,7 @@ def chat_with_rahat_ai(
             fallback_reason=event_code,
         )
     except AIProviderError as exc:
+        _release_daily_quota(db, current_user, quota_date)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     answer = routed.answer
