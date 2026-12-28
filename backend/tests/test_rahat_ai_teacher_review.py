@@ -376,6 +376,19 @@ def test_teacher_can_review_and_resolve_only_cases_in_their_organization(tmp_pat
                 )
             assert admin_denied.value.status_code == 403
 
+            with pytest.raises(HTTPException) as admin_resolve_denied:
+                ai_router.resolve_rahat_ai_teacher_review_case(
+                    case_id=created.review_case_id,
+                    organization_id=organization.id,
+                    payload=RahatAIReviewResolution(
+                        outcome="refuted",
+                        resolution_note="Bu hesab platform administratoru tərəfindən yoxlanmamalıdır.",
+                    ),
+                    current_user=platform_admin,
+                    db=db,
+                )
+            assert admin_resolve_denied.value.status_code == 403
+
             resolved = ai_router.resolve_rahat_ai_teacher_review_case(
                 case_id=created.review_case_id,
                 organization_id=organization.id,
