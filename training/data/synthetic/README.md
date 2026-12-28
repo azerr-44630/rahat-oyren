@@ -28,6 +28,16 @@ This is a **draft synthetic-data seed**, not a verified training corpus.
 
 The 20 examples cover fraction parts, equivalent fractions, comparing, adding/subtracting, fractions of quantities, mixed numbers, common misconceptions, supportive correction, clarification, evidence honesty, and dialogue context. They are a starting set for review—not sufficient data to train a capable language model.
 
+## Provisional curriculum map
+
+The seed now carries per-record references to the 2023 ARTİ Grade 5 mathematics standards:
+- `5-1.3.1` — fractions as division, proper/improper fractions, mixed numbers;
+- `5-1.3.2` — comparing fractions and mixed numbers;
+- `5-1.3.3` — addition and subtraction of natural numbers, fractions, and mixed numbers;
+- `5-1.3.4` — multiplication and division of natural numbers, fractions, and mixed numbers.
+
+This is a provisional topic map only. It is not a teacher's curriculum sign-off and does not clear the source's reuse rights. Teacher review remains pending.
+
 ## Validation performed
 
 The JSON structure, record count (20), unique IDs, required fields, and the safeguards above were checked before committing. This is structural validation only; it is not a mathematics-teacher review or legal clearance.
