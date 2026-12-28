@@ -1,3 +1,5 @@
+from app.services.rahat_ai.corpus.schema import OriginType, SourceRightsStatus
+
 from app.services.rahat_ai.corpus import (
     LicenseRef,
     ReviewAudit,
@@ -29,6 +31,12 @@ def _verified(record_id, split, prompt, target):
             audit_method="human",
             audit_reference=f"audit-{record_id}",
         ),
+        origin_type=OriginType.ORIGINAL_AUTHORED,
+        source_rights_status=SourceRightsStatus.VERIFIED,
+        license_note="Synthetic test fixture authored in-repository; rights status is test-only.",
+        authorship_note="Original synthetic test prompt and answer; not production training data.",
+        reviewed_by="test-rights-reviewer",
+        reviewed_at="2026-12-27T12:05:00+04:00",
     )
 
 
