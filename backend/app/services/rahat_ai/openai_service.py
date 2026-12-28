@@ -1,6 +1,7 @@
 """OpenAI Responses API adapter with input/output moderation.
 
-Learner conversation text is held in request memory only and is not persisted locally.
+This provider adapter does not persist conversation state. The AI router may store
+turns only in an explicitly opted-in, learner-owned server-side chat session.
 """
 import logging
 from typing import Any
