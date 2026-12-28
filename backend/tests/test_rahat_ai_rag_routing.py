@@ -70,6 +70,12 @@ def _export(tmp_path):
                 topic="geometry",
             ),
             _record(
+                "geometry-train-1", "train", "geometry-train-group",
+                "Üçbucağın neçə bucağı var?",
+                "Üçbucağın üç bucağı var.",
+                topic="geometry",
+            ),
+            _record(
                 "algebra-1", "test", "algebra-group",
                 "Sadə tənlik",
                 "Bərabərliyin hər iki tərəfinə eyni əməl tətbiq olunur.",
@@ -97,9 +103,23 @@ def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_
     assert index.dataset_sha256
     # Validation/test rows remain held out from the retrieval context.
     assert index.retrieve(
-        "üçbucağın daxili bucaqlarının cəmi 180 dərəcədir",
+        "daxili bucaqlarının cəmi 180 dərəcədir",
         topic_id="geometry",
     ) == []
+    # A verified row from a different topic must never enter this lesson's evidence.
+    assert index.retrieve(
+        "kəsrləri toplayırıq",
+        topic_id="geometry",
+    ) == []
+    assert index.retrieve(
+        "üçbucağın neçə bucağı var",
+        topic_id="fractions",
+    ) == []
+    geometry_results = index.retrieve(
+        "üçbucağın neçə bucağı var",
+        topic_id="GEOMETRY",
+    )
+    assert [item.record_id for item in geometry_results] == ["geometry-train-1"]
 
 
 def test_rag_retrieval_score_is_not_exposed_as_confidence():
