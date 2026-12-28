@@ -141,7 +141,7 @@ class VerifiedRAGIndex:
             or not 1 <= grade_level <= 11
         ):
             raise ValueError("grade_level 1–11 aralığında tam ədəd olmalıdır")
-        if subject_code is not None and not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,39}", subject_code):
+        if subject_code is not None and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", subject_code):
             raise ValueError("subject_code formatı yanlışdır")
         if language is not None and language not in {"az", "ru", "en"}:
             raise ValueError("language az/ru/en olmalıdır")
