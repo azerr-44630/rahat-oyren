@@ -40,11 +40,9 @@ def build_daily_plan(memory: LearningMemory, topic_id: str,
     elif need == SupportNeed.EXTENSION:
         style = "challenge_problem"
 
-    if "learner_opted_out_of_humor" in kinds:
-        use_humor = False
-    else:
-        preference = "welcome" if "learner_welcomed_humor" in kinds else memory.humor_preference
-        use_humor = should_use_humor(preference, lesson_context_allows_humor)
+    # Humor preference is durable learner memory. Historical event rows must
+    # never override a newer preference saved by the learner.
+    use_humor = should_use_humor(memory.humor_preference, lesson_context_allows_humor)
 
     openings = {
         SupportNeed.OPTIONAL_BREAK: "İstəsən, qısa fasilə verək. Hazır olanda davam edə bilərik. 🌿",
