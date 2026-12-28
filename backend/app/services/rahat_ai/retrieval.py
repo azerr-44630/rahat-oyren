@@ -21,8 +21,13 @@ from app.services.rahat_ai.corpus import (
 _TOKEN_RE = re.compile(r"[^\w]+", flags=re.UNICODE)
 
 
-def _tokens(text: str) -> list[str]:
-    normalized = normalized_text(text).casefold()
+def _tokens(text: str, *, language: str | None = None) -> list[str]:
+    normalized = normalized_text(text)
+    if language == "az":
+        # Azerbaijani distinguishes İ/i from I/ı; apply locale-aware casing
+        # before casefold so İ does not split into a one-letter token + suffix.
+        normalized = normalized.translate(str.maketrans({"İ": "i", "I": "ı"}))
+    normalized = normalized.casefold().replace("\\u0307", "")
     return [
         token for token in _TOKEN_RE.split(normalized)
         if token and (len(token) > 1 or token.isdigit() or token in {"x", "y", "a", "b", "c"})
@@ -78,7 +83,7 @@ class VerifiedRAGIndex:
             text = " ".join(
                 part for part in (record.context, record.prompt, record.target) if part
             )
-            tokens = _tokens(text)
+            tokens = _tokens(text, language=record.language)
             if not tokens:
                 continue
             self._documents.append({
@@ -147,7 +152,7 @@ class VerifiedRAGIndex:
             raise ValueError("language az/ru/en olmalıdır")
 
         query_text = f"{topic_id or ''} {query}".strip()
-        query_terms = _tokens(query_text)
+        query_terms = _tokens(query_text, language=language)
         if not query_terms or not self._documents:
             return []
 
