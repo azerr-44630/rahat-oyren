@@ -35,7 +35,10 @@ from app.schemas import (
     RahatAIMemoryUpdate,
     RahatAIPlanRequest,
 )
-from app.services.rahat_ai.arithmetic_verifier import verify_numeric_equalities
+from app.services.rahat_ai.arithmetic_verifier import (
+    verify_numeric_equalities,
+    verify_question_answer_alignment,
+)
 from app.services.rahat_ai.behavior_spec import BEHAVIOR_SPEC_VERSION
 from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
 from app.services.rahat_ai.chat_retention import purge_expired_ai_records
@@ -622,7 +625,13 @@ def chat_with_rahat_ai(
 
     answer = routed.answer
     arithmetic_verification = verify_numeric_equalities(answer)
-    arithmetic_verification_failed = not arithmetic_verification.passed
+    question_alignment = verify_question_answer_alignment(payload.message, answer)
+    arithmetic_verification_failed = (
+        not arithmetic_verification.passed or not question_alignment.passed
+    )
+    checked_arithmetic_equations = (
+        arithmetic_verification.checked_equations + question_alignment.checked_equations
+    )
     source_claim_decision = check_unverified_authority_claims(
         answer,
         has_verified_sources=bool(routed.sources),
@@ -706,7 +715,7 @@ def chat_with_rahat_ai(
     audit_codes.append(f"answer_language:{payload.language}")
     if arithmetic_verification_failed:
         audit_codes.append(
-            f"arithmetic_verification_failed:{arithmetic_verification.checked_equations}"
+            f"arithmetic_verification_failed:{checked_arithmetic_equations}"
         )
     if source_claim_failed:
         audit_codes.extend(
