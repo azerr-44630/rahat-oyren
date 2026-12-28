@@ -232,3 +232,15 @@ def test_consent_status_is_separate_from_copyright_rights():
     assert report.is_valid
     assert not report.training_eligible
     assert "consent_not_verified" in {issue.code for issue in report.training_blockers}
+
+
+
+def test_dialogue_turns_are_contiguous_and_match_speaker_role():
+    dialogue = _valid_dialogue()
+    gap = replace(dialogue[1], turn_index=2)
+    gap_report = validate_human_dialogue_records([dialogue[0], gap])
+    assert "turn_index_not_contiguous" in {issue.code for issue in gap_report.errors}
+
+    wrong_role = replace(dialogue[1], turn_type="student_attempt")
+    role_report = validate_human_dialogue_records([dialogue[0], wrong_role])
+    assert "speaker_turn_type_mismatch" in {issue.code for issue in role_report.errors}
