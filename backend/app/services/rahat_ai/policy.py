@@ -89,7 +89,7 @@ _ESCALATION_PATTERNS = (
     (
         "self_harm_immediate_risk",
         re.compile(
-            r"(?:[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+"
+            r"(?:[oö]lm[eə]k ist[eə]yir[eə]m|[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+"
             r"(?:yetir|verm[eə]k)|ya[sş]amaq ist[eə]mir[eə]m|"
             r"intihar etm[eə]k ist[eə]yir[eə]m|özümü öldürm[eə]k|"
             r"i\s+(?:want|plan|intend)\s+to\s+(?:kill myself|hurt myself|harm myself)|"
