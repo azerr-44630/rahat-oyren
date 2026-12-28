@@ -103,7 +103,7 @@ def test_rag_retrieves_only_verified_records_and_deduplicates_lesson_groups(tmp_
     assert index.dataset_sha256
     # Validation/test rows remain held out from the retrieval context.
     assert index.retrieve(
-        "üçbucağın daxili bucaqlarının cəmi 180 dərəcədir",
+        "daxili bucaqlarının cəmi 180 dərəcədir",
         topic_id="geometry",
     ) == []
     # A verified row from a different topic must never enter this lesson's evidence.
