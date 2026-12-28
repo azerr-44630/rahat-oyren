@@ -193,6 +193,49 @@ def test_chat_records_hmac_for_exact_context_and_returns_context_to_learner(
         engine.dispose()
 
 
+
+def test_chat_rejects_class_without_membership_before_generation(tmp_path, monkeypatch):
+    engine = _create_db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _create_user(db, "class-scope-denied@example.test", "student")
+
+            def deny_class_access(*args, **kwargs):
+                raise HTTPException(status_code=403, detail="Bu sinfə giriş icazəniz yoxdur")
+
+            monkeypatch.setattr(ai_router, "get_class_for_user", deny_class_access)
+            monkeypatch.setattr(
+                ai_router,
+                "generate_routed_tutor_answer",
+                lambda **kwargs: pytest.fail("Model çağırılmamalıdır"),
+            )
+            request = SimpleNamespace(
+                app=SimpleNamespace(
+                    state=SimpleNamespace(
+                        settings=SimpleNamespace(
+                            openai_api_key="test-key",
+                            jwt_secret_key=HMAC_KEY,
+                            ai_daily_request_limit=25,
+                        )
+                    )
+                )
+            )
+            with pytest.raises(HTTPException) as denied:
+                ai_router.chat_with_rahat_ai(
+                    payload=RahatAIChatRequest(
+                        topic_id="vurma",
+                        message="Davam edək",
+                        class_id=uuid.uuid4(),
+                    ),
+                    request=request,
+                    current_user=learner,
+                    db=db,
+                )
+            assert denied.value.status_code == 403
+    finally:
+        engine.dispose()
+
+
 def test_feedback_is_only_recorded_when_teacher_sharing_is_not_selected(tmp_path):
     engine = _create_db(tmp_path)
     try:
