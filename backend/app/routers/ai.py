@@ -50,7 +50,11 @@ from app.services.rahat_ai.openai_service import (
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
-from app.services.rahat_ai.review_integrity import contains_contact_info, content_hmac
+from app.services.rahat_ai.review_integrity import (
+    contains_contact_info,
+    content_hmac,
+    serialize_context_messages,
+)
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
@@ -590,6 +594,7 @@ def chat_with_rahat_ai(
         topic_id=topic_id,
         question_hmac=content_hmac(review_hmac_key, payload.message.strip()[:3000]),
         answer_hmac=content_hmac(review_hmac_key, answer),
+        context_hmac=content_hmac(review_hmac_key, serialize_context_messages(recent_messages)),
         score=quality.score,
         event_codes=[event.value for event in quality_events] + audit_codes,
         safety_violation=quality.safety_violation,
@@ -610,6 +615,7 @@ def chat_with_rahat_ai(
         posterior=routed.posterior,
         sources=sources,
         fallback_reason=fallback_reason,
+        context_messages=recent_messages,
     )
 
 
@@ -652,13 +658,22 @@ def submit_rahat_ai_feedback(
             )
         question_digest = content_hmac(hmac_key, payload.question_text or "")
         answer_digest = content_hmac(hmac_key, payload.answer_text or "")
+        context_digest = content_hmac(
+            hmac_key,
+            serialize_context_messages(
+                [item.model_dump() for item in payload.context_messages]
+            ),
+        )
         if (
             not record.question_hmac
             or not record.answer_hmac
+            or not record.context_hmac
             or not question_digest
             or not answer_digest
+            or not context_digest
             or not hmac.compare_digest(record.question_hmac, question_digest)
             or not hmac.compare_digest(record.answer_hmac, answer_digest)
+            or not hmac.compare_digest(record.context_hmac, context_digest)
         ):
             raise HTTPException(
                 status_code=409,
@@ -698,6 +713,9 @@ def submit_rahat_ai_feedback(
             topic_id=record.topic_id or "general",
             question_text=(payload.question_text or "").strip(),
             answer_text=(payload.answer_text or "").strip(),
+            context_messages=[
+                item.model_dump() for item in payload.context_messages
+            ],
             learner_comment=payload.comment.strip() if payload.comment and payload.comment.strip() else None,
             consent_at=now,
             rating=payload.rating,
