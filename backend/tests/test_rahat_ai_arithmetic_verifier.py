@@ -54,6 +54,14 @@ def test_verifier_ignores_prose_and_symbolic_equations_it_cannot_evaluate():
     assert result.checked_equations == 0
 
 
+def test_verifier_does_not_confuse_numbered_steps_with_equations():
+    result = verify_numeric_equalities(
+        "Addım 1: 3 + 4 = 7\n2. 5 × 2 = 10"
+    )
+    assert result.passed is True
+    assert result.checked_equations == 2
+
+
 def test_verifier_does_not_execute_expression_payloads():
     result = verify_numeric_equalities(
         "__import__('os').system('echo unsafe') = 0"
