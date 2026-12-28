@@ -1378,7 +1378,7 @@ export default function App() {
       {tab === 'rahat_ai' && user.role === 'student' && (
         <RahatAITab isAwaitingSchool={organizationsLoaded && orgs.length === 0} userId={user.id} />
       )}
-      {tab === 'ai_review' && ['teacher', 'admin'].includes(user.role) && (
+      {tab === 'ai_review' && user.role === 'teacher' && (
         <RahatAIReviewQueue organizationId={activeOrgId} notify={notify} />
       )}
       {tab === 'orgs' && (
