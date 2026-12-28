@@ -155,7 +155,7 @@ class QuestionOption(BaseModel):
 
 class QuestionBankItemCreate(BaseModel):
     organization_id: uuid.UUID
-    grade_level: int = Field(ge=1, le=4)
+    grade_level: int = Field(ge=1, le=11)
     topic_code: str | None = Field(default=None, max_length=100)
     learning_outcome_code: str | None = Field(default=None, max_length=100)
     question_type: Literal["multiple_choice", "true_false", "numeric", "short_text"]

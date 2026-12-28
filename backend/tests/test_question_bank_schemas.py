@@ -88,3 +88,33 @@ def test_short_text_requires_unique_nonempty_accepted_answers():
             question_type="short_text",
             answer_key={"accepted_answers": ["beş", " BEŞ "]},
         )
+
+
+@pytest.mark.parametrize("grade_level", [1, 5, 11])
+def test_question_bank_accepts_supported_grade_levels(grade_level):
+    payload = QuestionBankItemCreate(
+        **{**BASE, "grade_level": grade_level},
+        question_type="numeric",
+        answer_key={"value": 12},
+    )
+    assert payload.grade_level == grade_level
+
+
+@pytest.mark.parametrize("grade_level", [0, 12])
+def test_question_bank_rejects_out_of_range_grade_levels(grade_level):
+    with pytest.raises(ValidationError):
+        QuestionBankItemCreate(
+            **{**BASE, "grade_level": grade_level},
+            question_type="numeric",
+            answer_key={"value": 12},
+        )
+
+
+def test_question_bank_preserves_curriculum_learning_outcome_code():
+    payload = QuestionBankItemCreate(
+        **BASE,
+        question_type="numeric",
+        learning_outcome_code="5-1.3.1",
+        answer_key={"value": 12},
+    )
+    assert payload.learning_outcome_code == "5-1.3.1"

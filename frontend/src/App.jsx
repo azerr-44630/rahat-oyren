@@ -340,6 +340,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [questionItems, setQuestionItems] = useState([]);
   const [questionGrade, setQuestionGrade] = useState('1');
   const [questionTopicCode, setQuestionTopicCode] = useState('');
+  const [questionLearningOutcomeCode, setQuestionLearningOutcomeCode] = useState('');
   const [questionType, setQuestionType] = useState('multiple_choice');
   const [questionPrompt, setQuestionPrompt] = useState('');
   const [questionOptionsText, setQuestionOptionsText] = useState('');
@@ -592,6 +593,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
           organization_id: activeOrgId,
           grade_level: Number(questionGrade),
           topic_code: questionTopicCode.trim() || null,
+          learning_outcome_code: questionLearningOutcomeCode.trim() || null,
           question_type: questionType,
           prompt: questionPrompt.trim(),
           options,
@@ -603,6 +605,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
       setQuestionItems((prev) => [created, ...prev]);
       setQuestionPrompt('');
       setQuestionTopicCode('');
+      setQuestionLearningOutcomeCode('');
       setQuestionOptionsText('');
       setQuestionAnswerText('');
       setQuestionSourceReference('');
@@ -717,11 +720,24 @@ function ClassesTab({ activeOrgId, notify, user }) {
               <option value="2">2-ci sinif</option>
               <option value="3">3-cü sinif</option>
               <option value="4">4-cü sinif</option>
+              <option value="5">5-ci sinif</option>
+              <option value="6">6-cı sinif</option>
+              <option value="7">7-ci sinif</option>
+              <option value="8">8-ci sinif</option>
+              <option value="9">9-cu sinif</option>
+              <option value="10">10-cu sinif</option>
+              <option value="11">11-ci sinif</option>
             </select>
             <input
               value={questionTopicCode}
               onChange={(e) => setQuestionTopicCode(e.target.value)}
               placeholder="Mövzu kodu (opsional)"
+              maxLength={100}
+            />
+            <input
+              value={questionLearningOutcomeCode}
+              onChange={(e) => setQuestionLearningOutcomeCode(e.target.value)}
+              placeholder="Kurikulum / təlim nəticəsi kodu (opsional)"
               maxLength={100}
             />
             <select value={questionType} onChange={(e) => {
@@ -796,7 +812,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
                 <div>
                   <strong>{item.prompt}</strong>
                   <div className="muted small">
-                    {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.question_type}
+                    {item.grade_level}-ci sinif · {item.topic_code || 'Mövzu kodu yoxdur'} · {item.learning_outcome_code || 'Təlim nəticəsi kodu yoxdur'} · {item.question_type}
                   </div>
                 </div>
                 <span className="badge">{item.review_status}</span>
