@@ -45,7 +45,14 @@ def _text_signals(text: str) -> dict[str, Any]:
     latin_count = sum(bool(LATIN_RE.fullmatch(ch)) for ch in letters)
     cyrillic_count = sum(bool(CYRILLIC_RE.fullmatch(ch)) for ch in letters)
     marker_hits = {
-        group: sorted(markers.intersection(token_set))
+        group: sorted(
+            marker for marker in markers
+            if (
+                marker in token_set
+                if " " not in marker
+                else re.search(rf"(?<!\\w){re.escape(marker)}(?!\\w)", normalized) is not None
+            )
+        )
         for group, markers in DIALOGUE_MARKERS.items()
     }
     question_count = text.count("?") + text.count("？")
