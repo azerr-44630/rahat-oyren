@@ -8,6 +8,7 @@ from app.deps import hash_password
 from app.main import create_app
 from app.models import (
     Assignment,
+    AnswerAttempt,
     AssignmentQuestionSnapshot,
     ClassMember,
     Classroom,
@@ -177,6 +178,8 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         )
         assert published.status_code == 200, published.text
 
+        snapshot_id = attached.json()[0]["id"]
+
         learner_view = client.get(
             f"/api/v1/assignments/{assignment_id}/questions",
             headers=student_headers,
@@ -190,7 +193,57 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert "rights_status" not in learner_question
         assert "review_status" not in learner_question
 
+        first_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "41"},
+        )
+        assert first_answer.status_code == 201, first_answer.text
+        assert first_answer.json()["result_status"] == "incorrect"
+        assert first_answer.json()["attempt_number"] == 1
+        assert "submitted_answer" not in first_answer.json()
+        assert "answer_key" not in first_answer.json()
+
+        second_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "41"},
+        )
+        assert second_answer.status_code == 201, second_answer.text
+        assert second_answer.json()["result_status"] == "incorrect"
+        assert second_answer.json()["attempts_remaining"] == 1
+
+        third_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "42"},
+        )
+        assert third_answer.status_code == 201, third_answer.text
+        assert third_answer.json()["result_status"] == "correct"
+        assert third_answer.json()["attempts_remaining"] == 0
+
+        exhausted = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "42"},
+        )
+        assert exhausted.status_code == 409
+
+        oversized = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "x" * 2001},
+        )
+        assert oversized.status_code == 422
+
         with client.app.state.session_factory.begin() as db:
+            attempts = db.query(AnswerAttempt).filter_by(
+                snapshot_id=uuid.UUID(snapshot_id)
+            ).all()
+            assert [row.result_status for row in attempts] == [
+                "incorrect", "incorrect", "correct"
+            ]
+            assert [row.attempt_number for row in attempts] == [1, 2, 3]
             item = db.get(QuestionBankItem, uuid.UUID(question_id))
             item.prompt = "Mənbə sualı dəyişdirildi"
             item.answer_key = {"value": 999}
