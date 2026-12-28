@@ -250,8 +250,8 @@
       "source_url": "https://huggingface.co/datasets/az-llm/az_corpus-v1.0",
       "source_type": "annotated_language_corpus",
       "language": "az",
-      "license_claim": "Dataset description claims Public Domain; it reports 5,000 examples from books, news, and journalistic content but does not provide sufficient source-level evidence.",
-      "license_spdx": "CC0-1.0",
+      "license_claim": "Dataset description claims Public Domain, but no SPDX license or source-level rights evidence was identified; it reports 5,000 examples from books, news, and journalistic content.",
+      "license_spdx": null,
       "license_version": null,
       "license_evidence_url": "https://huggingface.co/datasets/az-llm/az_corpus-v1.0",
       "evidence_checked_at": "2026-12-28",
@@ -264,7 +264,7 @@
       "content_status": "not_ingested",
       "reported_record_count": 5000,
       "revision": "main_unpinned",
-      "notes": "Do not equate a dataset-level Public Domain label with proof that all source books, news articles, and journalistic texts are public domain. Check every source and the provenance of generated annotations."
+      "notes": "Do not equate a dataset-level Public Domain claim with CC0 or proof that all source books, news articles, and journalistic texts are public domain. Check every source and the provenance of generated annotations."
     },
     {
       "source_id": "SRC-SIBA-WIKI-CHAT-001",
