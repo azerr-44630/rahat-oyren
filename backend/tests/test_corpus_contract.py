@@ -57,6 +57,28 @@ def test_unicode_whitespace_collapse():
     assert normalized_text('sürət\t\n   =\u00a0 yol / zaman') == 'sürət = yol / zaman'
 
 
+
+def test_curriculum_ref_grade_level_is_validated():
+    valid = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={"grade_level": 5, "standard_code": "5-1.3.3"})
+    ))))
+    assert validate_records(valid).is_valid
+
+    invalid = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={"grade_level": 12, "standard_code": "12-1.3.3"})
+    ))))
+    report = validate_records(invalid)
+    assert "invalid_curriculum_grade_level" in {issue.code for issue in report.issues}
+
+    boolean_grade = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={"grade_level": True})
+    ))))
+    boolean_report = validate_records(boolean_grade)
+    assert "invalid_curriculum_grade_level" in {
+        issue.code for issue in boolean_report.issues
+    }
+
+
 def test_teacher_confidence_is_metadata_not_evidence():
     assert teacher_self_confidence({'teacher_self_confidence': 0.82}) == 0.82
     assert teacher_self_confidence({}) is None
