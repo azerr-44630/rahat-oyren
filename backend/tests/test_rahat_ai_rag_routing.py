@@ -41,7 +41,16 @@ def _record(record_id, split, group_id, prompt, target, topic="fractions", grade
             audit_reference=f"review-{record_id}",
         ),
         origin_type=OriginType.ORIGINAL_AUTHORED,
-        curriculum_ref={"grade_level": grade_level, "standard_code": "test-standard"} if grade_level is not None else None,
+        curriculum_ref={
+            "grade_level": grade_level,
+            "subject_code": "az-math",
+            "standard_code": "5-1.3.3",
+            "source_reference": "https://arti.edu.az/official-curriculum.pdf",
+            "source_revision": "ARTI-2024-02-22",
+            "status": "verified",
+            "reviewed_by": "curriculum-reviewer",
+            "reviewed_at": "2026-12-27T12:10:00+04:00",
+        } if grade_level is not None else None,
         source_rights_status=SourceRightsStatus.VERIFIED,
         license_note="Synthetic test fixture authored in-repository; rights status is test-only.",
         authorship_note="Original synthetic test prompt and answer; not production training data.",
@@ -137,7 +146,22 @@ def test_rag_retrieval_requires_matching_verified_grade_metadata():
         "Kəsr bütövün bərabər hissəsini göstərir.",
         grade_level=4,
     )
-    index = VerifiedRAGIndex([grade_five, grade_four], "a" * 64)
+    curriculum_hold = _record(
+        "fractions-grade-five-hold", "train", "grade-five-hold-group",
+        "Kəsrləri toplamaq",
+        "Surətləri toplayırıq.",
+        grade_level=5,
+    )
+    curriculum_hold = replace(
+        curriculum_hold,
+        curriculum_ref={
+            "grade_level": 5,
+            "subject_code": "az-math",
+            "standard_code": "5-1.3.3",
+            "status": "hold",
+        },
+    )
+    index = VerifiedRAGIndex([grade_five, grade_four, curriculum_hold], "a" * 64)
 
     grade_five_results = index.retrieve(
         "kəsrlərin toplanması",
