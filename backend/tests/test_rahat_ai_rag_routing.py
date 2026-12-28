@@ -44,7 +44,7 @@ def _record(record_id, split, group_id, prompt, target, topic="fractions", grade
         curriculum_ref={
             "grade_level": grade_level,
             "subject_code": "az-math",
-            "standard_code": "5-1.3.3",
+            "standard_code": "5-1.3.3" if grade_level == 5 else "4-1.3.1",
             "source_reference": "https://arti.edu.az/official-curriculum.pdf",
             "source_revision": "ARTI-2024-02-22",
             "status": "verified",
