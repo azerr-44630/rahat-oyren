@@ -340,6 +340,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [questionItems, setQuestionItems] = useState([]);
   const [questionGrade, setQuestionGrade] = useState('1');
   const [questionTopicCode, setQuestionTopicCode] = useState('');
+  const [questionLearningOutcomeCode, setQuestionLearningOutcomeCode] = useState('');
   const [questionType, setQuestionType] = useState('multiple_choice');
   const [questionPrompt, setQuestionPrompt] = useState('');
   const [questionOptionsText, setQuestionOptionsText] = useState('');
@@ -592,6 +593,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
           organization_id: activeOrgId,
           grade_level: Number(questionGrade),
           topic_code: questionTopicCode.trim() || null,
+          learning_outcome_code: questionLearningOutcomeCode.trim() || null,
           question_type: questionType,
           prompt: questionPrompt.trim(),
           options,
@@ -603,6 +605,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
       setQuestionItems((prev) => [created, ...prev]);
       setQuestionPrompt('');
       setQuestionTopicCode('');
+      setQuestionLearningOutcomeCode('');
       setQuestionOptionsText('');
       setQuestionAnswerText('');
       setQuestionSourceReference('');
@@ -729,6 +732,12 @@ function ClassesTab({ activeOrgId, notify, user }) {
               value={questionTopicCode}
               onChange={(e) => setQuestionTopicCode(e.target.value)}
               placeholder="Mövzu kodu (opsional)"
+              maxLength={100}
+            />
+            <input
+              value={questionLearningOutcomeCode}
+              onChange={(e) => setQuestionLearningOutcomeCode(e.target.value)}
+              placeholder="Kurikulum / təlim nəticəsi kodu (opsional)"
               maxLength={100}
             />
             <select value={questionType} onChange={(e) => {
