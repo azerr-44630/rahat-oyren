@@ -439,6 +439,32 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert correct_recall_answer.json()["interval_days"] == 2
         assert correct_recall_answer.json()["consecutive_successes"] == 1
 
+        teacher_recall_analytics = client.get(
+            f"/api/v1/classes/{classroom_id}/recall-analytics",
+            headers=teacher_headers,
+        )
+        assert teacher_recall_analytics.status_code == 200, teacher_recall_analytics.text
+        recall_analytics = teacher_recall_analytics.json()
+        assert recall_analytics["student_count"] == 1
+        assert recall_analytics["due_count"] == 0
+        assert recall_analytics["scheduled_count"] == 1
+        assert recall_analytics["students"][0]["student_name"] == "Şagird"
+        assert recall_analytics["students"][0]["items"][0]["prompt"] == "6 × 7 neçədir?"
+        assert recall_analytics["students"][0]["items"][0]["status"] == "scheduled"
+        assert "answer_key" not in recall_analytics["students"][0]["items"][0]
+        assert "submitted_answer" not in recall_analytics["students"][0]["items"][0]
+
+        student_recall_analytics = client.get(
+            f"/api/v1/classes/{classroom_id}/recall-analytics",
+            headers=student_headers,
+        )
+        assert student_recall_analytics.status_code == 403
+        outsider_recall_analytics = client.get(
+            f"/api/v1/classes/{classroom_id}/recall-analytics",
+            headers=outsider_headers,
+        )
+        assert outsider_recall_analytics.status_code == 403
+
         from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_with_factory
 
         with client.app.state.session_factory.begin() as db:
