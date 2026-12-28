@@ -460,6 +460,7 @@ class RahatAIChatResponse(BaseModel):
     posterior: float | None = Field(default=None, ge=0, le=1)
     sources: list[RahatAISourceRead] = Field(default_factory=list, max_length=20)
     fallback_reason: str | None = Field(default=None, max_length=100)
+    context_messages: list[RahatAIMessage] = Field(default_factory=list, max_length=8)
 
 
 class RahatAIFeedbackRequest(BaseModel):
