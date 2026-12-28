@@ -469,6 +469,7 @@ class RahatAIFeedbackRequest(BaseModel):
     organization_id: uuid.UUID | None = None
     question_text: str | None = Field(default=None, min_length=1, max_length=3000)
     answer_text: str | None = Field(default=None, min_length=1, max_length=6000)
+    context_messages: list[RahatAIMessage] = Field(default_factory=list, max_length=8)
     comment: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
@@ -477,6 +478,7 @@ class RahatAIFeedbackRequest(BaseModel):
             self.organization_id is not None
             or self.question_text is not None
             or self.answer_text is not None
+            or bool(self.context_messages)
             or self.comment is not None
         )
         if self.share_with_teacher:
@@ -512,6 +514,7 @@ class RahatAIReviewCaseRead(BaseModel):
     topic_id: str
     question_text: str
     answer_text: str
+    context_messages: list[RahatAIMessage] = Field(default_factory=list)
     learner_comment: str | None = None
     consent_at: datetime
     rating: Literal["incorrect", "unclear"]
