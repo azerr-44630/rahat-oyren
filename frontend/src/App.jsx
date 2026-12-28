@@ -694,14 +694,14 @@ function ClassesTab({ activeOrgId, notify, user }) {
             <option value="">Sinif səviyyəsi qeyd edilməyib</option>
             <option value="1">1-ci sinif</option>
             <option value="2">2-ci sinif</option>
-            <option value="3">3-ci sinif</option>
-            <option value="4">4-ci sinif</option>
+            <option value="3">3-cü sinif</option>
+            <option value="4">4-cü sinif</option>
             <option value="5">5-ci sinif</option>
-            <option value="6">6-ci sinif</option>
+            <option value="6">6-cı sinif</option>
             <option value="7">7-ci sinif</option>
             <option value="8">8-ci sinif</option>
-            <option value="9">9-ci sinif</option>
-            <option value="10">10-ci sinif</option>
+            <option value="9">9-cu sinif</option>
+            <option value="10">10-cu sinif</option>
             <option value="11">11-ci sinif</option>
           </select>
           <input
@@ -905,14 +905,14 @@ function ClassesTab({ activeOrgId, notify, user }) {
                 <option value="">Sinif səviyyəsi qeyd edilməyib</option>
                 <option value="1">1-ci sinif</option>
                 <option value="2">2-ci sinif</option>
-                <option value="3">3-ci sinif</option>
-                <option value="4">4-ci sinif</option>
+                <option value="3">3-cü sinif</option>
+                <option value="4">4-cü sinif</option>
                 <option value="5">5-ci sinif</option>
-                <option value="6">6-ci sinif</option>
+                <option value="6">6-cı sinif</option>
                 <option value="7">7-ci sinif</option>
                 <option value="8">8-ci sinif</option>
-                <option value="9">9-ci sinif</option>
-                <option value="10">10-ci sinif</option>
+                <option value="9">9-cu sinif</option>
+                <option value="10">10-cu sinif</option>
                 <option value="11">11-ci sinif</option>
               </select>
               <button type="submit" className="btn-secondary">Sinif səviyyəsini saxla</button>
