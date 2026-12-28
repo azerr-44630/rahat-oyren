@@ -30,13 +30,17 @@ The 20 examples cover fraction parts, equivalent fractions, comparing, adding/su
 
 ## Provisional curriculum map
 
-The seed now carries per-record references to the 2024 ARTİ Grade 5 mathematics standards:
-- `5-1.3.1` — fractions as division, proper/improper fractions, mixed numbers;
+Per-record references were checked against the 2024 ARTİ mathematics curriculum. The seed includes prerequisite skills from earlier grades where that is the more accurate mapping:
+- `3-1.3.1` — fraction as a part of a whole; numerator/denominator and models;
+- `3-1.3.3` — finding a fraction of a quantity;
+- `4-1.3.1` — equivalent fractions;
+- `5-1.3.1` — fraction as division and mixed-number concepts;
 - `5-1.3.2` — comparing fractions and mixed numbers;
-- `5-1.3.3` — addition and subtraction of natural numbers, fractions, and mixed numbers;
-- `5-1.3.4` — multiplication and division of natural numbers, fractions, and mixed numbers.
+- `5-1.3.3` — addition and subtraction of natural numbers, fractions, and mixed numbers.
 
-This is a provisional topic map only. It is not a teacher's curriculum sign-off and does not clear the source's reuse rights. Teacher review remains pending.
+The official `5-1.3.4` standard covers multiplication/division of natural numbers, fractions and mixed numbers, but this 20-record seed does **not** yet contain a matching example. It is recorded as not covered rather than falsely mapped. Records SYN-G5-FR-015 and 018 are pedagogical/epistemic examples with no direct curriculum code.
+
+The `follow_up_expected` field is the expected response to the follow-up question, not the answer to the initial student question. This is a provisional topic map only. It is not a teacher's curriculum sign-off and does not clear the source's reuse rights. Teacher review remains pending.
 
 ## Teacher review worksheet
 
