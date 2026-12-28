@@ -821,6 +821,13 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
     assert joined.json()["join_code"] is None
     assert joined.json()["grade_level"] == 5
 
+    student_grade_update = client.patch(
+        f"/api/v1/classes/{class_data['id']}",
+        headers=_auth_header(student_token),
+        json={"grade_level": 6},
+    )
+    assert student_grade_update.status_code == 403
+
     student_classes = client.get(
         "/api/v1/classes",
         headers=_auth_header(student_token),
