@@ -2,9 +2,7 @@
 
 ## Local inference opt-in
 
-Local inference is disabled by default. The existing OpenAI chat path remains
-the default until a verified corpus, tokenizer, checkpoint, moderation provider
-and calibrated answer validator are configured.
+Local inference is disabled by default. The existing provider-backed teaching path remains the default until a verified corpus, tokenizer, checkpoint, moderation provider, and calibrated answer validator are configured.
 
 Optional runtime dependencies:
 
@@ -12,13 +10,11 @@ Optional runtime dependencies:
 
 Environment variables:
 
-- `RAHAT_AI_LOCAL_ENABLED=false` — leave false until the complete local runtime
-  is installed and validated.
+- `RAHAT_AI_LOCAL_ENABLED=false` — leave false until the complete local runtime is installed and validated.
 - `RAHAT_AI_VERIFIED_CORPUS_PATH` — verified-only JSONL export.
 - `RAHAT_AI_TOKENIZER_PATH` — tokenizer JSON created from that exact export.
 - `RAHAT_AI_MODEL_DIR` — directory containing checkpoint and model manifest.
-- `RAHAT_AI_LOCAL_EXACT_MATCH_LR` — explicit likelihood ratio calibrated on
-  held-out, teacher-reviewed examples. There is intentionally no default.
+- `RAHAT_AI_LOCAL_EXACT_MATCH_LR` — explicit likelihood ratio calibrated on held-out, teacher-reviewed examples. There is intentionally no default.
 - `RAHAT_AI_LOCAL_SUPPORTED_THRESHOLD=0.95`
 - `RAHAT_AI_LOCAL_REFUTED_THRESHOLD=0.05`
 - `RAHAT_AI_LOCAL_PRIOR=0.5`
@@ -26,66 +22,53 @@ Environment variables:
 - `RAHAT_AI_LOCAL_TOP_K=3`
 - `RAHAT_AI_LOCAL_DEVICE=cpu` (also accepts `cuda` or `auto`).
 
-Enabling local inference requires the OpenAI API key because the current
-implementation uses the existing moderation service and provider fallback.
-Configuration validation rejects missing artifact paths or an uncalibrated
-likelihood ratio. The LR must come from a held-out calibration report; it must
-not be copied from the example values in tests.
+Enabling local inference requires the OpenAI API key because the current implementation uses the existing moderation service and provider fallback. Configuration validation rejects missing artifact paths or an uncalibrated likelihood ratio. The likelihood ratio must come from a held-out calibration report; it must not be copied from example values in tests.
 
 ## Multi-turn conversation context
 
-The chat UI sends the recent bounded dialogue with each request. The provider
-adapter now preserves both learner and tutor turns in chronological order so a
-short learner reply (for example, "12") remains connected to the tutor's prior
-question ("3 × 4 neçədir?").
+The chat request accepts up to eight recent turns. If the learner supplies an existing server-side session ID, the backend ignores browser-supplied history and reconstructs context from that learner-owned session. Without a session ID, the bounded recent turns are request-scoped input.
 
-Browser-supplied history is untrusted. It is serialized into a clearly labelled
-user-context transcript and is never replayed as a provider `assistant` role,
-so client-side content cannot impersonate trusted model output. The transcript
-is moderated before generation. The current local candidate model accepts one
-question rather than a dialogue; when prior tutor turns exist, routing uses the
-contextual provider fallback instead of generating from an isolated short reply.
+The provider adapter preserves learner and tutor turns in chronological order but serializes them as explicitly untrusted user context. Client-supplied tutor text is never replayed as a trusted provider `assistant` message, so a forged browser turn cannot impersonate the model. The transcript and current learner message are moderated before generation. The local candidate model currently accepts one question rather than a dialogue; when prior tutor and learner turns exist, routing uses the contextual provider path instead of answering from an isolated short reply.
 
-Conversation text remains request-scoped and is not persisted in the application
-database. Provider storage remains disabled with `store=False`.
+Persistent chat sessions are opt-in. The learner must explicitly confirm persistent storage before creating one. Sessions are learner-owned, bounded, and expire after 30 days of inactivity. Provider-side conversation storage remains disabled with `store=False`.
 
 ## Chat response metadata
 
-`POST /api/v1/ai/chat` now returns:
+`POST /api/v1/ai/chat` returns:
+
 - `request_id`: ID of the persisted quality/audit record;
 - `route`: `local`, `fallback`, or `blocked`;
 - `posterior`: probability-engine posterior when a local candidate was evaluated;
-- `sources`: record/source IDs, optional source reference, license and human
-  review provenance for evidence used by a locally routed answer;
-- `fallback_reason`: a machine-readable reason when local output was not used.
+- `sources`: source IDs, optional source reference, license and human-review provenance for evidence used by a locally routed answer;
+- `fallback_reason`: machine-readable reason when local output was not used;
+- `context_messages`: the bounded prior turns actually used by the backend for this answer. The client uses this exact context when the learner explicitly requests teacher review.
 
-BM25 retrieval scores remain relevance values and are not returned as
-probabilities.
+BM25 retrieval scores are relevance values and are not probabilities. A retrieval score is never accepted as answer confidence.
 
-## Feedback review queue
+## Learner feedback and teacher review
 
-`POST /api/v1/ai/chat/feedback` accepts a `request_id` and one rating:
-`correct`, `incorrect`, or `unclear`.
+`POST /api/v1/ai/chat/feedback` accepts a `request_id` and one rating: `correct`, `incorrect`, or `unclear`. The endpoint verifies that the request belongs to the authenticated learner and accepts only one feedback submission per answer.
 
-The endpoint:
-- verifies that the request belongs to the authenticated learner;
-- accepts one feedback submission per answer;
-- records `feedback_pending_review`, rating and timestamp in the existing
-  `RahatAIQualityRecord.event_codes`;
-- marks the associated knowledge claim `disputed` when the learner reports
-  `incorrect` or `unclear`; positive feedback does not automatically promote
-  a claim to verified/active;
-- rejects blocked responses and duplicate feedback.
+Private feedback stores rating and audit metadata plus keyed HMAC digests of the question, answer and bounded context. It does not store the raw dialogue text. Incorrect or unclear feedback marks the associated knowledge claim as disputed; positive feedback does not automatically promote a claim to verified or active.
 
-The feedback record is a review signal only. It is not copied into a corpus,
-does not change model weights, and cannot become training data without a
-separate human review and source/license approval. No raw learner prompt or
-model answer is stored in this feedback marker.
+For incorrect or unclear feedback, the learner may explicitly choose to share one exact question/answer/context snapshot with a selected school. Before creating a case, the API verifies the submitted snapshot against the HMACs recorded when the AI answer was generated and rejects obvious email/phone contact details. Only the selected school's active teacher, director or deputy may list and resolve its cases. Platform administrator role alone does not grant access to this queue.
+
+A shared case:
+- stores the question, answer, up to eight prior turns, optional learner comment, rating, school, consent timestamp and review result;
+- expires 30 days after consent and is included in the retention cleanup;
+- may be withdrawn by the learner while it is still pending;
+- supports teacher outcomes `confirmed`, `refuted` and `needs_correction`;
+- is an audit/review signal only and is never automatically copied into a training corpus or model weights.
+
+### Guardian-consent deployment gate
+
+Teacher sharing is disabled by default:
+
+- `RAHAT_AI_TEACHER_REVIEW_ENABLED=false`
+- `GET /api/v1/ai/teacher-review/availability` reports whether the server-side feature flag is enabled to the authenticated student UI.
+- The API rejects teacher-sharing requests while the flag is false; hiding the control in the browser is not the security boundary.
+- Do not enable the flag until legal review, a verified parent/guardian consent process for minors, and the school's sharing policy are implemented and approved. A learner's checkbox is not proof of guardian consent.
 
 ## Operational boundary
 
-This API step wires the route metadata and feedback marker. It does not claim
-that a production Rahat AI checkpoint has been trained. Real local serving must
-wait for source-cleared, teacher-reviewed Azerbaijani teaching data and a
-calibration report. Until then, local routing stays disabled and the existing
-provider fallback remains active.
+The provider-backed tutor and the small local model are separate parts of the system. The local model remains disabled until the verified corpus, tokenizer, checkpoint and held-out calibration requirements are met. Teacher review outcomes do not train the model. Any later training export must pass the independent rights, provenance, teacher-review and curriculum checks.
