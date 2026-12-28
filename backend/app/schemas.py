@@ -239,6 +239,21 @@ class QuestionBankItemCreate(BaseModel):
         return self
 
 
+class QuestionBankPedagogicalReview(BaseModel):
+    decision: Literal["approve", "reject"]
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class QuestionBankRightsReview(BaseModel):
+    rights_status: Literal[
+        "verified_commercial",
+        "verified_noncommercial",
+        "review_required",
+        "unknown",
+    ]
+    license_reference: str | None = Field(default=None, min_length=1, max_length=500)
+
+
 class QuestionBankItemRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -257,6 +272,10 @@ class QuestionBankItemRead(BaseModel):
     license_reference: str | None = None
     rights_status: str
     review_status: str
+    pedagogical_reviewed_by: uuid.UUID | None = None
+    pedagogical_reviewed_at: datetime | None = None
+    rights_verified_by: uuid.UUID | None = None
+    rights_verified_at: datetime | None = None
     created_at: datetime | None = None
 
 
