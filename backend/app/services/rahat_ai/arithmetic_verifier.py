@@ -118,7 +118,7 @@ def verify_numeric_equalities(answer: str) -> ArithmeticVerificationResult:
         )
         for match in _EQUATION_RE.finditer(line):
             prefix = line[:match.start("left")]
-            if re.search(r"\\w+\\s*[+\\-*/×÷]\\s*$", prefix, flags=re.UNICODE):
+            if re.search(r"\\w+\\s*[+*/×÷-]\\s*$", prefix, flags=re.UNICODE):
                 continue
             left_text = match.group("left").strip()
             right_text = match.group("right").strip()
