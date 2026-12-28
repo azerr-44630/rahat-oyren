@@ -46,6 +46,7 @@ def test_resend_provider_sends_auth_email_over_https(monkeypatch):
     assert captured["payload"]["to"] == ["student@example.com"]
     assert "verify_token=token-value" in captured["payload"]["text"]
     assert "verify_token=token-value" in captured["payload"]["html"]
+    assert "şəxsi şifrə yaratmaq" in captured["payload"]["text"]
 
 
 def test_resend_provider_uses_its_own_sender_fallback(monkeypatch):

@@ -77,7 +77,7 @@ def send_auth_email(kind: str, recipient: str, display_name: str, raw_token: str
         subject = "Rahat Öyrən — e-poçt ünvanını təsdiqlə"
         query = urlencode({"verify_token": raw_token})
         action = "E-poçt ünvanını təsdiqlə"
-        explanation = "Qeydiyyatı tamamlamaq üçün aşağıdakı keçiddən istifadə et."
+        explanation = "E-poçt ünvanını təsdiqləmək və hesabın üçün şəxsi şifrə yaratmaq üçün aşağıdakı keçidi aç."
     elif kind == "password_reset":
         subject = "Rahat Öyrən — şifrəni yenilə"
         query = urlencode({"reset_token": raw_token})
