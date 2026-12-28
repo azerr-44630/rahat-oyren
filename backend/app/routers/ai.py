@@ -619,6 +619,17 @@ def chat_with_rahat_ai(
     )
 
 
+@router.get("/teacher-review/availability")
+def read_rahat_ai_teacher_review_availability(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+):
+    """Expose the fail-closed deployment flag to the authenticated learner UI."""
+    _require_student(current_user)
+    settings = request.app.state.settings
+    return {"enabled": bool(getattr(settings, "rahat_ai_teacher_review_enabled", False))}
+
+
 @router.post("/chat/feedback", response_model=RahatAIFeedbackResponse)
 def submit_rahat_ai_feedback(
     payload: RahatAIFeedbackRequest,
@@ -650,6 +661,11 @@ def submit_rahat_ai_feedback(
     now = datetime.now(timezone.utc)
     if payload.share_with_teacher:
         settings = request.app.state.settings
+        if not getattr(settings, "rahat_ai_teacher_review_enabled", False):
+            raise HTTPException(
+                status_code=503,
+                detail="Müəllim yoxlamasına paylaşım valideyn/qəyyum razılığı və məktəb qaydaları təsdiqlənənədək bağlıdır",
+            )
         hmac_key = getattr(settings, "jwt_secret_key", None)
         if not hmac_key:
             raise HTTPException(
