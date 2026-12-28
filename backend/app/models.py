@@ -591,6 +591,7 @@ class RahatAIQualityRecord(Base):
     topic_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     question_hmac: Mapped[str | None] = mapped_column(String(64), nullable=True)
     answer_hmac: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    context_hmac: Mapped[str | None] = mapped_column(String(64), nullable=True)
     event_codes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     safety_violation: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false"), nullable=False
@@ -648,6 +649,7 @@ class RahatAIReviewCase(Base):
     topic_id: Mapped[str] = mapped_column(String(120), nullable=False)
     question_text: Mapped[str] = mapped_column(Text, nullable=False)
     answer_text: Mapped[str] = mapped_column(Text, nullable=False)
+    context_messages: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
     learner_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     rating: Mapped[str] = mapped_column(String(16), nullable=False)
