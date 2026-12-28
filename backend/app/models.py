@@ -649,6 +649,7 @@ class RahatAIReviewCase(Base):
     question_text: Mapped[str] = mapped_column(Text, nullable=False)
     answer_text: Mapped[str] = mapped_column(Text, nullable=False)
     learner_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     rating: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[str] = mapped_column(
         String(16), default="pending", server_default="pending", nullable=False
