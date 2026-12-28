@@ -258,7 +258,7 @@ def _load_topic_signals(db: Session, user: User, topic_id: str) -> list[Learning
             RahatAILearningEvent.learner_id == user.id,
             RahatAILearningEvent.topic_id == topic_id,
             RahatAILearningEvent.created_at
-            >= datetime.now(timezone.utc) - timedelta(minutes=2),
+            >= datetime.now(timezone.utc) - timedelta(minutes=5),
         )
         .order_by(RahatAILearningEvent.created_at.desc())
         .limit(20)
@@ -278,7 +278,7 @@ def _consume_topic_action_signals(db: Session, user: User, topic_id: str) -> Non
             ("asked_for_reexplanation", "requested_simpler_example", "learner_requested_break")
         ),
         RahatAILearningEvent.created_at
-        >= datetime.now(timezone.utc) - timedelta(minutes=2),
+        >= datetime.now(timezone.utc) - timedelta(minutes=5),
     ).delete(synchronize_session=False)
 
 
