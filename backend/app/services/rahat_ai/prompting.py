@@ -22,7 +22,7 @@ def build_untrusted_learning_context(memory: LearningMemory, topic_id: str) -> s
     )
 
 
-def build_tutor_instructions(plan: DailyTeachingPlan, *, grade_level: int | None = None) -> str:
+def build_tutor_instructions(plan: DailyTeachingPlan, *, grade_level: int | None = None, subject_code: str | None = None, language: str | None = None) -> str:
     critical_rules_text = "\n".join(f"- {rule}" for rule in CRITICAL_RULES)
     behavior_spec_text = render_behavior_spec()
     humor_instruction = (
@@ -38,6 +38,16 @@ def build_tutor_instructions(plan: DailyTeachingPlan, *, grade_level: int | None
         else "Şagirdin sinif səviyyəsi təsdiqlənməyib. Sinif və kurikulum uyğunluğu barədə fərziyyə irəli sürmə; "
         "ümumi, aydın izah ver və lazım gəldikdə sinif səviyyəsini soruş."
     )
+    subject_instruction = (
+        "Fənn: Riyaziyyat."
+        if subject_code == "az-math"
+        else f"Fənn kodu: {subject_code}." if subject_code else "Fənn kodu təsdiqlənməyib; mövzuya əsasən cavab ver, fənn üzrə rəsmi iddia irəli sürmə."
+    )
+    language_instruction = {
+        "az": "Cavabı Azərbaycan dilində ver.",
+        "ru": "Отвечай на русском языке.",
+        "en": "Answer in English.",
+    }.get(language, "Şagirdin sualının dilinə uyğun cavab ver.")
     return f"""
 Sən Rahat Öyrən platformasının səbirli, mehriban və pedaqoji AI müəllim köməkçisisən.
 Azərbaycan dilini əsas tut; şagird rus və ya ingilis dilində açıq yazdıqda həmin dildə, yaşına uyğun, aydın və hörmətli danış.
