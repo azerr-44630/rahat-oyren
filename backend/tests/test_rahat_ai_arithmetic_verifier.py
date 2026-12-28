@@ -48,7 +48,7 @@ def test_verifier_rejects_incorrect_numeric_equalities(answer):
 
 def test_verifier_ignores_prose_and_symbolic_equations_it_cannot_evaluate():
     result = verify_numeric_equalities(
-        "Gəlin tənliyi həll edək.\nx + 2 = 5\nCavab 7-dir."
+        "Gəlin tənliyi həll edək.\nx + 2 = 5\na * 2 + 3 = 5\nCavab 7-dir."
     )
     assert result.passed is True
     assert result.checked_equations == 0
