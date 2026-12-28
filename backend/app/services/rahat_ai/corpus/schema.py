@@ -18,6 +18,16 @@ class SourceType(StrEnum):
     TEACHER_LLM = 'teacher_llm'
     IMPORTED = 'imported'
 
+class OriginType(StrEnum):
+    ORIGINAL_AUTHORED = 'original_authored'
+    DERIVED_VERIFIED = 'derived_verified'
+    EXTERNAL_UNVERIFIED = 'external_unverified'
+
+class SourceRightsStatus(StrEnum):
+    VERIFIED = 'verified'
+    HOLD = 'hold'
+    EXCLUDED = 'excluded'
+
 LICENSE_VERSIONS: Mapping[str, frozenset[str | None]] = {
     'CC0-1.0': frozenset({'1.0'}),
     'CC-BY-4.0': frozenset({'4.0'}),
@@ -59,6 +69,17 @@ class CorpusRecord:
     language: str = 'az'
     context: str | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    # Fail-closed defaults keep legacy records ingestible but out of export.
+    origin_type: OriginType = OriginType.EXTERNAL_UNVERIFIED
+    curriculum_ref: Mapping[str, Any] | None = None
+    source_rights_status: SourceRightsStatus = SourceRightsStatus.HOLD
+    source_url: str | None = None
+    source_hash: str | None = None
+    license_note: str | None = None
+    rights_evidence_ref: str | None = None
+    authorship_note: str | None = None
+    reviewed_by: str | None = None
+    reviewed_at: str | None = None
 
 @dataclass(frozen=True, slots=True)
 class TokenizerOptions:
