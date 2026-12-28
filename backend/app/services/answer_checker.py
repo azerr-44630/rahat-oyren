@@ -107,10 +107,15 @@ def check_answer(
             item.get("id") for item in options
             if isinstance(item, dict) and isinstance(item.get("id"), str)
         ]
-        if len(option_ids) != len(options) or len(set(option_ids)) != len(option_ids):
+        normalized_option_ids = [option_id.strip().casefold() for option_id in option_ids]
+        if (
+            len(option_ids) != len(options)
+            or any(not option_id for option_id in option_ids)
+            or len(set(normalized_option_ids)) != len(normalized_option_ids)
+        ):
             return _result(CheckStatus.MANUAL_REVIEW, "invalid_options")
         correct_id = answer_key["option_id"]
-        if correct_id not in option_ids:
+        if correct_id.strip().casefold() not in normalized_option_ids:
             return _result(CheckStatus.MANUAL_REVIEW, "answer_key_option_missing")
         if not isinstance(submitted_answer, str):
             return _result(CheckStatus.INCORRECT, "answer_not_option_id")
