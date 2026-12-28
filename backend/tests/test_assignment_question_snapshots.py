@@ -255,6 +255,58 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert third_answer.json()["result_status"] == "correct"
         assert third_answer.json()["attempts_remaining"] == 0
 
+        history = client.get(
+            "/api/v1/students/me/learning-history",
+            headers=student_headers,
+        )
+        assert history.status_code == 200, history.text
+        assert len(history.json()) == 3
+        assert {row["result_status"] for row in history.json()} == {"incorrect", "correct"}
+        assert all(row["assignment_title"] == "Riyaziyyat yoxlaması" for row in history.json())
+        assert all("submitted_answer" not in row and "answer_key" not in row for row in history.json())
+        assert all(row["prompt"] == "6 × 7 neçədir?" for row in history.json())
+
+        outsider_history = client.get(
+            "/api/v1/students/me/learning-history",
+            headers=outsider_headers,
+        )
+        assert outsider_history.status_code == 200
+        assert outsider_history.json() == []
+
+        teacher_history = client.get(
+            "/api/v1/students/me/learning-history",
+            headers=teacher_headers,
+        )
+        assert teacher_history.status_code == 403
+
+        class_analytics = client.get(
+            f"/api/v1/classes/{classroom_id}/learning-analytics",
+            headers=teacher_headers,
+        )
+        assert class_analytics.status_code == 200, class_analytics.text
+        analytics = class_analytics.json()
+        assert analytics["student_count"] == 1
+        assert analytics["attempt_count"] == 3
+        assert analytics["correct_count"] == 1
+        assert analytics["incorrect_count"] == 2
+        assert analytics["manual_review_count"] == 0
+        assert analytics["accuracy_percent"] == 33.33
+        assert analytics["students"][0]["student_name"] == "Şagird"
+        assert analytics["students"][0]["questions_attempted"] == 1
+        assert "submitted_answer" not in analytics["students"][0]
+        assert "answer_key" not in analytics["students"][0]
+
+        student_analytics = client.get(
+            f"/api/v1/classes/{classroom_id}/learning-analytics",
+            headers=student_headers,
+        )
+        assert student_analytics.status_code == 403
+        outsider_analytics = client.get(
+            f"/api/v1/classes/{classroom_id}/learning-analytics",
+            headers=outsider_headers,
+        )
+        assert outsider_analytics.status_code == 403
+
         exhausted = client.post(
             f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
             headers=student_headers,
