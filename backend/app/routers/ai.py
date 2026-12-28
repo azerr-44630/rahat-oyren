@@ -487,6 +487,8 @@ def chat_with_rahat_ai(
             message=payload.message,
             recent_messages=recent_messages,
             grade_level=grade_level,
+            subject_code=payload.subject_code,
+            language=payload.language,
             fallback_generator=generate_tutor_answer,
         )
     except AIConfigurationError as exc:
@@ -521,6 +523,8 @@ def chat_with_rahat_ai(
             request_id=request_id,
             session_id=payload.session_id,
             grade_level=grade_level,
+            subject_code=payload.subject_code,
+            language=payload.language,
             route="blocked",
             fallback_reason=event_code,
         )
@@ -569,6 +573,8 @@ def chat_with_rahat_ai(
                 reviewed_by=item.reviewed_by,
                 reviewed_at=item.reviewed_at,
                 grade_level=item.grade_level,
+                subject_code=item.subject_code,
+                language=item.language,
                 curriculum_standard_code=item.curriculum_standard_code,
                 curriculum_source_reference=item.curriculum_source_reference,
                 retrieval_score=item.retrieval_score,
@@ -606,6 +612,9 @@ def chat_with_rahat_ai(
     audit_codes.append(f"behavior_spec:{BEHAVIOR_SPEC_VERSION}")
     if grade_level is not None:
         audit_codes.append(f"class_grade_level:{grade_level}")
+    if payload.subject_code:
+        audit_codes.append(f"subject_code:{payload.subject_code}")
+    audit_codes.append(f"answer_language:{payload.language}")
     if arithmetic_verification_failed:
         audit_codes.append(
             f"arithmetic_verification_failed:{arithmetic_verification.checked_equations}"
@@ -636,6 +645,8 @@ def chat_with_rahat_ai(
         topic_id=topic_id,
         session_id=payload.session_id,
         grade_level=grade_level,
+        subject_code=payload.subject_code,
+        language=payload.language,
         support_need=plan.support_need.value,
         explanation_style=plan.explanation_style,
         use_humor=plan.use_humor if route_name != "blocked" else False,
