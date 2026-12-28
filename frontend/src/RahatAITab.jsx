@@ -20,6 +20,14 @@ const INITIAL_MESSAGE = {
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
 };
 
+function gradeLabel(grade) {
+  const suffix = {
+    1: '-ci', 2: '-ci', 3: '-cü', 4: '-cü', 5: '-ci', 6: '-cı',
+    7: '-ci', 8: '-ci', 9: '-cu', 10: '-cu', 11: '-ci',
+  }[grade] || '-ci';
+  return `${grade}${suffix} sinif`;
+}
+
 export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [memory, setMemory] = useState(null);
   const [classes, setClasses] = useState([]);
@@ -551,7 +559,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
               <option value="">Sinif seçilməyib — ümumi izah</option>
               {classes.map((classItem) => (
                 <option key={classItem.id} value={classItem.id}>
-                  {classItem.name}{classItem.grade_level ? ` — ${classItem.grade_level}-ci sinif` : ' — sinif səviyyəsi təsdiqlənməyib'}
+                  {classItem.name}{classItem.grade_level ? ` — ${gradeLabel(classItem.grade_level)}` : ' — sinif səviyyəsi təsdiqlənməyib'}
                 </option>
               ))}
             </select>
@@ -587,7 +595,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
             <div key={index} className={'rahat-ai-message ' + (item.role === 'user' ? 'learner' : 'tutor')}>
               <span className="rahat-ai-message-label">{item.role === 'user' ? 'Sən' : 'Rahat AI'}</span>
               <p>{item.content}</p>
-              {item.role === 'assistant' && item.requestId && (
+              {item.role === 'assistant' && item.requestId && item.route !== 'blocked' && (
                 <div className="rahat-ai-source-status">
                   {item.sources && item.sources.length > 0 ? (
                     <>
@@ -595,7 +603,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
                       {item.sources.map((source) => (
                         <div key={source.record_id} className="rahat-ai-source-item">
                           <span className="muted small">
-                            {source.grade_level ? `${source.grade_level}-ci sinif` : 'Sinif səviyyəsi göstərilməyib'}
+                            {source.grade_level ? `${gradeLabel(source.grade_level)}` : 'Sinif səviyyəsi göstərilməyib'}
                             {source.curriculum_standard_code ? ` · Standart ${source.curriculum_standard_code}` : ''}
                           </span>
                           {source.curriculum_source_reference && (
