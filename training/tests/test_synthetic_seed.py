@@ -38,3 +38,16 @@ def test_grade5_fraction_seed_uses_only_declared_curriculum_standard_refs():
         refs = record["curriculum_standard_refs"]
         assert isinstance(refs, list)
         assert set(refs).issubset(allowed)
+
+
+def test_teacher_review_worksheet_covers_every_seed_record_and_starts_pending():
+    import csv
+
+    worksheet = SEED.with_name("grade5_fractions_teacher_review_v0.1.csv")
+    seed = json.loads(SEED.read_text(encoding="utf-8"))
+    with worksheet.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert {row["record_id"] for row in rows} == {record["id"] for record in seed["records"]}
+    assert len(rows) == 20
+    assert all(row["decision"] == "pending" for row in rows)
+    assert all(not row["reviewer"] and not row["reviewed_at"] for row in rows)
