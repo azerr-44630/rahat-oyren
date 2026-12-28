@@ -73,11 +73,10 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           return;
         }
         if (classStorageKey) window.localStorage.removeItem(classStorageKey);
-        const gradedClasses = classes.filter((item) => Number.isInteger(item.grade_level));
-        if (gradedClasses.length === 1) {
-          setSelectedClassId(gradedClasses[0].id);
+        if (classes.length === 1) {
+          setSelectedClassId(classes[0].id);
           if (classStorageKey) {
-            window.localStorage.setItem(classStorageKey, gradedClasses[0].id);
+            window.localStorage.setItem(classStorageKey, classes[0].id);
           }
         }
       })
@@ -560,7 +559,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
             <div key={index} className={'rahat-ai-message ' + (item.role === 'user' ? 'learner' : 'tutor')}>
               <span className="rahat-ai-message-label">{item.role === 'user' ? 'Sən' : 'Rahat AI'}</span>
               <p>{item.content}</p>
-              {item.gradeLevel && <p className="muted small">İzah səviyyəsi: {item.gradeLevel}-ci sinif</p>}
+              {item.gradeLevel && <p className="muted small">İzah səviyyəsi: {item.gradeLevel}</p>}
               {item.decisionMap && (
                 <details className="rahat-ai-decision">
                   <summary>Bu izahı niyə seçdim?</summary>
