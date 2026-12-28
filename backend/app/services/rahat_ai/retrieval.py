@@ -119,6 +119,14 @@ class VerifiedRAGIndex:
     ) -> list[RetrievedEvidence]:
         if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 20:
             raise ValueError("top_k 1–20 aralığında tam ədəd olmalıdır")
+        requested_topic = (
+            normalized_text(topic_id).casefold()
+            if topic_id is not None
+            else None
+        )
+        if topic_id is not None and not requested_topic:
+            return []
+
         query_text = f"{topic_id or ''} {query}".strip()
         query_terms = _tokens(query_text)
         if not query_terms or not self._documents:
@@ -128,6 +136,11 @@ class VerifiedRAGIndex:
         b = 0.75
         ranked: list[tuple[float, str, object]] = []
         for item in self._documents:
+            record = item["record"]
+            if requested_topic is not None:
+                record_topic = normalized_text(record.topic_id).casefold()
+                if record_topic != requested_topic:
+                    continue
             length = len(item["tokens"])
             frequencies = item["term_frequencies"]
             score = 0.0
@@ -144,7 +157,7 @@ class VerifiedRAGIndex:
                 )
                 score += inverse_frequency * frequency * (k1 + 1) / denominator
             if score > 0:
-                ranked.append((score, item["record"].record_id, item["record"]))
+                ranked.append((score, record.record_id, record))
 
         ranked.sort(key=lambda item: (-item[0], item[1]))
         results: list[RetrievedEvidence] = []
