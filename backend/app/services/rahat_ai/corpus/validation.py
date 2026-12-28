@@ -183,7 +183,7 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                     ):
                         issues.append(ValidationIssue(
                             "incomplete_curriculum_ref",
-                            "verified curriculum_ref tam standart, mənbə, versiya və müəllim audit məlumatı daşımalıdır",
+                            "verified curriculum_ref tam standart, HTTPS mənbə, versiya və müəllim audit məlumatı daşımalıdır",
                             (record.record_id,),
                         ))
 
