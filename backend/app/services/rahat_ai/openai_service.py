@@ -49,6 +49,7 @@ def _verified_evidence_context(items: list[RetrievedEvidence]) -> str:
             "target": item.target[:800],
             "context": (item.context or "")[:800],
             "source_reference": (item.source_reference or "")[:400],
+            "curriculum_source_reference": (item.curriculum_source_reference or "")[:400],
             "grade_level": item.grade_level,
             "subject_code": item.subject_code,
             "language": item.language,
