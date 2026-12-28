@@ -46,6 +46,7 @@ from app.services.rahat_ai.planner import build_daily_plan
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
+from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
 from app.services.rahat_ai.storage import domain_to_memory_record, memory_record_to_domain
 
 logger = logging.getLogger("rahat_oyren.rahat_ai")
@@ -493,6 +494,12 @@ def chat_with_rahat_ai(
     answer = routed.answer
     arithmetic_verification = verify_numeric_equalities(answer)
     arithmetic_verification_failed = not arithmetic_verification.passed
+    source_claim_decision = check_unverified_authority_claims(
+        answer,
+        has_verified_sources=bool(routed.sources),
+    )
+    source_claim_failed = not source_claim_decision.allowed
+
     if arithmetic_verification_failed:
         answer = (
             "Cavabda hesablamanı yoxlayarkən uyğunsuzluq tapdım. "
@@ -500,6 +507,15 @@ def chat_with_rahat_ai(
         )
         route_name = "blocked"
         fallback_reason = "arithmetic_verification_failed"
+        sources = []
+    elif source_claim_failed:
+        answer = (
+            "Bu cavabda rəsmi kurikulum və ya mənbəyə aid iddia var, "
+            "amma onu yoxlanmış mənbə ilə təsdiqləyə bilmirəm. "
+            "Müəllimlə rəsmi materialdan yoxlayaq."
+        )
+        route_name = "blocked"
+        fallback_reason = "unverified_authority_claim"
         sources = []
     else:
         route_name = routed.route
@@ -531,7 +547,7 @@ def chat_with_rahat_ai(
         route_name = "blocked"
         fallback_reason = "basic_safety_guard_rejected"
         sources = []
-    elif arithmetic_verification_failed:
+    elif arithmetic_verification_failed or source_claim_failed:
         quality_events = [QualityEvent.UNSUPPORTED_CLAIM]
     else:
         quality_events = [QualityEvent.RESPECTFUL_RESPONSE]
@@ -541,7 +557,7 @@ def chat_with_rahat_ai(
             quality_events.append(QualityEvent.USEFUL_ADAPTATION)
 
     if safety.allowed:
-        if not arithmetic_verification_failed:
+        if not arithmetic_verification_failed and not source_claim_failed:
             updated_memory = record_topic_discussed(memory, topic_id)
             domain_to_memory_record(updated_memory, record)
         if chat_session is not None:
@@ -552,6 +568,11 @@ def chat_with_rahat_ai(
     if arithmetic_verification_failed:
         audit_codes.append(
             f"arithmetic_verification_failed:{arithmetic_verification.checked_equations}"
+        )
+    if source_claim_failed:
+        audit_codes.extend(
+            f"source_claim_blocked:{rule_id}"
+            for rule_id in source_claim_decision.matched_rule_ids
         )
     if route_name == "blocked":
         audit_codes.append("route_blocked")
