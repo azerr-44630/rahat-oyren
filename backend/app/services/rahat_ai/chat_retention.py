@@ -11,7 +11,7 @@ def purge_expired_ai_records(
     db: Session,
     now: datetime | None = None,
 ) -> int:
-    """Delete transcripts whose inactivity deadline has passed."""
+    """Delete expired chat transcripts and learner-consented teacher review cases."""
     current_time = now or datetime.now(timezone.utc)
     deleted_sessions = db.query(RahatAIChatSession).filter(
         RahatAIChatSession.expires_at <= current_time
