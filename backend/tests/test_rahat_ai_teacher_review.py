@@ -16,7 +16,7 @@ from app.models import (
 )
 from app.routers import ai as ai_router
 from app.schemas import RahatAIFeedbackRequest, RahatAIReviewResolution
-from app.services.rahat_ai.review_integrity import content_hmac
+from app.services.rahat_ai.review_integrity import content_hmac, serialize_context_messages
 
 
 HMAC_KEY = "review-test-secret"
@@ -64,12 +64,14 @@ def _add_membership(db, user, organization, role):
     return membership
 
 
-def _create_quality_record(db, learner, question, answer):
+def _create_quality_record(db, learner, question, answer, context_messages=None):
+    context_messages = context_messages or []
     record = RahatAIQualityRecord(
         learner_id=learner.id,
         topic_id="fractions",
         question_hmac=content_hmac(HMAC_KEY, question),
         answer_hmac=content_hmac(HMAC_KEY, answer),
+        context_hmac=content_hmac(HMAC_KEY, serialize_context_messages(context_messages)),
         score=0,
         event_codes=["route_fallback"],
         safety_violation=False,
@@ -89,7 +91,7 @@ def _request():
     )
 
 
-def _share_payload(record, organization, question, answer, **kwargs):
+def _share_payload(record, organization, question, answer, context_messages=None, **kwargs):
     return RahatAIFeedbackRequest(
         request_id=record.id,
         rating="incorrect",
@@ -97,6 +99,7 @@ def _share_payload(record, organization, question, answer, **kwargs):
         organization_id=organization.id,
         question_text=question,
         answer_text=answer,
+        context_messages=context_messages or [],
         **kwargs,
     )
 
