@@ -28,4 +28,6 @@
 
 ## Deployment requirements
 
-This is a technical consent control, not a substitute for legal review or a verified parent/guardian consent process for minors. Do not treat the feature as production-ready for children until the platform's school/guardian consent policy is implemented and reviewed.
+- The feature is disabled by default with `RAHAT_AI_TEACHER_REVIEW_ENABLED=false`.
+- The API rejects teacher-sharing requests unless this server-side flag is explicitly enabled; the learner UI reads the same capability endpoint and hides the sharing control while disabled.
+- Enable the flag only after legal review and a verified parent/guardian consent process for minors, plus the school's sharing policy. A client-side checkbox is never accepted as proof of guardian consent.
