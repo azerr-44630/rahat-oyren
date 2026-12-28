@@ -170,7 +170,7 @@ export default function ActiveRecallTab() {
         {notice && <div className="banner banner-info" role="status">{notice}</div>}
         {error && <div className="banner banner-error" role="alert">{error}</div>}
         {loading && <p className="muted">Təkrar planı yüklənir…</p>}
-        {!loading && dueItems.length === 0 && scheduledItems.length === 0 && (
+        {!loading && !error && dueItems.length === 0 && scheduledItems.length === 0 && (
           <p className="muted">Hələ təkrar planında sual yoxdur. Tapşırıq suallarını cavablandırdıqdan sonra burada görünəcəklər.</p>
         )}
       </section>
