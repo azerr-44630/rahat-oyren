@@ -31,7 +31,7 @@ def build_tutor_instructions(plan: DailyTeachingPlan, *, grade_level: int | None
         else "Do not use jokes or teasing in this response."
     )
     grade_instruction = (
-        f"Şagirdin sinif səviyyəsi məktəbin sinif üzvlüyündən təsdiqlənib: {grade_level}-ci sinif. "
+        f"Şagirdin sinif səviyyəsi məktəbin sinif üzvlüyündən təsdiqlənib: {grade_level}. "
         "İzahın mürəkkəbliyini bu səviyyəyə uyğunlaşdır. Bu məlumat təkbaşına konkret kurikulum standartının "
         "təsdiqi deyil; rəsmi standart iddiası üçün uyğun yoxlanmış mənbə tələb olunur."
         if grade_level is not None
