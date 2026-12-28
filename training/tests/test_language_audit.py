@@ -26,6 +26,7 @@ def test_audit_reports_script_dialogue_duplicates_and_privacy(tmp_path):
     assert result["conversational_signals"]["records_with_simple_dialogue_signal"] >= 2
     assert result["language_script_signals"]["records_with_az_special_letters"] >= 2
     assert result["privacy_screening"]["records_with_email_pattern"] == 1
+    assert result["privacy_screening"]["records_with_phone_pattern"] == 1
     assert result["training_eligibility"] is False
     assert len(sample.read_text(encoding="utf-8").splitlines()) == 4
     assert json.loads(report.read_text(encoding="utf-8"))["audit_version"] == "rahat-ai-language-audit-v1"
