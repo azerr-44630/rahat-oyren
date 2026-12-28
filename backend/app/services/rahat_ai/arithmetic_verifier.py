@@ -12,7 +12,7 @@ import math
 import re
 
 
-_EXPRESSION = r"[-−+]?[0-9][0-9\s.,()+\-*/×÷−·xX]{0,80}"
+_EXPRESSION = r"[-−+]?[0-9][0-9\s.,()+/*×÷−·xX-]{0,80}"
 _EQUATION_RE = re.compile(
     rf"(?<![<>=])(?P<left>{_EXPRESSION})\s*=(?!=)\s*(?P<right>{_EXPRESSION})"
 )
