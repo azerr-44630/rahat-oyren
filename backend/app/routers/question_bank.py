@@ -63,6 +63,7 @@ def create_question_bank_item(
         details={
             "grade_level": item.grade_level,
             "topic_code": item.topic_code,
+            "learning_outcome_code": item.learning_outcome_code,
             "question_type": item.question_type,
             "rights_status": item.rights_status,
             "review_status": item.review_status,
