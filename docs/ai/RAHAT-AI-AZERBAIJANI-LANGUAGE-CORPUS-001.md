@@ -19,6 +19,9 @@ Build a broad Azerbaijani language foundation that covers formal prose, everyday
 | az-llm/az_academic_qa-v1.0 | 6,533 rows | CC BY 4.0 claim | rights_pending | Source texts include historical/legal/philosophical/social science content; rights and answer provenance need proof. |
 | az-llm/az_corpus-v1.0 | 5,000 examples | Public Domain claim | rights_pending | Public-domain claim is not supported by item-level evidence for books/news/journalism. |
 | SIBA Azerbaijani Wikipedia Chats | 7,422 conversations | CC BY-SA 4.0 | rights_pending | Dialogue shape is relevant, but Wikipedia-derived synthetic content and ShareAlike/model-weight implications need review. |
+| azcorpus/azcorpus_v0 | 1,876,492 documents | OpenRAIL badge; research-only stated use | excluded | The card says research only/not commercial gain and withholds source identities. Apache-2.0 applies to repository code, not automatically to the corpus. |
+| azGLOBE Balanced Corpus | ~1 million words | No reuse license identified | rights_pending | Newly announced balanced written corpus; request explicit commercial training permission. |
+| Mozilla Common Voice Azerbaijani 27.0 | 37.48 MB audio | CC0-1.0 claim | rights_pending (speech-only) | Scripted speech is not spontaneous dialogue; no speaker identification or re-hosting, per listing. |
 | Azerbaijani Wikipedia dump | 317.9 MB compressed | CC BY-SA/GFDL notices may apply | rights_pending | Article-level notices and ShareAlike compatibility with model artifacts need legal review. |
 | RFE/RL Azerbaijani News Text Corpus | 239,110 articles | CC BY-NC-SA 4.0 | excluded | Non-commercial restriction conflicts with the main-corpus policy. |
 | LocalDoc/AzTC (2024) | 51.5M rows | CC BY-NC-ND 4.0 | excluded | Non-commercial and no-derivatives restrictions. |
@@ -30,11 +33,13 @@ Dataset cards are discovery evidence, not a legal opinion. Every rights_pending 
 ## Key findings
 
 1. There is no currently verified, permissively licensed conversational Azerbaijani dataset in this review.
-2. Large general-language corpora can help with language modelling, but they do not teach the model how children actually speak or how a teacher should respond.
-3. The AzTC-full card reports a source field and approximately 4.4M rows. A preview includes ANL as a source label. That is useful provenance metadata, but it is not a source license or proof that every book/article may be adapted for model training.
-4. The merged LocalDoc pretraining README says its parent sources are AzTC-full and an OSCAR-derived web corpus; it also explicitly notes no PII removal and remaining near-duplicates. Keep both portions quarantined until source-specific checks pass.
-5. CC BY-NC, CC BY-NC-ND, and CC BY-NC-SA sources are excluded from the main corpus under the project's commercial-compatible-source policy.
-6. ShareAlike sources are not automatically treated as forbidden, but require a documented legal compatibility decision before model training or weight distribution.
+2. azcorpus_v0 is a substantial candidate by volume, but its own README says it is for research and not commercial gain; it also withholds source identities. Its repository's Apache-2.0 code license must not be mistaken for a dataset license.
+3. azGLOBE is a newly announced balanced written corpus of about one million words, but the public announcement does not establish commercial reuse permission.
+4. Large general-language corpora can help with language modelling, but they do not teach the model how children actually speak or how a teacher should respond.
+5. The AzTC-full card reports a source field and approximately 4.4M rows. A preview includes ANL as a source label. That is useful provenance metadata, but it is not a source license or proof that every book/article may be adapted for model training.
+6. The merged LocalDoc pretraining README says its parent sources are AzTC-full and an OSCAR-derived web corpus; it also explicitly notes no PII removal and remaining near-duplicates. Keep both portions quarantined until source-specific checks pass.
+7. CC BY-NC, CC BY-NC-ND, and CC BY-NC-SA sources are excluded from the main corpus under the project's commercial-compatible-source policy.
+8. ShareAlike sources are not automatically treated as forbidden, but require a documented legal compatibility decision before model training or weight distribution.
 
 ## Language coverage plan
 
