@@ -216,6 +216,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           requestId: data.request_id,
           route: data.route,
           gradeLevel: data.grade_level,
+          sources: data.sources || [],
           question: clean,
           contextMessages: data.context_messages || history,
         },
@@ -561,6 +562,28 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
               <span className="rahat-ai-message-label">{item.role === 'user' ? 'Sən' : 'Rahat AI'}</span>
               <p>{item.content}</p>
               {item.gradeLevel && <p className="muted small">İzah səviyyəsi: {item.gradeLevel}</p>}
+              {item.sources?.length > 0 && (
+                <details className="rahat-ai-sources">
+                  <summary>Yoxlanmış mənbələr ({item.sources.length})</summary>
+                  <ul>
+                    {item.sources.map((source) => (
+                      <li key={source.record_id}>
+                        <strong>{source.curriculum_standard_code || source.topic_id}</strong>
+                        <span>{source.source_id} · {source.grade_level ? `Sinif ${source.grade_level}` : 'Sinif göstərilməyib'} · {source.license_id}</span>
+                        {source.curriculum_source_reference && (
+                          <span className="muted small">Kurikulum mənbəsi: {source.curriculum_source_reference}</span>
+                        )}
+                        {source.source_reference && (
+                          <span className="muted small">Məzmun mənbəsi: {source.source_reference}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {item.route === 'fallback' && (!item.sources || item.sources.length === 0) && (
+                <p className="muted small">Bu cavab ümumi izahdır; yoxlanmış Rahat Öyrən mənbəsi ilə təsdiqlənməyib.</p>
+              )}
               {item.decisionMap && (
                 <details className="rahat-ai-decision">
                   <summary>Bu izahı niyə seçdim?</summary>
