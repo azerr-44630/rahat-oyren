@@ -244,3 +244,17 @@ def test_dialogue_turns_are_contiguous_and_match_speaker_role():
     wrong_role = replace(dialogue[1], turn_type="student_attempt")
     role_report = validate_human_dialogue_records([dialogue[0], wrong_role])
     assert "speaker_turn_type_mismatch" in {issue.code for issue in role_report.errors}
+
+
+
+def test_jsonl_reader_rejects_contact_data_even_when_shape_is_valid():
+    payload = _turn(
+        role="student",
+        turn_index=0,
+        dialogue_id=str(uuid4()),
+        text="Mənim emailim student@example.com-dur.",
+    )
+    with pytest.raises(DialogueJSONLError, match="e-poçt"):
+        list(iter_human_dialogue_jsonl(
+            BytesIO((json.dumps(payload) + "\n").encode("utf-8"))
+        ))
