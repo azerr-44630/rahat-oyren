@@ -588,6 +588,10 @@ class RahatAIQualityRecord(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     score: Mapped[int] = mapped_column(Integer, nullable=False)
+    topic_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    question_hmac: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    answer_hmac: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    context_hmac: Mapped[str | None] = mapped_column(String(64), nullable=True)
     event_codes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     safety_violation: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=text("false"), nullable=False
@@ -597,6 +601,73 @@ class RahatAIQualityRecord(Base):
     )
 
 
+
+
+class RahatAIReviewCase(Base):
+    """Learner-consented question/answer snapshot for an organization teacher review."""
+
+    __tablename__ = "rahat_ai_review_cases"
+    __table_args__ = (
+        CheckConstraint(
+            "rating IN ('incorrect', 'unclear')",
+            name="ck_rahat_ai_review_cases_rating",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'reviewed')",
+            name="ck_rahat_ai_review_cases_status",
+        ),
+        CheckConstraint(
+            "review_outcome IS NULL OR review_outcome IN ('confirmed', 'refuted', 'needs_correction')",
+            name="ck_rahat_ai_review_cases_outcome",
+        ),
+        Index(
+            "ix_rahat_ai_review_cases_org_status_created",
+            "organization_id",
+            "status",
+            "created_at",
+        ),
+        Index(
+            "ix_rahat_ai_review_cases_learner_expires",
+            "learner_id",
+            "expires_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("rahat_ai_quality_records.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+    )
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    topic_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    question_text: Mapped[str] = mapped_column(Text, nullable=False)
+    answer_text: Mapped[str] = mapped_column(Text, nullable=False)
+    context_messages: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
+    learner_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    rating: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), default="pending", server_default="pending", nullable=False
+    )
+    review_outcome: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class AuthRateLimitBucket(Base):

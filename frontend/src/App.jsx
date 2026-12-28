@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest, clearToken, downloadFile, getToken } from './api';
 import AuthView from './AuthView';
 import RahatAITab from './RahatAITab';
+import RahatAIReviewQueue from './RahatAIReviewQueue';
 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1358,6 +1359,9 @@ export default function App() {
         {user.role === 'student' && (
           <button type="button" className={tab === 'rahat_ai' ? 'tab active' : 'tab'} onClick={() => setTab('rahat_ai')}>Rahat AI</button>
         )}
+        {user.role === 'teacher' && (
+          <button type="button" className={tab === 'ai_review' ? 'tab active' : 'tab'} onClick={() => setTab('ai_review')}>AI yoxlamaları</button>
+        )}
         <button type="button" className={tab === 'orgs' ? 'tab active' : 'tab'} onClick={() => setTab('orgs')}>Təşkilatlar</button>
         <button type="button" className={tab === 'classes' ? 'tab active' : 'tab'} onClick={() => setTab('classes')}>Siniflər</button>
         <button type="button" className={tab === 'meetings' ? 'tab active' : 'tab'} onClick={() => setTab('meetings')}>İclaslar</button>
@@ -1373,6 +1377,9 @@ export default function App() {
 
       {tab === 'rahat_ai' && user.role === 'student' && (
         <RahatAITab isAwaitingSchool={organizationsLoaded && orgs.length === 0} userId={user.id} />
+      )}
+      {tab === 'ai_review' && user.role === 'teacher' && (
+        <RahatAIReviewQueue organizationId={activeOrgId} notify={notify} />
       )}
       {tab === 'orgs' && (
         <OrganizationsTab

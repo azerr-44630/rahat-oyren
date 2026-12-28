@@ -9,6 +9,12 @@ const TOPIC_STATUS_LABELS = {
   mastered: 'Mənimsənilib',
 };
 
+const REVIEW_OUTCOME_LABELS = {
+  confirmed: 'Müəllim cavabı təsdiqlədi',
+  refuted: 'Müəllim cavabı səhv saydı',
+  needs_correction: 'Müəllim düzəliş tələb etdi',
+};
+
 const INITIAL_MESSAGE = {
   role: 'assistant',
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
@@ -27,6 +33,13 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [saveConversation, setSaveConversation] = useState(false);
   const [sessionId, setSessionId] = useState('');
   const [notice, setNotice] = useState('');
+  const [feedbackDraft, setFeedbackDraft] = useState(null);
+  const [shareWithTeacher, setShareWithTeacher] = useState(false);
+  const [teacherReviewEnabled, setTeacherReviewEnabled] = useState(false);
+  const [reviewOrganizations, setReviewOrganizations] = useState([]);
+  const [reviewOrganizationId, setReviewOrganizationId] = useState('');
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const sessionStorageKey = userId ? `rahat_ai_chat_session_${userId}` : '';
 
   async function loadMemory() {
@@ -39,6 +52,12 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       setNotice(error.message || 'Öyrənmə yaddaşı yüklənmədi.');
     }
   }
+
+  useEffect(() => {
+    apiRequest('/api/v1/ai/teacher-review/availability')
+      .then((result) => setTeacherReviewEnabled(result.enabled === true))
+      .catch(() => setTeacherReviewEnabled(false));
+  }, []);
 
   useEffect(() => {
     loadMemory();
@@ -151,7 +170,15 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       });
       setMessages([
         ...nextMessages,
-        { role: 'assistant', content: data.answer, decisionMap: data.decision_map },
+        {
+          role: 'assistant',
+          content: data.answer,
+          decisionMap: data.decision_map,
+          requestId: data.request_id,
+          route: data.route,
+          question: clean,
+          contextMessages: data.context_messages || history,
+        },
       ]);
     } catch (error) {
       if (error.status === 404 && sessionId) {
@@ -161,6 +188,162 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       setNotice(error.message || 'Rahat AI hazırda cavab verə bilmir.');
     } finally {
       setSending(false);
+    }
+  }
+
+  function openFeedbackForm(item, rating) {
+    setFeedbackDraft({ item, rating });
+    setShareWithTeacher(false);
+    setReviewOrganizationId('');
+    setReviewComment('');
+  }
+
+  async function submitSimpleFeedback(item, rating) {
+    setFeedbackDraft(null);
+    setShareWithTeacher(false);
+    setSubmittingFeedback(true);
+    try {
+      const result = await apiRequest('/api/v1/ai/chat/feedback', {
+        method: 'POST',
+        body: { request_id: item.requestId, rating },
+      });
+      setMessages((items) => items.map((messageItem) => (
+        messageItem.requestId === item.requestId
+          ? { ...messageItem, feedbackStatus: result.review_status }
+          : messageItem
+      )));
+      setNotice('Rəyin qeydə alındı. Təşəkkür edirəm!');
+    } catch (error) {
+      setNotice(error.message || 'Rəyi göndərmək mümkün olmadı.');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  }
+
+  async function handleTeacherShareChange(event) {
+    const enabled = event.target.checked;
+    setShareWithTeacher(enabled);
+    if (!enabled) return;
+    if (reviewOrganizations.length > 0) {
+      if (!reviewOrganizationId) setReviewOrganizationId(reviewOrganizations[0].id);
+      return;
+    }
+
+    try {
+      const organizations = await apiRequest('/api/v1/organizations');
+      setReviewOrganizations(organizations);
+      if (organizations.length > 0) {
+        setReviewOrganizationId(organizations[0].id);
+      } else {
+        setShareWithTeacher(false);
+        setNotice('Müəllim yoxlaması üçün aktiv məktəb üzvlüyün tapılmadı.');
+      }
+    } catch (error) {
+      setShareWithTeacher(false);
+      setNotice(error.message || 'Məktəb üzvlüklərini yükləmək mümkün olmadı.');
+    }
+  }
+
+  async function submitFeedbackDraft(event) {
+    event.preventDefault();
+    if (!feedbackDraft || submittingFeedback) return;
+    const { item, rating } = feedbackDraft;
+    if (shareWithTeacher && !reviewOrganizationId) {
+      setNotice('Müəllim yoxlaması üçün məktəb seç.');
+      return;
+    }
+
+    const body = { request_id: item.requestId, rating };
+    if (shareWithTeacher) {
+      body.share_with_teacher = true;
+      body.organization_id = reviewOrganizationId;
+      body.question_text = item.question;
+      body.answer_text = item.content;
+      body.context_messages = item.contextMessages || [];
+      body.comment = reviewComment.trim() || null;
+    }
+
+    setSubmittingFeedback(true);
+    try {
+      const result = await apiRequest('/api/v1/ai/chat/feedback', {
+        method: 'POST',
+        body,
+      });
+      setMessages((items) => items.map((messageItem) => (
+        messageItem.requestId === item.requestId
+          ? {
+            ...messageItem,
+            feedbackStatus: result.review_status,
+            reviewCaseId: result.review_case_id,
+          }
+          : messageItem
+      )));
+      setFeedbackDraft(null);
+      setShareWithTeacher(false);
+      setReviewComment('');
+      setNotice(
+        result.review_status === 'pending_review'
+          ? 'Sual, cavab və əvvəlki dialoq konteksti seçdiyin məktəbin müəllim yoxlamasına göndərildi.'
+          : 'Rəyin qeydə alındı. Təşəkkür edirəm!',
+      );
+    } catch (error) {
+      setNotice(error.message || 'Rəyi göndərmək mümkün olmadı.');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  }
+
+  async function refreshTeacherReview(item) {
+    try {
+      const result = await apiRequest(
+        `/api/v1/ai/chat/feedback/${encodeURIComponent(item.requestId)}/review-case`,
+      );
+      setMessages((items) => items.map((messageItem) => (
+        messageItem.requestId === item.requestId
+          ? {
+            ...messageItem,
+            feedbackStatus: result.status,
+            reviewOutcome: result.review_outcome,
+            reviewResolutionNote: result.resolution_note,
+            reviewCaseId: result.id,
+          }
+          : messageItem
+      )));
+      setNotice(
+        result.status === 'reviewed'
+          ? 'Müəllim yoxlamasının nəticəsi yeniləndi.'
+          : 'Müəllim yoxlaması hələ gözləyir.',
+      );
+    } catch (error) {
+      if (error.status === 404) {
+        setMessages((items) => items.map((messageItem) => (
+          messageItem.requestId === item.requestId
+            ? { ...messageItem, feedbackStatus: 'recorded', reviewCaseId: null }
+            : messageItem
+        )));
+      }
+      setNotice(error.message || 'Yoxlama nəticəsini almaq mümkün olmadı.');
+    }
+  }
+
+  async function revokeTeacherShare(item) {
+    if (!item.reviewCaseId || submittingFeedback) return;
+    setSubmittingFeedback(true);
+    try {
+      await apiRequest(
+        `/api/v1/ai/chat/feedback/${encodeURIComponent(item.requestId)}/review-case`,
+        { method: 'DELETE' },
+      );
+      setMessages((items) => items.map((messageItem) => (
+        messageItem.requestId === item.requestId
+          ? { ...messageItem, feedbackStatus: 'recorded', reviewCaseId: null }
+          : messageItem
+      )));
+      setNotice('Gözləyən müəllim paylaşımını geri götürdün.');
+    } catch (error) {
+      setNotice(error.message || 'Paylaşmanı geri götürmək mümkün olmadı.');
+    } finally {
+      setSubmittingFeedback(false);
     }
   }
 
@@ -317,6 +500,83 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
                   <p>{item.decisionMap.selected_action_label}</p>
                   <p className="muted small">Növbəti addım: {item.decisionMap.next_learning_step}</p>
                 </details>
+              )}
+              {item.requestId && item.route !== 'blocked' && (
+                <div className="rahat-ai-feedback">
+                  {item.feedbackStatus ? (
+                    <div className="muted small">
+                      {item.feedbackStatus === 'pending_review' ? (
+                        <>
+                          Müəllim yoxlaması gözlənilir.
+                          <button type="button" className="btn-ghost" onClick={() => refreshTeacherReview(item)}>Nəticəni yenilə</button>
+                          {item.reviewCaseId && (
+                            <button type="button" className="btn-ghost" onClick={() => revokeTeacherShare(item)} disabled={submittingFeedback}>Paylaşmanı geri götür</button>
+                          )}
+                        </>
+                      ) : item.feedbackStatus === 'reviewed' ? (
+                        <>
+                          <strong>{REVIEW_OUTCOME_LABELS[item.reviewOutcome] || 'Müəllim yoxlamanı tamamladı'}</strong>
+                          {item.reviewResolutionNote && <p>{item.reviewResolutionNote}</p>}
+                          <button type="button" className="btn-ghost" onClick={() => refreshTeacherReview(item)}>Nəticəni yenilə</button>
+                        </>
+                      ) : 'Rəy qeydə alındı.'}
+                    </div>
+                  ) : (
+                    <>
+                      <p className="muted small">Bu cavab necə idi?</p>
+                      <div className="rahat-ai-feedback-actions">
+                        <button type="button" className="btn-secondary" disabled={submittingFeedback} onClick={() => submitSimpleFeedback(item, 'correct')}>Düzgündür</button>
+                        <button type="button" className="btn-secondary" disabled={submittingFeedback} onClick={() => openFeedbackForm(item, 'incorrect')}>Səhvdir</button>
+                        <button type="button" className="btn-secondary" disabled={submittingFeedback} onClick={() => openFeedbackForm(item, 'unclear')}>Aydın olmadı</button>
+                      </div>
+                      {feedbackDraft?.item.requestId === item.requestId && (
+                        <form className="rahat-ai-feedback-form" onSubmit={submitFeedbackDraft}>
+                          {teacherReviewEnabled ? (
+                            <label className="field">
+                              <span>
+                                <input
+                                  type="checkbox"
+                                  checked={shareWithTeacher}
+                                  onChange={handleTeacherShareChange}
+                                  disabled={submittingFeedback}
+                                />{' '}
+                                Bu sualı, cavabı və əvvəlki dialoq kontekstini müəllimimlə paylaş
+                              </span>
+                              <small className="muted">
+                                Paylaşım yalnız seçdiyin məktəbin müəllimlərinə görünür, 30 gün saxlanılır və AI təliminə daxil edilmir.
+                                Şəxsi əlaqə məlumatlarını çıxar.
+                              </small>
+                            </label>
+                          ) : (
+                            <p className="muted small">
+                              Müəllimlə paylaşım valideyn/qəyyum razılığı və məktəb qaydaları təsdiqlənənədək bağlıdır. Rəyin şəxsi qeydə alınacaq.
+                            </p>
+                          )}
+                          {shareWithTeacher && (
+                            <>
+                              <label className="field">
+                                <span>Məktəb</span>
+                                <select value={reviewOrganizationId} onChange={(event) => setReviewOrganizationId(event.target.value)} required>
+                                  {reviewOrganizations.map((organization) => (
+                                    <option key={organization.id} value={organization.id}>{organization.name}</option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label className="field">
+                                <span>Müəllimə qeyd (istəyə bağlı)</span>
+                                <textarea rows={2} maxLength={1000} value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} placeholder="Nəyi yoxlamağı xahiş edirsən?" />
+                              </label>
+                            </>
+                          )}
+                          <div className="rahat-ai-feedback-actions">
+                            <button type="submit" className="btn-primary" disabled={submittingFeedback || (shareWithTeacher && !reviewOrganizationId)}>{submittingFeedback ? 'Göndərilir…' : 'Rəyi göndər'}</button>
+                            <button type="button" className="btn-ghost" disabled={submittingFeedback} onClick={() => setFeedbackDraft(null)}>Ləğv et</button>
+                          </div>
+                        </form>
+                      )}
+                    </>
+                  )}
+                </div>
               )}
             </div>
           ))}
