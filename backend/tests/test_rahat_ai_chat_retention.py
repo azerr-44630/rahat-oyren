@@ -123,6 +123,7 @@ def test_retention_sweep_deletes_expired_teacher_review_cases(tmp_path):
                 question_text="3 × 4 neçədir?",
                 answer_text="11",
                 rating="incorrect",
+                consent_at=now - timedelta(days=1),
                 expires_at=now - timedelta(seconds=1),
             )
             db.add(review_case)
