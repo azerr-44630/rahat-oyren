@@ -111,13 +111,13 @@ def test_test_and_validation_splits_are_never_training_eligible():
     ],
 )
 def test_possible_personal_contact_data_blocks_record(text):
-    record = _valid_dialogue()[0]
+    dialogue = _valid_dialogue()
     record = replace(
-        record,
+        dialogue[0],
         text=text,
         content_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )
-    report = validate_human_dialogue_records([record, _valid_dialogue()[1]])
+    report = validate_human_dialogue_records([record, dialogue[1]])
     assert not report.is_valid
     assert "possible_personal_contact_data" in {issue.code for issue in report.errors}
 
@@ -219,9 +219,9 @@ def test_content_hash_mismatch_is_invalid():
 
 
 def test_verified_status_requires_reviewer_and_aware_timestamp():
-    record = _valid_dialogue()[0]
-    incomplete = replace(record, rights_reviewed_at=None)
-    report = validate_human_dialogue_records([incomplete, _valid_dialogue()[1]])
+    dialogue = _valid_dialogue()
+    incomplete = replace(dialogue[0], rights_reviewed_at=None)
+    report = validate_human_dialogue_records([incomplete, dialogue[1]])
     assert "incomplete_review_audit" in {issue.code for issue in report.errors}
 
 
