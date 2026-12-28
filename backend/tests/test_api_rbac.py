@@ -786,11 +786,13 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
         headers=_auth_header(teacher_token),
         json={
             "organization_id": org_id,
-            "name": "Riyaziyyat 3A",
+            "name": "Riyaziyyat 5A",
+            "grade_level": 5,
         },
     )
     assert created_class.status_code == 201
     class_data = created_class.json()
+    assert class_data["grade_level"] == 5
     join_code = class_data["join_code"]
     assert len(join_code) == 16
 
@@ -802,6 +804,7 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
     assert joined.status_code == 200
     assert joined.json()["id"] == class_data["id"]
     assert joined.json()["join_code"] is None
+    assert joined.json()["grade_level"] == 5
 
     student_classes = client.get(
         "/api/v1/classes",
@@ -810,6 +813,7 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
     assert student_classes.status_code == 200
     joined_class = next(item for item in student_classes.json() if item["id"] == class_data["id"])
     assert joined_class["join_code"] is None
+    assert joined_class["grade_level"] == 5
 
     student_class_detail = client.get(
         f"/api/v1/classes/{class_data['id']}",
@@ -817,6 +821,7 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
     )
     assert student_class_detail.status_code == 200
     assert student_class_detail.json()["join_code"] is None
+    assert student_class_detail.json()["grade_level"] == 5
 
     teacher_classes = client.get(
         "/api/v1/classes",
