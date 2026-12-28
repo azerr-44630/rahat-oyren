@@ -182,13 +182,17 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   }
 
   async function deleteStoredSession() {
-    if (!sessionId) return;
-    try {
-      await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
-        method: 'DELETE',
-      });
-    } catch (error) {
-      if (error.status !== 404) throw error;
+    const activeSessionId = sessionId || (
+      sessionStorageKey ? window.localStorage.getItem(sessionStorageKey) : ''
+    );
+    if (activeSessionId) {
+      try {
+        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(activeSessionId)}`, {
+          method: 'DELETE',
+        });
+      } catch (error) {
+        if (error.status !== 404) throw error;
+      }
     }
     if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
     setSessionId('');
@@ -245,9 +249,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   async function clearMemory() {
     setNotice('');
     try {
-      if (sessionId) {
-        await deleteStoredSession();
-      }
+      await deleteStoredSession();
       setSaveConversation(false);
       await apiRequest('/api/v1/ai/me/memory', { method: 'DELETE' });
       setMemory(null);
