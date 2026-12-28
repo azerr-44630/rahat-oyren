@@ -84,7 +84,7 @@ def attach_assignment_questions(
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Tapşırıq sualları artıq əlavə edilib; dərcdən əvvəl dəst dəyişdirilməlidir",
+            detail="Tapşırıq üçün sual dəsti artıq yaradılıb; başqa dəst üçün yeni tapşırıq yaradın",
         )
 
     questions = list(
