@@ -1,4 +1,5 @@
 import hashlib
+from dataclasses import replace
 import json
 from io import BytesIO
 from uuid import uuid4
@@ -75,13 +76,7 @@ def test_verified_real_dialogue_is_training_eligible():
 
 def test_hold_status_is_valid_but_never_training_eligible():
     dialogue = _valid_dialogue()
-    held = [
-        HumanDialogueRecord(**{
-            **record.__dict__,
-            "rights_status": "hold",
-        })
-        for record in dialogue
-    ]
+    held = [replace(record, rights_status="hold") for record in dialogue]
     report = validate_human_dialogue_records(held)
     assert report.is_valid
     assert not report.training_eligible
@@ -90,13 +85,7 @@ def test_hold_status_is_valid_but_never_training_eligible():
 
 def test_test_and_validation_splits_are_never_training_eligible():
     dialogue = _valid_dialogue()
-    held_out = [
-        HumanDialogueRecord(**{
-            **record.__dict__,
-            "split": "test",
-        })
-        for record in dialogue
-    ]
+    held_out = [replace(record, split="test") for record in dialogue]
     report = validate_human_dialogue_records(held_out)
     assert report.is_valid
     assert not report.training_eligible
@@ -113,12 +102,10 @@ def test_test_and_validation_splits_are_never_training_eligible():
 )
 def test_possible_personal_contact_data_blocks_record(text):
     record = _valid_dialogue()[0]
-    record = HumanDialogueRecord(
-        **{
-            **record.__dict__,
-            "text": text,
-            "content_hash": hashlib.sha256(text.encode("utf-8")).hexdigest(),
-        }
+    record = replace(
+        record,
+        text=text,
+        content_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
     )
     report = validate_human_dialogue_records([record, _valid_dialogue()[1]])
     assert not report.is_valid
@@ -132,18 +119,14 @@ def test_dialogue_requires_both_speakers_and_unique_turn_indices():
         issue.code for issue in student_only.errors
     }
 
-    duplicate_index = HumanDialogueRecord(
-        **{**dialogue[1].__dict__, "turn_index": 0}
-    )
+    duplicate_index = replace(dialogue[1], turn_index=0)
     report = validate_human_dialogue_records([dialogue[0], duplicate_index])
     assert "duplicate_turn_index" in {issue.code for issue in report.errors}
 
 
 def test_dialogue_metadata_must_be_consistent():
     dialogue = _valid_dialogue()
-    teacher = HumanDialogueRecord(
-        **{**dialogue[1].__dict__, "grade_band": "8-11"}
-    )
+    teacher = replace(dialogue[1], grade_band="8-11")
     report = validate_human_dialogue_records([dialogue[0], teacher])
     assert "dialogue_metadata_mismatch" in {issue.code for issue in report.errors}
 
@@ -219,6 +202,6 @@ def test_jsonl_reader_streams_valid_record():
 
 def test_content_hash_mismatch_is_invalid():
     dialogue = _valid_dialogue()
-    first = HumanDialogueRecord(**{**dialogue[0].__dict__, "content_hash": "0" * 64})
+    first = replace(dialogue[0], content_hash="0" * 64)
     report = validate_human_dialogue_records([first, dialogue[1]])
     assert "content_hash_mismatch" in {issue.code for issue in report.errors}
