@@ -449,7 +449,11 @@ def test_export_quarantines_hold_and_excluded_with_manifest_counters(tmp_path):
 def test_export_strict_mode_fails_on_hold_or_excluded(tmp_path):
     from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl
 
-    hold = _record("strict-hold", "strict-g1", "train")
+    from dataclasses import replace
+    hold = replace(
+        _record("strict-hold", "strict-g1", "train"),
+        source_rights_status=SourceRightsStatus.HOLD,
+    )
     with pytest.raises(CorpusExportError, match="source_rights_status=hold"):
         export_verified_jsonl([hold], tmp_path / "strict-hold.jsonl", auditor="admin", strict_mode=True)
     excluded = CorpusRecord(
