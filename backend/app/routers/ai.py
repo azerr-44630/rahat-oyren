@@ -72,6 +72,25 @@ def _require_student(user: User) -> None:
         )
 
 
+def _require_school_teacher_review_staff(
+    organization_id: uuid.UUID,
+    current_user: User,
+    db: Session,
+) -> None:
+    """Require a school staff account with an active role in this organization."""
+    if current_user.role != "teacher":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Müəllim yoxlamasına yalnız məktəb heyəti daxil ola bilər",
+        )
+    require_org_role(
+        organization_id,
+        ("director", "deputy", "teacher"),
+        current_user,
+        db,
+    )
+
+
 CHAT_SESSION_RETENTION_DAYS = 30
 CHAT_SESSION_MAX_MESSAGES = 80
 
@@ -858,12 +877,7 @@ def list_rahat_ai_teacher_review_cases(
     db: Session = Depends(get_db),
 ):
     """List only review cases belonging to an organization the teacher may access."""
-    require_org_role(
-        organization_id,
-        ("director", "deputy", "teacher"),
-        current_user,
-        db,
-    )
+    _require_school_teacher_review_staff(organization_id, current_user, db)
     statement = select(RahatAIReviewCase).where(
         RahatAIReviewCase.organization_id == organization_id,
         RahatAIReviewCase.expires_at > datetime.now(timezone.utc),
@@ -884,12 +898,7 @@ def resolve_rahat_ai_teacher_review_case(
     db: Session = Depends(get_db),
 ):
     """Record a teacher's explicit review outcome without training the model."""
-    require_org_role(
-        organization_id,
-        ("director", "deputy", "teacher"),
-        current_user,
-        db,
-    )
+    _require_school_teacher_review_staff(organization_id, current_user, db)
     review_case = db.scalar(
         select(RahatAIReviewCase)
         .where(
