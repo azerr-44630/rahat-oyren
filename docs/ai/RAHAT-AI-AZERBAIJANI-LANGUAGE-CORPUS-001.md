@@ -105,3 +105,15 @@ Stage 2 is **not complete** until:
 - all records retain provenance and pass the existing corpus admission gates.
 
 Until then, no model weights or tokenizer are trained on these candidates.
+
+## External evidence checked — 2026-12-28
+
+- Az-MCQ dataset card: https://huggingface.co/datasets/allmalab/az-multiple-choice-questions
+- CB-MCQ / Azerbaijani MCQ paper: https://aclanthology.org/2024.sigturk-1.2.pdf
+- AzBench dataset card and pinned snapshot: https://huggingface.co/datasets/aghasalim/azbench
+- INCLUDE dataset card: https://huggingface.co/datasets/CohereLabs/include-base-44
+- INCLUDE paper and collection methodology: https://arxiv.org/abs/2411.19799
+- TUMLU-mini dataset card: https://huggingface.co/datasets/jafarisbarov/TUMLU-mini
+- TUMLU paper and Azerbaijani quality discussion: https://arxiv.org/abs/2502.11020
+
+The review records what the cards and papers claim; it does not independently establish that every upstream exam, book, or website owner authorized commercial redistribution. That remains the explicit rights-review question.
