@@ -27,6 +27,7 @@ Build a broad Azerbaijani language foundation that covers formal prose, everyday
 | LocalDoc/AzTC (2024) | 51.5M rows | CC BY-NC-ND 4.0 | excluded | Non-commercial and no-derivatives restrictions. |
 | SoftYu Khazri Corpus | ~840K rows | CC BY-NC-ND 4.0 | excluded | Non-commercial and no-derivatives restrictions. |
 | LocalDoc Azerbaijani Books Dataset | 7,807,263 sentences | CC BY-NC 4.0 | excluded | Non-commercial restriction. |
+| E-Qanun.az official Azerbaijani legal acts | 50,000+ documents in database | Article 7 copyright exclusion for official documents | rights_pending | High-priority formal-language source; individually verify issuing body, act/version, privacy, and database terms. Not conversational data. |
 
 Dataset cards are discovery evidence, not a legal opinion. Every rights_pending source remains outside tokenizer training, model training, verified export, and synthetic-example generation until rights review is complete.
 
@@ -41,7 +42,7 @@ Dataset cards are discovery evidence, not a legal opinion. Every rights_pending 
 7. CC BY-NC, CC BY-NC-ND, and CC BY-NC-SA sources are excluded from the main corpus under the project's commercial-compatible-source policy.
 8. ShareAlike sources are not automatically treated as forbidden, but require a documented legal compatibility decision before model training or weight distribution.
 
-## Language coverage plan
+## Formal legal-language stream\n\nThe Ministry of Justice describes E-Qanun.az as the unified electronic database of legal acts, with more than 50,000 documents. Article 7 of the Azerbaijan Copyright and Related Rights Law excludes laws, court decisions, and other official legislative, administrative, or judicial texts, plus their official translations, from copyright objects. This is a strong potential basis for a formal-language subcorpus, but it is not a blanket approval to scrape the entire database. Restrict candidates to identifiable official Azerbaijani state documents; exclude ECHR/UN/foreign decisions, commentary, unofficial digests, and third-party summaries. Pin each act's issuing authority, act ID, official version/effective date, canonical URL, and SHA-256; review personal data and database terms before bulk collection.\n\n## Language coverage plan
 
 - **Natural text:** rights-cleared books, official/public-domain texts, news with explicit commercial reuse permission, and other traceable documents.
 - **Natural dialogue:** voluntarily contributed Azerbaijani conversations with explicit informed consent and a clear license; remove personal data before review.
