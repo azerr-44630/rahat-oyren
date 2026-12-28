@@ -27,6 +27,11 @@ This schema is for genuine human teacher–student dialogue only. Synthetic or A
 | `student_rights_ref` | opaque string | yes | Verified permission/license for the student's authored contribution. |
 | `teacher_rights_ref` | opaque string | yes | Verified permission/license and employment-rights check for teacher content. |
 | `consent_scope_version` | string | yes | Version that explicitly includes the intended training/evaluation use. |
+| `consent_status` | enum | yes | `hold`, `verified`, `rejected`; separate from copyright status. |
+| `consent_verified_by` / `consent_verified_at` | opaque ref / ISO-8601 | conditional | Required when consent status is verified. |
+| `rights_reviewed_by` / `rights_reviewed_at` | opaque ref / ISO-8601 | conditional | Required when rights status is verified. |
+| `redaction_reviewed_by` / `redaction_reviewed_at` | opaque ref / ISO-8601 | conditional | Required when redaction status is passed. |
+| `pedagogical_reviewed_by` / `pedagogical_reviewed_at` | opaque ref / ISO-8601 | conditional | Required when pedagogical review is approved. |
 | `redaction_status` | enum | yes | `pending`, `passed`, `rejected`. Only `passed` can proceed. |
 | `pedagogical_review_status` | enum | yes | `pending`, `approved`, `rejected`. Only `approved` can proceed. |
 | `rights_status` | enum | yes | `hold`, `verified`, `rejected`. Default is `hold`. |
@@ -37,6 +42,8 @@ This schema is for genuine human teacher–student dialogue only. Synthetic or A
 | `schema_version` | string | yes | Explicit version, e.g. `rahat-human-dialogue-v0.1`. |
 
 ## Hard validation rules
+
+Each dialogue v0.1 is a two-party exchange: exactly one pseudonymous student speaker and one pseudonymous teacher speaker. Multi-student classroom discussions require a later schema version.
 
 1. A record without both speaker consent references, school authorization, and separate author-rights references is quarantined.
 2. A record with `rights_status != verified`, `redaction_status != passed`, `pedagogical_review_status != approved`, or `withdrawal_status != active` cannot enter any training manifest.
@@ -73,9 +80,18 @@ The following is a schema illustration, not a real dialogue or a consent record:
   "student_rights_ref": "rights-ledger:opaque-reference",
   "teacher_rights_ref": "rights-ledger:opaque-reference",
   "consent_scope_version": "rahat-dialogue-training-v0.1",
+  "consent_status": "verified",
+  "consent_verified_by": "reviewer:consent-opaque",
+  "consent_verified_at": "2026-12-28T12:00:00+04:00",
+  "rights_reviewed_by": "reviewer:rights-opaque",
+  "rights_reviewed_at": "2026-12-28T12:01:00+04:00",
+  "redaction_reviewed_by": "reviewer:redaction-opaque",
+  "redaction_reviewed_at": "2026-12-28T12:02:00+04:00",
+  "pedagogical_reviewed_by": "reviewer:pedagogy-opaque",
+  "pedagogical_reviewed_at": "2026-12-28T12:03:00+04:00",
   "redaction_status": "passed",
   "pedagogical_review_status": "approved",
-  "rights_status": "hold",
+  "rights_status": "verified",
   "withdrawal_status": "active",
   "split": "train",
   "provenance_ref": "restricted-source-ledger:opaque-reference",
