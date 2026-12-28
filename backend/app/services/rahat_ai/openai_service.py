@@ -109,6 +109,18 @@ def generate_tutor_answer(
             continue
         speaker = "Rahat AI" if role == "assistant" else "Şagird"
         transcript_lines.append(f"{speaker}: {content[:2000]}")
+    # Keep the newest turns intact within the moderation adapter's 4,000-char
+    # per-item limit; otherwise a long early turn could hide a later risky reply.
+    bounded_lines = []
+    remaining_chars = 3600
+    for line in reversed(transcript_lines):
+        if remaining_chars <= 0:
+            break
+        bounded_line = line[:remaining_chars]
+        bounded_lines.append(bounded_line)
+        remaining_chars -= len(bounded_line) + 1
+    transcript_lines = list(reversed(bounded_lines))
+
     conversation_context = ""
     if transcript_lines:
         conversation_context = (
