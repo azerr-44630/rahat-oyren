@@ -32,7 +32,7 @@ from app.schemas import (
 from app.services.rahat_ai.arithmetic_verifier import verify_numeric_equalities
 from app.services.rahat_ai.behavior_spec import BEHAVIOR_SPEC_VERSION
 from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
-from app.services.rahat_ai.chat_retention import purge_expired_chat_sessions
+from app.services.rahat_ai.chat_retention import purge_expired_ai_records
 from app.services.rahat_ai.memory import apply_learning_signals, record_topic_discussed
 from app.services.rahat_ai.models import LearningSignal, SupportNeed
 from app.services.rahat_ai.openai_service import (
@@ -65,9 +65,9 @@ CHAT_SESSION_RETENTION_DAYS = 30
 CHAT_SESSION_MAX_MESSAGES = 80
 
 
-def _purge_expired_chat_sessions(db: Session, now: datetime | None = None) -> None:
+def _purge_expired_ai_records(db: Session, now: datetime | None = None) -> None:
     """Delete expired transcripts opportunistically on every session/chat access."""
-    purge_expired_chat_sessions(db, now=now)
+    purge_expired_ai_records(db, now=now)
 
 
 def _session_read(record: RahatAIChatSession) -> RahatAIChatSessionRead:
@@ -118,7 +118,7 @@ def create_rahat_ai_chat_session(
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
     now = datetime.now(timezone.utc)
-    _purge_expired_chat_sessions(db, now)
+    _purge_expired_ai_records(db, now)
     record = RahatAIChatSession(
         learner_id=current_user.id,
         topic_id=topic_id,
@@ -140,7 +140,7 @@ def read_rahat_ai_chat_session(
 ):
     """Return a transcript only to its owning learner."""
     _require_student(current_user)
-    _purge_expired_chat_sessions(db)
+    _purge_expired_ai_records(db)
     record = db.scalar(
         select(RahatAIChatSession).where(
             RahatAIChatSession.id == session_id,
@@ -407,7 +407,7 @@ def chat_with_rahat_ai(
             detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
         )
 
-    _purge_expired_chat_sessions(db)
+    _purge_expired_ai_records(db)
     chat_session = None
     if payload.session_id is not None:
         chat_session = db.scalar(
