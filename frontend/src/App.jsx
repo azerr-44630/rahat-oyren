@@ -1186,16 +1186,92 @@ function ClassesTab({ activeOrgId, notify, user }) {
           <div className="row-between">
             <h3>{selectedClass.name} — İdarəetmə və Tapşırıqlar</h3>
             {user?.role === 'teacher' && (
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={exportingGradebook}
-                onClick={() => handleExportGradebook(selectedClass)}
-              >
-                {exportingGradebook ? 'İxrac edilir…' : 'CSV ixrac et'}
-              </button>
+              <div className="inline-form">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={loadingClassAnalytics}
+                  onClick={() => handleLoadClassAnalytics(selectedClass)}
+                >
+                  {loadingClassAnalytics ? 'Yüklənir…' : 'Öyrənmə analitikası'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={exportingGradebook}
+                  onClick={() => handleExportGradebook(selectedClass)}
+                >
+                  {exportingGradebook ? 'İxrac edilir…' : 'CSV ixrac et'}
+                </button>
+              </div>
             )}
           </div>
+
+          {classAnalytics?.class_id === selectedClass.id && (
+            <section className="subbox stack">
+              <div className="row-between">
+                <h4>Sinif üzrə öyrənmə analitikası</h4>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={loadingClassAnalytics}
+                  onClick={() => handleLoadClassAnalytics(selectedClass)}
+                >
+                  Yenilə
+                </button>
+              </div>
+              <div className="inline-form">
+                <div>
+                  <strong>{classAnalytics.student_count}</strong>
+                  <div className="muted small">Şagird</div>
+                </div>
+                <div>
+                  <strong>{classAnalytics.attempt_count}</strong>
+                  <div className="muted small">Cavab cəhdi</div>
+                </div>
+                <div>
+                  <strong>{classAnalytics.correct_count}</strong>
+                  <div className="muted small">Düzgün</div>
+                </div>
+                <div>
+                  <strong>{classAnalytics.incorrect_count}</strong>
+                  <div className="muted small">Səhv</div>
+                </div>
+                <div>
+                  <strong>{classAnalytics.manual_review_count}</strong>
+                  <div className="muted small">Müəllim yoxlaması</div>
+                </div>
+                <div>
+                  <strong>{classAnalytics.accuracy_percent == null ? '—' : `${classAnalytics.accuracy_percent}%`}</strong>
+                  <div className="muted small">Avtomatik qiymətləndirmə dəqiqliyi</div>
+                </div>
+              </div>
+              {classAnalytics.students.length === 0 ? (
+                <p className="muted small">Sinifdə aktiv şagird yoxdur.</p>
+              ) : (
+                <ul className="list">
+                  {classAnalytics.students.map((student) => (
+                    <li key={student.student_id} className="list-item">
+                      <div>
+                        <strong>{student.student_name}</strong>
+                        <div className="muted small">
+                          Sual: {student.questions_attempted} · Cəhd: {student.attempt_count} ·
+                          Düzgün: {student.correct_count} · Səhv: {student.incorrect_count} ·
+                          Müəllim yoxlaması: {student.manual_review_count}
+                        </div>
+                      </div>
+                      <span className="badge">
+                        {student.accuracy_percent == null ? '—' : `${student.accuracy_percent}%`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="muted small">
+                Dəqiqlik yalnız avtomatik qiymətləndirilən düzgün və səhv cavablardan hesablanır; müəllim yoxlamasına göndərilən cavablar bu faizdən kənardır.
+              </p>
+            </section>
+          )}
 
           {(user?.role === 'teacher' || user?.role === 'admin') && (
             <form onSubmit={handleUpdateClassGrade} className="inline-form">
