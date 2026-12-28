@@ -629,8 +629,9 @@ def chat_with_rahat_ai(
     arithmetic_verification_failed = (
         not arithmetic_verification.passed or not question_alignment.passed
     )
-    checked_arithmetic_equations = (
-        arithmetic_verification.checked_equations + question_alignment.checked_equations
+    checked_arithmetic_equations = max(
+        arithmetic_verification.checked_equations,
+        question_alignment.checked_equations,
     )
     source_claim_decision = check_unverified_authority_claims(
         answer,
