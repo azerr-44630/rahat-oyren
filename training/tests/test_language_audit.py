@@ -59,3 +59,11 @@ def test_negative_sample_size_rejected(tmp_path):
     _write_jsonl(source, [{"text": "salam"}])
     with pytest.raises(ValueError, match="mənfi"):
         audit_jsonl(source, tmp_path / "report.json", tmp_path / "sample.jsonl", sample_size=-1)
+
+
+def test_multiword_dialogue_markers_are_detected():
+    from training.rahat_ai.language_audit import _text_signals
+
+    signals = _text_signals("Çox sağ ol, kömək etdin. Nə üçün belədir?")
+    assert "çox sağ ol" in signals["dialogue_marker_hits"]["greetings"]
+    assert "nə üçün" in signals["dialogue_marker_hits"]["question_words"]
