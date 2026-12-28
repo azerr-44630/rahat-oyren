@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit_log
@@ -13,8 +13,16 @@ from app.deps import (
     is_class_teacher,
     require_class_teacher,
 )
-from app.models import Assignment, Submission, User
-from app.schemas import SubmissionCreate, SubmissionGrade, SubmissionRead, SubmissionUpdate
+from app.models import AnswerAttempt, Assignment, AssignmentQuestionSnapshot, Submission, User
+from app.schemas import (
+    AnswerAttemptCreate,
+    AnswerAttemptRead,
+    SubmissionCreate,
+    SubmissionGrade,
+    SubmissionRead,
+    SubmissionUpdate,
+)
+from app.services.answer_checker import check_answer
 
 router = APIRouter(tags=["submissions"])
 
@@ -25,6 +33,108 @@ def _require_student(user: User) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Bu əməliyyat yalnız şagird hesabı üçündür",
         )
+
+
+@router.post(
+    "/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+    response_model=AnswerAttemptRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_question_answer(
+    assignment_id: uuid.UUID,
+    snapshot_id: uuid.UUID,
+    payload: AnswerAttemptCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AnswerAttempt:
+    """Grade a learner's answer against the immutable server-side snapshot."""
+    _require_student(current_user)
+    assignment = db.get(Assignment, assignment_id)
+    if assignment is None or not assignment.is_published:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    classroom = get_class_for_user(assignment.class_id, current_user, db)
+
+    snapshot = db.scalar(
+        select(AssignmentQuestionSnapshot)
+        .where(
+            AssignmentQuestionSnapshot.id == snapshot_id,
+            AssignmentQuestionSnapshot.assignment_id == assignment_id,
+        )
+        .with_for_update()
+    )
+    if snapshot is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sual tapılmadı")
+
+    attempts = int(
+        db.scalar(
+            select(func.count(AnswerAttempt.id)).where(
+                AnswerAttempt.snapshot_id == snapshot_id,
+                AnswerAttempt.student_id == current_user.id,
+            )
+        ) or 0
+    )
+    latest = db.scalar(
+        select(AnswerAttempt)
+        .where(
+            AnswerAttempt.snapshot_id == snapshot_id,
+            AnswerAttempt.student_id == current_user.id,
+        )
+        .order_by(AnswerAttempt.attempt_number.desc())
+        .limit(1)
+    )
+    if attempts >= 3 or (
+        latest is not None and latest.result_status in {"correct", "manual_review"}
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Bu sual üzrə cavab cəhdləri tamamlanıb",
+        )
+
+    snapshot_data = snapshot.snapshot if isinstance(snapshot.snapshot, dict) else {}
+    result = check_answer(
+        question_type=str(snapshot_data.get("question_type", "")),
+        answer_key=snapshot_data.get("answer_key"),
+        submitted_answer=payload.answer,
+        options=snapshot_data.get("options"),
+    )
+    attempt = AnswerAttempt(
+        assignment_id=assignment_id,
+        snapshot_id=snapshot_id,
+        student_id=current_user.id,
+        attempt_number=attempts + 1,
+        submitted_answer=payload.answer,
+        result_status=result.status.value,
+        reason_code=result.reason_code,
+    )
+    db.add(attempt)
+    db.flush()
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="answer_attempt.create",
+        target_type="answer_attempt",
+        target_id=attempt.id,
+        organization_id=classroom.organization_id,
+        details={
+            "assignment_id": str(assignment_id),
+            "snapshot_id": str(snapshot_id),
+            "attempt_number": attempt.attempt_number,
+            "result_status": attempt.result_status,
+        },
+    )
+    db.commit()
+    db.refresh(attempt)
+    attempts_remaining = max(0, 3 - attempt.attempt_number)
+    if attempt.result_status in {"correct", "manual_review"}:
+        attempts_remaining = 0
+    return AnswerAttemptRead(
+        id=attempt.id,
+        snapshot_id=attempt.snapshot_id,
+        attempt_number=attempt.attempt_number,
+        result_status=attempt.result_status,
+        attempts_remaining=attempts_remaining,
+        created_at=attempt.created_at,
+    )
 
 
 @router.post(
