@@ -19,6 +19,10 @@ _EQUATION_RE = re.compile(
 _MAX_EXPRESSION_LENGTH = 100
 _MAX_AST_NODES = 64
 _MAX_INTEGER_BITS = 256
+_QUESTION_EXPRESSION_RE = re.compile(
+    r"(?<![\\w.])(?P<expression>[0-9]+(?:[.,][0-9]+)?"
+    r"(?:\\s*[+\\-−×xX*/÷·]\\s*[0-9]+(?:[.,][0-9]+)?)+)(?![\\w.])"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +105,51 @@ def _evaluate_numeric_expression(value: str) -> Fraction | None:
         return _evaluate_node(parsed.body)
     except _UnsupportedExpression:
         return None
+
+
+def verify_question_answer_alignment(
+    question: str,
+    answer: str,
+) -> ArithmeticVerificationResult:
+    """Catch a correct-looking equation that solves a different numeric question.
+
+    This intentionally handles only one unambiguous, explicit arithmetic expression
+    in the question and an explicit equality in the answer. Other prose is left to
+    the normal tutor and teacher-review safeguards.
+    """
+    question_expressions = list(_QUESTION_EXPRESSION_RE.finditer(question))
+    if len(question_expressions) != 1:
+        return ArithmeticVerificationResult(True, 0, ())
+
+    expected = _evaluate_numeric_expression(
+        question_expressions[0].group("expression")
+    )
+    if expected is None:
+        return ArithmeticVerificationResult(True, 0, ())
+
+    checked = 0
+    mismatches: list[str] = []
+    for raw_line in answer.splitlines():
+        line = re.sub(r"^\\s*\\d+[.)]\\s+", "", raw_line)
+        for match in _EQUATION_RE.finditer(line):
+            left = _evaluate_numeric_expression(match.group("left"))
+            right = _evaluate_numeric_expression(match.group("right"))
+            if left is None or right is None:
+                continue
+            checked += 1
+            if left != expected or right != expected:
+                mismatches.append(
+                    f"question={question_expressions[0].group('expression')} "
+                    f"answer={match.group('left').strip()}={match.group('right').strip()}"
+                )
+            # The first explicit numeric equality is the answer's worked result.
+            return ArithmeticVerificationResult(
+                not mismatches,
+                checked,
+                tuple(mismatches),
+            )
+
+    return ArithmeticVerificationResult(True, checked, tuple(mismatches))
 
 
 def verify_numeric_equalities(answer: str) -> ArithmeticVerificationResult:
