@@ -7,7 +7,7 @@ _AUTHORITY_PATTERNS = (
     (
         "official_curriculum",
         re.compile(
-            r"\b(?:rəsmi|official)\s+(?:kurikulum|tədris proqramı|təhsil proqramı|standart|dərslik)\b",
+            r"\b(?:rəsmi|official)\s+(?:kurikulum|tədris proqramı|təhsil proqramı|standart|dərslik)\w*\b",
             re.IGNORECASE | re.UNICODE,
         ),
     ),
