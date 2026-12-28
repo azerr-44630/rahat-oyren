@@ -23,6 +23,7 @@ const INITIAL_MESSAGE = {
 export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [memory, setMemory] = useState(null);
   const [topicId, setTopicId] = useState('riyaziyyat');
+  const [answerLanguage, setAnswerLanguage] = useState('az');
   const [studentClasses, setStudentClasses] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [loadingClasses, setLoadingClasses] = useState(false);
@@ -216,6 +217,8 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           requestId: data.request_id,
           route: data.route,
           gradeLevel: data.grade_level,
+          subjectCode: data.subject_code,
+          answerLanguage: data.language,
           sources: data.sources || [],
           question: clean,
           contextMessages: data.context_messages || history,
@@ -527,6 +530,17 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           <span>Bu gün hansı mövzunu öyrənirik?</span>
           <input value={topicId} onChange={handleTopicChange} maxLength={120} placeholder="Məsələn: vurma cədvəli" disabled={sending || loadingSession} />
         </label>
+        <div className="rahat-ai-context-row">
+          <p className="muted small">Fənn: Riyaziyyat (ilk tədris pilotu)</p>
+          <label className="field">
+            <span>Cavab dili</span>
+            <select value={answerLanguage} onChange={(event) => setAnswerLanguage(event.target.value)} disabled={sending || loadingSession || messages.some((item) => item.role === 'user')}>
+              <option value="az">Azərbaycan dili</option>
+              <option value="ru">Русский</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </div>
         <label className="field">
           <span>Sinif səviyyəsi üçün məktəb sinfini seç</span>
           <select
@@ -569,7 +583,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
                     {item.sources.map((source) => (
                       <li key={source.record_id}>
                         <strong>{source.curriculum_standard_code || source.topic_id}</strong>
-                        <span>{source.source_id} · {source.grade_level ? `Sinif ${source.grade_level}` : 'Sinif göstərilməyib'} · {source.license_id}</span>
+                        <span>{source.source_id} · {source.grade_level ? `Sinif ${source.grade_level}` : 'Sinif göstərilməyib'} · {source.subject_code || 'Fənn göstərilməyib'} · {source.language} · {source.license_id}</span>
                         {source.curriculum_source_reference && (
                           <span className="muted small">Kurikulum mənbəsi: {source.curriculum_source_reference}</span>
                         )}
