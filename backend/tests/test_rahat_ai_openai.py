@@ -142,7 +142,16 @@ def test_tutor_instructions_include_non_negotiable_child_safety_rules(plan):
     assert "psixoloji vəziyyət" in instructions.casefold()
     assert "ayrı-seçkilik etmə" in instructions
     assert "platformada qalmağa təzyiq" in instructions
-    assert "Cari təsdiqlənmiş dataset əhatəsi 1–4-cü sinif riyaziyyatıdır" in instructions
+    assert "Şagirdin sinif səviyyəsi təsdiqlənməyib" in instructions
+
+
+def test_tutor_instructions_use_only_server_verified_class_grade(plan):
+    generic = build_tutor_instructions(plan)
+    grade_five = build_tutor_instructions(plan, grade_level=5)
+
+    assert "Sinif səviyyəsi təsdiqlənməyib" in generic
+    assert "sinif səviyyəsi məktəbin sinif üzvlüyündən təsdiqlənib: 5" in grade_five
+    assert "konkret kurikulum standartının təsdiqi deyil" in grade_five
 
 
 def test_tutor_instructions_include_versioned_behavior_hierarchy_and_multilingual_policy(plan):
