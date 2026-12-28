@@ -55,7 +55,8 @@ Each dialogue v0.1 is a two-party exchange: exactly one pseudonymous student spe
 7. Any normalized/translated/annotated text is a separate derived field with transformation provenance; it must not overwrite the original.
 8. `split=test` records are never used for gradient training, tokenizer fitting, prompt tuning, distillation, or synthetic generation.
 9. Public dataset release requires an additional explicit public-release permission from every relevant rights holder; internal training permission is insufficient.
-10. Until the collection protocol is legally approved, every record must remain in quarantine and must not be created in production.
+10. Only the batch-level `validate_human_dialogue_records` check can establish complete dialogue integrity and return training eligibility; validating a single row is not enough.
+11. Until the collection protocol is legally approved, every record must remain in quarantine and must not be created in production.
 
 ## Minimal JSONL example (illustrative only)
 
