@@ -202,24 +202,37 @@ def login(
     db: Session = Depends(get_db),
 ) -> TokenResponse:
     normalized_email = payload.email.strip().lower()
-    _consume_or_raise(
-        db,
-        scope="login:global",
-        identity="all",
-        limit_key="login_global",
-    )
-    _consume_or_raise(
-        db,
-        scope="login:email",
-        identity=normalized_email,
-        limit_key="login_email",
-    )
-    user = db.scalar(select(User).where(User.email == normalized_email))
-    if (
-        user is None
-        or not verify_password(payload.password, user.password_hash)
-        or not user.is_active
+    # A shared global bucket may be exhausted by one abusive actor. Keep
+    # counting both limits, but do not let an exhausted bucket lock out a user
+    # who presents the correct credentials. Failed attempts remain throttled.
+    exhausted_windows: list[int] = []
+    for scope, identity, limit_key in (
+        ("login:global", "all", "login_global"),
+        ("login:email", normalized_email, "login_email"),
     ):
+        limit, window_seconds = AUTH_RATE_LIMITS[limit_key]
+        if not consume_rate_limit(
+            db,
+            scope=scope,
+            identity=identity,
+            limit=limit,
+            window_seconds=window_seconds,
+        ):
+            exhausted_windows.append(window_seconds)
+
+    user = db.scalar(select(User).where(User.email == normalized_email))
+    credentials_valid = (
+        user is not None
+        and verify_password(payload.password, user.password_hash)
+        and user.is_active
+    )
+    if not credentials_valid:
+        if exhausted_windows:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Sorğu limiti tamamlandı. Bir qədər sonra yenidən cəhd edin.",
+                headers={"Retry-After": str(max(exhausted_windows))},
+            )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="E-poçt və ya şifrə yanlışdır",
