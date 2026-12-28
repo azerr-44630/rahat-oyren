@@ -24,6 +24,32 @@ Environment variables:
 
 Enabling local inference requires the OpenAI API key because the current implementation uses the existing moderation service and provider fallback. Configuration validation rejects missing artifact paths or an uncalibrated likelihood ratio. The likelihood ratio must come from a held-out calibration report; it must not be copied from example values in tests.
 
+## Verified school-class grade context
+
+The learner may send an optional `class_id` with a chat request. The backend resolves it through the authenticated learner's school/class membership and reads the teacher-managed `grade_level` from the class record. The client cannot submit an authoritative grade number directly. The request also carries a subject code (the current pilot uses `az-math`) and an explicit answer language (`az`, `ru` or `en`; Azerbaijani is the default).
+
+- If the learner has no selected class, the prompt receives no verified grade and must not claim grade-specific curriculum alignment.
+- If the selected class has no grade level, the explanation remains general.
+- The learner's class selector is locked once a class is selected and the conversation has started; a new conversation is required before changing classes, so one dialogue does not silently switch grade context.
+- The answer-language selector is also locked after the first turn to keep one dialogue language-consistent.
+- The UI labels provider fallback answers as general explanations when no verified Rahat Öyrən source was used, and displays curriculum/source metadata for verified local evidence.
+- The response includes the server-resolved `grade_level`; source metadata may also include the grade of each retrieved evidence record.
+
+For local RAG, a grade-scoped request retrieves only records whose `curriculum_ref.grade_level`, `curriculum_ref.subject_code`, and top-level `language` exactly match the server-resolved grade, requested subject and answer language, in addition to the exact `topic_id` filter. Records without matching grade, subject, language or curriculum-verification metadata are excluded. The grade value must be an integer from 1 to 11; malformed metadata is rejected by corpus validation. Example metadata shape:
+
+    "curriculum_ref": {
+      "grade_level": 5,
+      "subject_code": "az-math",
+      "standard_code": "5-1.3.3",
+      "source_reference": "official curriculum source URL",
+      "source_revision": "ARTI-2024-02-22",
+      "status": "verified",
+      "reviewed_by": "curriculum reviewer",
+      "reviewed_at": "2026-12-28T12:00:00+04:00"
+    }
+
+A curriculum mapping defaults to `hold` unless it carries `status: verified`. Verified mappings require a grade, subject, standard code, official source reference, source revision, reviewer and timezone-aware review timestamp. A class grade by itself does not verify a curriculum standard. Hold/excluded/incomplete mappings are not used as grade-scoped local evidence.
+
 ## Multi-turn conversation context
 
 The chat request accepts up to eight recent turns. If the learner supplies an existing server-side session ID, the backend ignores browser-supplied history and reconstructs context from that learner-owned session. Without a session ID, the bounded recent turns are request-scoped input.
