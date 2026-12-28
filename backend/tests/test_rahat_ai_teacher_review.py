@@ -134,16 +134,23 @@ def test_chat_records_hmac_for_exact_context_and_returns_context_to_learner(
             monkeypatch.setattr(ai_router, "domain_to_memory_record", lambda memory, record: None)
             monkeypatch.setattr(
                 ai_router,
-                "generate_routed_tutor_answer",
-                lambda **kwargs: SimpleNamespace(
+                "get_class_for_user",
+                lambda class_id, current_user, db: SimpleNamespace(grade_level=5),
+            )
+            routed_args = {}
+
+            def fake_route(**kwargs):
+                routed_args.update(kwargs)
+                return SimpleNamespace(
                     answer="Gəlin növbəti nümunəni birlikdə həll edək.",
                     route="fallback",
                     fallback_reason=None,
                     sources=(),
                     posterior=None,
                     audit_codes=("route_fallback",),
-                ),
-            )
+                )
+
+            monkeypatch.setattr(ai_router, "generate_routed_tutor_answer", fake_route)
             request = SimpleNamespace(
                 app=SimpleNamespace(
                     state=SimpleNamespace(
@@ -161,6 +168,7 @@ def test_chat_records_hmac_for_exact_context_and_returns_context_to_learner(
                     topic_id="vurma",
                     message="Davam edək",
                     recent_messages=context,
+                    class_id=uuid.uuid4(),
                 ),
                 request=request,
                 current_user=learner,
@@ -168,6 +176,8 @@ def test_chat_records_hmac_for_exact_context_and_returns_context_to_learner(
             )
 
             assert [item.model_dump() for item in response.context_messages] == context
+            assert routed_args["grade_level"] == 5
+            assert response.grade_level == 5
             quality = db.scalar(
                 select(RahatAIQualityRecord).where(
                     RahatAIQualityRecord.learner_id == learner.id
