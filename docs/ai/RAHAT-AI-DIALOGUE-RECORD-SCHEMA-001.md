@@ -9,11 +9,11 @@ This schema is for genuine human teacher–student dialogue only. Synthetic or A
 
 | Field | Type | Required | Rule |
 |---|---|---:|---|
-| `record_id` | UUID | yes | Random record ID; never a student/account ID. |
-| `dialogue_id` | UUID | yes | Random ID linking turns in one supervised dialogue. |
+| `record_id` | UUID v4 | yes | Random record ID; never a student/account ID. |
+| `dialogue_id` | UUID v4 | yes | Random ID linking turns in one supervised dialogue. |
 | `turn_index` | integer | yes | Zero-based or one-based, fixed per schema version; preserve exact turn order. |
 | `speaker_role` | enum | yes | `student` or `teacher`; no names. |
-| `speaker_ref` | opaque string | yes | Pseudonymous reference; mapping stored separately under restricted access. |
+| `speaker_ref` | UUID v4 | yes | Random pseudonymous reference; mapping stored separately under restricted access. |
 | `text` | string | yes | Original human-authored text after approved redaction; no AI rewriting. |
 | `source_kind` | enum | yes | `in_platform_supervised_lesson` or `in_platform_assignment` only for v0.1. |
 | `subject_code` | string | yes | Controlled subject taxonomy. |
@@ -79,7 +79,7 @@ The following is a schema illustration, not a real dialogue or a consent record:
   "withdrawal_status": "active",
   "split": "train",
   "provenance_ref": "restricted-source-ledger:opaque-reference",
-  "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "content_hash": "19960066be1fcc6c47152c612fdaa6ecc4d00e44dbc19197abe6b979596a8f9a",
   "schema_version": "rahat-human-dialogue-v0.1"
 }
 ```
