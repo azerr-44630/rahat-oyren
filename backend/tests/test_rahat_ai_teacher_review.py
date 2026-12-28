@@ -335,6 +335,7 @@ def test_teacher_can_review_and_resolve_only_cases_in_their_organization(tmp_pat
             learner = _create_user(db, "queue-student@example.test", "student")
             teacher = _create_user(db, "queue-teacher@example.test", "teacher")
             outsider = _create_user(db, "queue-outsider@example.test", "teacher")
+            platform_admin = _create_user(db, "queue-platform-admin@example.test", "admin")
             organization = _create_org(db, "queue-school")
             other_organization = _create_org(db, "other-queue-school")
             _add_membership(db, learner, organization, "student")
@@ -365,6 +366,15 @@ def test_teacher_can_review_and_resolve_only_cases_in_their_organization(tmp_pat
                     db=db,
                 )
             assert denied.value.status_code == 403
+
+            with pytest.raises(HTTPException) as admin_denied:
+                ai_router.list_rahat_ai_teacher_review_cases(
+                    organization_id=organization.id,
+                    case_status="pending",
+                    current_user=platform_admin,
+                    db=db,
+                )
+            assert admin_denied.value.status_code == 403
 
             resolved = ai_router.resolve_rahat_ai_teacher_review_case(
                 case_id=created.review_case_id,
