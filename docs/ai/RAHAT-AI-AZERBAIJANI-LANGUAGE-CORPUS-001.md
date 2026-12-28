@@ -102,6 +102,7 @@ These sources increase the possible volume of Azerbaijani text substantially, bu
 - Azerbaijani pretraining corpus: https://huggingface.co/datasets/LocalDoc/azerbaijani-pretrain-corpus
 - OSCAR-derived scored corpus: https://huggingface.co/datasets/LocalDoc/community_oscar_azerbaijani_scored
 - Instruction QA: https://huggingface.co/datasets/az-llm/az_instruct_qa-v1.0
+
 ## Key findings
 1. There is no currently verified, permissively licensed large conversational Azerbaijani dataset in this review. The new Az-MCQ and azbench findings add question/evaluation candidates only; neither is approved for training. Baku Comix is a small qualitative candidate, but it is not representative and contains location/phone metadata that must be stripped.
 2. Google FLEURS offers a pinned CC BY 4.0 Azerbaijani speech/transcript subset, but it is scripted read speech, not spontaneous conversation; its text prompts derive from FLORES and require source-credit checks.
