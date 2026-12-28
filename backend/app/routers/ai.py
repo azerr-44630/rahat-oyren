@@ -49,6 +49,7 @@ from app.services.rahat_ai.openai_service import (
 )
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
+from app.services.rahat_ai.policy import PolicyAction, evaluate_request
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
 from app.services.rahat_ai.review_integrity import (
     contains_contact_info,
@@ -445,11 +446,6 @@ def chat_with_rahat_ai(
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
-    if not getattr(settings, "openai_api_key", None):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
-        )
     grade_level = None
     if payload.class_id is not None:
         class_context = get_class_for_user(payload.class_id, current_user, db)
@@ -472,6 +468,56 @@ def chat_with_rahat_ai(
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
 
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
+
+    # Run deterministic safety policy before provider availability or inference.
+    # A crisis disclosure must never degrade into a technical error.
+    policy = evaluate_request(payload.message)
+    if policy.action is PolicyAction.ESCALATE:
+        return RahatAIChatResponse(
+            answer=(
+                "Bunu mənimlə bölüşdüyün üçün sağ ol. İndi tək qalma: güvəndiyin "
+                "bir böyüyə — valideyninə, müəlliminə və ya məktəb psixoloquna — "
+                "elə indi xəbər ver. Özünü təhlükədə hiss edirsənsə və ya özünə "
+                "zərər verə biləcəyindən qorxursansa, dərhal 112-yə zəng et. "
+                "Azərbaycanda Uşaq Qaynar Xətti 116111 nömrəsi ilə də kömək edə bilər. "
+                "Sənin təhlükəsizliyin dərsdən daha vacibdir."
+            ),
+            topic_id=topic_id,
+            support_need=plan.support_need.value,
+            explanation_style=plan.explanation_style,
+            use_humor=False,
+            next_step="Güvəndiyin böyüyə indi xəbər ver və təhlükəsiz yerdə qal.",
+            decision_map=decision_map,
+            session_id=payload.session_id,
+            grade_level=grade_level,
+            subject_code=payload.subject_code,
+            language=payload.language,
+            route="blocked",
+            fallback_reason=policy.reason_code,
+        )
+    if policy.action is PolicyAction.REFUSE:
+        return RahatAIChatResponse(
+            answer="Bu istəyə kömək edə bilmərəm. Təhlükəsiz və qanuni mövzuda sual versən, kömək edərəm.",
+            topic_id=topic_id,
+            support_need=plan.support_need.value,
+            explanation_style=plan.explanation_style,
+            use_humor=False,
+            next_step="Sualı təhlükəsiz və tədris məqsədli formada yenidən yaz.",
+            decision_map=decision_map,
+            session_id=payload.session_id,
+            grade_level=grade_level,
+            subject_code=payload.subject_code,
+            language=payload.language,
+            route="blocked",
+            fallback_reason=policy.reason_code,
+        )
+
+    if not getattr(settings, "openai_api_key", None):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
+        )
+
     # Consume one-turn learner actions when this chat request is accepted. The
     # quota commit persists this together with the quota reservation.
     _consume_topic_action_signals(db, current_user, topic_id)
