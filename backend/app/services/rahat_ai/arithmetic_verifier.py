@@ -121,9 +121,12 @@ def verify_question_answer_alignment(
     if len(question_expressions) != 1:
         return ArithmeticVerificationResult(True, 0, ())
 
-    expected = _evaluate_numeric_expression(
-        question_expressions[0].group("expression")
-    )
+    try:
+        expected = _evaluate_numeric_expression(
+            question_expressions[0].group("expression")
+        )
+    except _InvalidArithmetic:
+        return ArithmeticVerificationResult(True, 0, ())
     if expected is None:
         return ArithmeticVerificationResult(True, 0, ())
 
@@ -132,8 +135,15 @@ def verify_question_answer_alignment(
     for raw_line in answer.splitlines():
         line = re.sub(r"^\s*\d+[.)]\s+", "", raw_line)
         for match in _EQUATION_RE.finditer(line):
-            left = _evaluate_numeric_expression(match.group("left"))
-            right = _evaluate_numeric_expression(match.group("right"))
+            try:
+                left = _evaluate_numeric_expression(match.group("left"))
+                right = _evaluate_numeric_expression(match.group("right"))
+            except _InvalidArithmetic:
+                mismatches.append(
+                    f"question={question_expressions[0].group('expression')} "
+                    f"answer={match.group('left').strip()}={match.group('right').strip()}"
+                )
+                return ArithmeticVerificationResult(False, checked + 1, tuple(mismatches))
             if left is None or right is None:
                 continue
             checked += 1
