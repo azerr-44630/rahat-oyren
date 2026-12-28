@@ -1,6 +1,6 @@
 {
   "registry_id": "rahat-ai-source-register-v0.1",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "updated_at": "2026-12-28",
   "policy": "Candidate discovery is not permission. No source is trainable until exact source/version, rights evidence, attribution, commercial use, adaptation, redistribution, and model-weight implications are reviewed and approved.",
   "statuses": [
@@ -402,6 +402,28 @@
       "revision": "27.0_2026-09-17",
       "reported_size_mb": 37.48,
       "notes": "Scripted read speech is not spontaneous conversation. Consider only for a future speech/audio workstream or pronunciation evaluation; do not treat it as conversational text data, identify speakers, or re-host the dataset."
+    },
+    {
+      "source_id": "SRC-EQANUN-OFFICIAL-LEGAL-ACTS-001",
+      "title": "E-Qanun.az — Azerbaijan Unified Electronic Database of Legal Acts",
+      "source_url": "https://e-qanun.az/",
+      "source_type": "official_legal_and_administrative_documents",
+      "language": "az",
+      "license_claim": "Azerbaijan Copyright and Related Rights Law, Article 7 excludes official documents (laws, court decisions, and other legislative, administrative, or judicial texts) and their official translations from copyright objects. The Ministry of Justice identifies E-Qanun as the unified electronic legal-acts database and states it provides access to more than 50,000 documents.",
+      "license_spdx": null,
+      "legal_basis_url": "https://frameworks.e-qanun.az/4/f_4167.html",
+      "source_authority_evidence_url": "https://justice.gov.az/az/digital-justice/e-qanunaz-unified-electronic-database-of-legal-acts",
+      "evidence_checked_at": "2026-12-28",
+      "rights_status": "rights_pending",
+      "commercial_use": "potentially_permitted_for_article7_official_documents_subject_to_legal_review",
+      "adaptation": "legal_review_required; restrict to official Azerbaijani state documents and official translations",
+      "redistribution": "legal_review_required; exclude database compilation, third-party materials, and non-Azerbaijani issuing bodies",
+      "model_weight_compatibility": "legal_review_required",
+      "access_status": "public_free_access_reported_by_ministry_of_justice",
+      "content_status": "not_ingested",
+      "reported_document_count": 50000,
+      "revision": "live_database_unpinned",
+      "notes": "High-priority formal Azerbaijani language candidate, not conversational data. Ingest only individually identifiable official Azerbaijani laws, decrees, regulations, administrative/judicial documents, and official translations that fall within Article 7. Exclude ECHR/UN/foreign-body decisions, commentary, unofficial digests, legal publisher summaries, and user-submitted content. Pin the act ID, issuing body, publication/version/effective dates, canonical source URL, and SHA-256. Check privacy/personal-data restrictions for non-normative decisions and any database-specific terms before bulk collection."
     }
   ]
 }
