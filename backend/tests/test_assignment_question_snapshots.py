@@ -1,0 +1,210 @@
+import uuid
+
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.db import Base
+from app.deps import hash_password
+from app.main import create_app
+from app.models import (
+    Assignment,
+    AssignmentQuestionSnapshot,
+    ClassMember,
+    Classroom,
+    Organization,
+    OrganizationMembership,
+    QuestionBankItem,
+    User,
+)
+
+
+def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_path):
+    database_url = f"sqlite+pysqlite:///{tmp_path / 'assignment-snapshots.sqlite'}"
+    app = create_app(
+        Settings(
+            database_url=database_url,
+            jwt_secret_key="test-only-assignment-snapshot-secret",
+        )
+    )
+    Base.metadata.create_all(bind=app.state.db_engine)
+
+    with app.state.session_factory.begin() as db:
+        org = Organization(
+            name="Snapshot Məktəbi",
+            slug=f"snapshot-{uuid.uuid4().hex[:8]}",
+            organization_type="school",
+        )
+        teacher = User(
+            email="snapshot.teacher@rahat.test",
+            display_name="Müəllim",
+            role="teacher",
+            password_hash=hash_password("TeacherPassword123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        reviewer = User(
+            email="snapshot.reviewer@rahat.test",
+            display_name="Yoxlayıcı",
+            role="teacher",
+            password_hash=hash_password("ReviewerPassword123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        director = User(
+            email="snapshot.director@rahat.test",
+            display_name="Direktor",
+            role="teacher",
+            password_hash=hash_password("DirectorPassword123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        student = User(
+            email="snapshot.student@rahat.test",
+            display_name="Şagird",
+            role="student",
+            password_hash=hash_password("StudentPassword123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        db.add_all([org, teacher, reviewer, director, student])
+        db.flush()
+        classroom = Classroom(
+            organization_id=org.id,
+            created_by=teacher.id,
+            teacher_id=teacher.id,
+            name="5A",
+            grade_level=5,
+            join_code=uuid.uuid4().hex[:8],
+        )
+        db.add(classroom)
+        db.flush()
+        db.add_all([
+            OrganizationMembership(
+                organization_id=org.id, user_id=teacher.id, role="teacher", is_active=True
+            ),
+            OrganizationMembership(
+                organization_id=org.id, user_id=reviewer.id, role="teacher", is_active=True
+            ),
+            OrganizationMembership(
+                organization_id=org.id, user_id=director.id, role="director", is_active=True
+            ),
+            OrganizationMembership(
+                organization_id=org.id, user_id=student.id, role="student", is_active=True
+            ),
+            ClassMember(class_id=classroom.id, user_id=student.id, role="student"),
+        ])
+        assignment = Assignment(
+            class_id=classroom.id,
+            created_by=teacher.id,
+            title="Riyaziyyat yoxlaması",
+            is_published=False,
+        )
+        db.add(assignment)
+        db.flush()
+        organization_id = str(org.id)
+        assignment_id = str(assignment.id)
+        classroom_id = str(classroom.id)
+        db.commit()
+
+    def login(client, email, password):
+        response = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": password},
+        )
+        assert response.status_code == 200, response.text
+        return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+    with TestClient(app) as client:
+        teacher_headers = login(client, "snapshot.teacher@rahat.test", "TeacherPassword123!")
+        reviewer_headers = login(client, "snapshot.reviewer@rahat.test", "ReviewerPassword123!")
+        director_headers = login(client, "snapshot.director@rahat.test", "DirectorPassword123!")
+        student_headers = login(client, "snapshot.student@rahat.test", "StudentPassword123!")
+
+        created = client.post(
+            "/api/v1/question-bank/items",
+            headers=teacher_headers,
+            json={
+                "organization_id": organization_id,
+                "grade_level": 5,
+                "question_type": "numeric",
+                "prompt": "6 × 7 neçədir?",
+                "answer_key": {"value": 42},
+                "source_reference": "https://curriculum.example/question/42",
+            },
+        )
+        assert created.status_code == 201, created.text
+        question_id = created.json()["id"]
+
+        reviewed = client.post(
+            f"/api/v1/question-bank/items/{question_id}/pedagogical-review",
+            headers=reviewer_headers,
+            json={"decision": "approve"},
+        )
+        assert reviewed.status_code == 200, reviewed.text
+        rights = client.post(
+            f"/api/v1/question-bank/items/{question_id}/rights-review",
+            headers=director_headers,
+            json={
+                "rights_status": "verified_commercial",
+                "license_reference": "https://creativecommons.org/licenses/by/4.0/",
+            },
+        )
+        assert rights.status_code == 200, rights.text
+
+        attached = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions",
+            headers=teacher_headers,
+            json={"question_ids": [question_id]},
+        )
+        assert attached.status_code == 201, attached.text
+        assert len(attached.json()) == 1
+        assert attached.json()[0]["prompt"] == "6 × 7 neçədir?"
+        assert "answer_key" not in attached.json()[0]
+        assert "source_reference" not in attached.json()[0]
+        assert "license_reference" not in attached.json()[0]
+
+        duplicate = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions",
+            headers=teacher_headers,
+            json={"question_ids": [question_id]},
+        )
+        assert duplicate.status_code == 409
+
+        published = client.patch(
+            f"/api/v1/assignments/{assignment_id}",
+            headers=teacher_headers,
+            json={"is_published": True},
+        )
+        assert published.status_code == 200, published.text
+
+        learner_view = client.get(
+            f"/api/v1/assignments/{assignment_id}/questions",
+            headers=student_headers,
+        )
+        assert learner_view.status_code == 200, learner_view.text
+        learner_question = learner_view.json()[0]
+        assert learner_question["prompt"] == "6 × 7 neçədir?"
+        assert "answer_key" not in learner_question
+        assert "source_reference" not in learner_question
+        assert "license_reference" not in learner_question
+        assert "rights_status" not in learner_question
+        assert "review_status" not in learner_question
+
+        with client.app.state.session_factory.begin() as db:
+            item = db.get(QuestionBankItem, uuid.UUID(question_id))
+            item.prompt = "Mənbə sualı dəyişdirildi"
+            item.answer_key = {"value": 999}
+            snapshot = db.query(AssignmentQuestionSnapshot).filter_by(
+                assignment_id=uuid.UUID(assignment_id)
+            ).one()
+            assert snapshot.snapshot["prompt"] == "6 × 7 neçədir?"
+            assert snapshot.snapshot["answer_key"] == {"value": 42}
+
+        learner_view_after_edit = client.get(
+            f"/api/v1/assignments/{assignment_id}/questions",
+            headers=student_headers,
+        )
+        assert learner_view_after_edit.status_code == 200
+        assert learner_view_after_edit.json()[0]["prompt"] == "6 × 7 neçədir?"
+
+    app.state.db_engine.dispose()
