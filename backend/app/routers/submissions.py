@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import and_, case, distinct, func, select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit_log
@@ -13,10 +13,20 @@ from app.deps import (
     is_class_teacher,
     require_class_teacher,
 )
-from app.models import AnswerAttempt, Assignment, AssignmentQuestionSnapshot, Submission, User
+from app.models import (
+    AnswerAttempt,
+    Assignment,
+    AssignmentQuestionSnapshot,
+    ClassMember,
+    Submission,
+    User,
+)
 from app.schemas import (
     AnswerAttemptCreate,
     AnswerAttemptRead,
+    ClassLearningAnalyticsRead,
+    ClassLearningAnalyticsStudent,
+    StudentLearningHistoryItem,
     SubmissionCreate,
     SubmissionGrade,
     SubmissionRead,
@@ -390,3 +400,146 @@ def grade_submission(
     db.commit()
     db.refresh(submission)
     return submission
+
+
+
+@router.get(
+    "/api/v1/students/me/learning-history",
+    response_model=list[StudentLearningHistoryItem],
+)
+def get_my_learning_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Return only the authenticated student's own graded question history."""
+    _require_student(current_user)
+    rows = db.execute(
+        select(AnswerAttempt, AssignmentQuestionSnapshot, Assignment)
+        .join(
+            AssignmentQuestionSnapshot,
+            AssignmentQuestionSnapshot.id == AnswerAttempt.snapshot_id,
+        )
+        .join(Assignment, Assignment.id == AnswerAttempt.assignment_id)
+        .where(AnswerAttempt.student_id == current_user.id)
+        .order_by(AnswerAttempt.created_at.desc(), AnswerAttempt.id.desc())
+        .limit(200)
+    ).all()
+    history: list[dict] = []
+    for attempt, snapshot, assignment in rows:
+        data = snapshot.snapshot if isinstance(snapshot.snapshot, dict) else {}
+        history.append(
+            {
+                "attempt_id": attempt.id,
+                "assignment_id": assignment.id,
+                "assignment_title": assignment.title,
+                "snapshot_id": snapshot.id,
+                "subject_code": data.get("subject_code"),
+                "topic_code": data.get("topic_code"),
+                "prompt": data.get("prompt"),
+                "question_type": data.get("question_type"),
+                "attempt_number": attempt.attempt_number,
+                "result_status": attempt.result_status,
+                "created_at": attempt.created_at,
+            }
+        )
+    return history
+
+
+@router.get(
+    "/api/v1/classes/{class_id}/learning-analytics",
+    response_model=ClassLearningAnalyticsRead,
+)
+def get_class_learning_analytics(
+    class_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ClassLearningAnalyticsRead:
+    """Aggregate server-graded outcomes for one class; never expose raw answers."""
+    classroom = require_class_teacher(class_id, current_user, db)
+    rows = db.execute(
+        select(
+            User.id.label("student_id"),
+            User.display_name.label("student_name"),
+            func.count(AnswerAttempt.id).label("attempt_count"),
+            func.count(distinct(AnswerAttempt.snapshot_id)).label("questions_attempted"),
+            func.coalesce(
+                func.sum(case((AnswerAttempt.result_status == "correct", 1), else_=0)),
+                0,
+            ).label("correct_count"),
+            func.coalesce(
+                func.sum(case((AnswerAttempt.result_status == "incorrect", 1), else_=0)),
+                0,
+            ).label("incorrect_count"),
+            func.coalesce(
+                func.sum(case((AnswerAttempt.result_status == "manual_review", 1), else_=0)),
+                0,
+            ).label("manual_review_count"),
+        )
+        .select_from(ClassMember)
+        .join(User, User.id == ClassMember.user_id)
+        .outerjoin(Assignment, Assignment.class_id == class_id)
+        .outerjoin(
+            AnswerAttempt,
+            and_(
+                AnswerAttempt.assignment_id == Assignment.id,
+                AnswerAttempt.student_id == User.id,
+            ),
+        )
+        .where(
+            ClassMember.class_id == class_id,
+            ClassMember.role == "student",
+            User.is_active.is_(True),
+        )
+        .group_by(User.id, User.display_name)
+        .order_by(User.display_name, User.id)
+    ).all()
+
+    students: list[ClassLearningAnalyticsStudent] = []
+    totals = {
+        "attempt_count": 0,
+        "correct_count": 0,
+        "incorrect_count": 0,
+        "manual_review_count": 0,
+    }
+    for row in rows:
+        attempt_count = int(row.attempt_count or 0)
+        correct_count = int(row.correct_count or 0)
+        incorrect_count = int(row.incorrect_count or 0)
+        manual_review_count = int(row.manual_review_count or 0)
+        graded_count = correct_count + incorrect_count
+        students.append(
+            ClassLearningAnalyticsStudent(
+                student_id=row.student_id,
+                student_name=row.student_name,
+                attempt_count=attempt_count,
+                questions_attempted=int(row.questions_attempted or 0),
+                correct_count=correct_count,
+                incorrect_count=incorrect_count,
+                manual_review_count=manual_review_count,
+                accuracy_percent=(
+                    round(correct_count * 100 / graded_count, 2)
+                    if graded_count
+                    else None
+                ),
+            )
+        )
+        totals["attempt_count"] += attempt_count
+        totals["correct_count"] += correct_count
+        totals["incorrect_count"] += incorrect_count
+        totals["manual_review_count"] += manual_review_count
+
+    graded_total = totals["correct_count"] + totals["incorrect_count"]
+    return ClassLearningAnalyticsRead(
+        class_id=class_id,
+        student_count=len(students),
+        attempt_count=totals["attempt_count"],
+        correct_count=totals["correct_count"],
+        incorrect_count=totals["incorrect_count"],
+        manual_review_count=totals["manual_review_count"],
+        accuracy_percent=(
+            round(totals["correct_count"] * 100 / graded_total, 2)
+            if graded_total
+            else None
+        ),
+        students=students,
+    )
