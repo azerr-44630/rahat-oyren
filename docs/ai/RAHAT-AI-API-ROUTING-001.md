@@ -26,14 +26,16 @@ Enabling local inference requires the OpenAI API key because the current impleme
 
 ## Verified school-class grade context
 
-The learner may send an optional `class_id` with a chat request. The backend resolves it through the authenticated learner's school/class membership and reads the teacher-managed `grade_level` from the class record. The client cannot submit an authoritative grade number directly.
+The learner may send an optional `class_id` with a chat request. The backend resolves it through the authenticated learner's school/class membership and reads the teacher-managed `grade_level` from the class record. The client cannot submit an authoritative grade number directly. The request also carries a subject code (the current pilot uses `az-math`) and an explicit answer language (`az`, `ru` or `en`; Azerbaijani is the default).
 
 - If the learner has no selected class, the prompt receives no verified grade and must not claim grade-specific curriculum alignment.
 - If the selected class has no grade level, the explanation remains general.
-- The learner's class selector is disabled after the first turn; a new conversation is required before changing classes, so one dialogue does not silently switch grade context.
+- The learner's class selector is locked once a class is selected and the conversation has started; a new conversation is required before changing classes, so one dialogue does not silently switch grade context.
+- The answer-language selector is also locked after the first turn to keep one dialogue language-consistent.
+- The UI labels provider fallback answers as general explanations when no verified Rahat Öyrən source was used, and displays curriculum/source metadata for verified local evidence.
 - The response includes the server-resolved `grade_level`; source metadata may also include the grade of each retrieved evidence record.
 
-For local RAG, a grade-scoped request retrieves only records whose `curriculum_ref.grade_level` exactly matches the server-resolved class grade, in addition to the exact `topic_id` filter. Records without matching grade metadata are excluded. The grade value must be an integer from 1 to 11; malformed metadata is rejected by corpus validation. Example metadata shape:
+For local RAG, a grade-scoped request retrieves only records whose `curriculum_ref.grade_level`, `curriculum_ref.subject_code`, and top-level `language` exactly match the server-resolved grade, requested subject and answer language, in addition to the exact `topic_id` filter. Records without matching grade, subject, language or curriculum-verification metadata are excluded. The grade value must be an integer from 1 to 11; malformed metadata is rejected by corpus validation. Example metadata shape:
 
     "curriculum_ref": {
       "grade_level": 5,
