@@ -17,7 +17,7 @@ from app.deps import (
 )
 from app.models import ClassMember, Classroom, OrganizationMembership, User
 from app.rate_limit import consume_rate_limit
-from app.schemas import ClassCreate, ClassJoinByCode, ClassMemberAdd, ClassRead
+from app.schemas import ClassCreate, ClassGradeUpdate, ClassJoinByCode, ClassMemberAdd, ClassRead
 
 router = APIRouter(prefix="/api/v1/classes", tags=["classes"])
 
@@ -94,6 +94,7 @@ def create_class(
         created_by=current_user.id,
         teacher_id=assigned_teacher_id,
         name=payload.name.strip(),
+        grade_level=payload.grade_level,
         description=payload.description,
         join_code=code,
     )
@@ -118,6 +119,7 @@ def create_class(
         organization_id=classroom.organization_id,
         details={
             "name": classroom.name,
+            "grade_level": classroom.grade_level,
             "teacher_id": str(assigned_teacher_id) if assigned_teacher_id else None,
         },
     )
@@ -308,6 +310,38 @@ def get_class(
     db: Session = Depends(get_db),
 ) -> ClassRead:
     classroom = get_class_for_user(class_id, current_user, db)
+    return _class_read_for_user(classroom, current_user)
+
+
+@router.patch("/{class_id}", response_model=ClassRead)
+def update_class_grade(
+    class_id: uuid.UUID,
+    payload: ClassGradeUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ClassRead:
+    classroom = require_class_manager(class_id, current_user, db)
+    if "grade_level" not in payload.model_fields_set:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Sinif səviyyəsi sahəsi göndərilməlidir",
+        )
+    previous_grade = classroom.grade_level
+    classroom.grade_level = payload.grade_level
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="class.grade_level.update",
+        target_type="class",
+        target_id=classroom.id,
+        organization_id=classroom.organization_id,
+        details={
+            "previous_grade_level": previous_grade,
+            "grade_level": classroom.grade_level,
+        },
+    )
+    db.commit()
+    db.refresh(classroom)
     return _class_read_for_user(classroom, current_user)
 
 
