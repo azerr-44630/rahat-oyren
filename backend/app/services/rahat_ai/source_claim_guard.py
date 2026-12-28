@@ -14,7 +14,7 @@ _AUTHORITY_PATTERNS = (
     (
         "named_authority",
         re.compile(
-            r"\b(?:ARTİ|ARTI|Elm və Təhsil Nazirliyi|Təhsil Nazirliyi)\b",
+            r"\b(?:ARTİ|ARTI|DİM|DIM|UNESCO|OECD|Elm və Təhsil Nazirliyi\w*|Təhsil Nazirliyi\w*)\b",
             re.IGNORECASE | re.UNICODE,
         ),
     ),
