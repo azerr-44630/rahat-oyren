@@ -22,6 +22,7 @@ _AUTHORITY_PATTERNS = (
         "curriculum_attribution",
         re.compile(
             r"\b(?:kurikulumda|tədris proqramında|dərslikdə|standartda)\s+"
+            r"(?:(?:belə|açıq şəkildə)\s+)?"
             r"(?:göstərilir|qeyd olunur|nəzərdə tutulur|yazılıb|təsbit edilib|təsbit olunur)\b",
             re.IGNORECASE | re.UNICODE,
         ),
