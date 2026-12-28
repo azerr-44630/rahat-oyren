@@ -384,6 +384,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setAssignmentQuestions([]);
     setQuestionAttempts({});
     setQuestionAnswers({});
+    setQuestionAnswerBusyId('');
     setSelectedQuestionIds([]);
   }, [loadClasses]);
 
