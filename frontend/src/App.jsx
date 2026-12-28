@@ -436,6 +436,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setAssignmentQuestions([]);
     setQuestionAttempts({});
     setQuestionAnswers({});
+    setQuestionAnswerBusyId('');
     setSelectedQuestionIds([]);
     try {
       const list = await apiRequest(`/api/v1/classes/${classObj.id}/assignments`);
