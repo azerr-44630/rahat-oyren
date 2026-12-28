@@ -44,6 +44,7 @@ from app.services.rahat_ai.openai_service import (
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
+from app.services.rahat_ai.review_integrity import contains_contact_info, content_hmac
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
@@ -576,9 +577,13 @@ def chat_with_rahat_ai(
         )
     if route_name == "blocked":
         audit_codes.append("route_blocked")
+    review_hmac_key = getattr(settings, "jwt_secret_key", None)
     db.add(RahatAIQualityRecord(
         id=request_id,
         learner_id=current_user.id,
+        topic_id=topic_id,
+        question_hmac=content_hmac(review_hmac_key, payload.message.strip()[:3000]),
+        answer_hmac=content_hmac(review_hmac_key, answer),
         score=quality.score,
         event_codes=[event.value for event in quality_events] + audit_codes,
         safety_violation=quality.safety_violation,
