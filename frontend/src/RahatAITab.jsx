@@ -200,13 +200,11 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
 
   async function startNewConversation() {
     if (sending) return;
-    if (sessionId) {
-      try {
-        await deleteStoredSession();
-      } catch (error) {
-        setNotice(error.message || 'Əvvəlki söhbəti silmək mümkün olmadı.');
-        return;
-      }
+    try {
+      await deleteStoredSession();
+    } catch (error) {
+      setNotice(error.message || 'Əvvəlki söhbəti silmək mümkün olmadı.');
+      return;
     }
     setMessages([INITIAL_MESSAGE]);
     setMessage('');
@@ -215,7 +213,10 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
 
   async function handleTopicChange(event) {
     const nextTopic = event.target.value;
-    if (sessionId && nextTopic.trim() !== topicId.trim()) {
+    const hasStoredSession = Boolean(sessionId || (
+      sessionStorageKey && window.localStorage.getItem(sessionStorageKey)
+    ));
+    if (hasStoredSession && nextTopic.trim() !== topicId.trim()) {
       try {
         await deleteStoredSession();
         setMessages([INITIAL_MESSAGE]);
@@ -234,13 +235,11 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       setNotice('Yadda saxlama növbəti mesajdan başlayır; əvvəlki mesajlar köçürülmür. Tarixçə 30 gün fəaliyyətsizlikdən sonra silinir.');
       return;
     }
-    if (sessionId) {
-      try {
-        await deleteStoredSession();
-      } catch (error) {
-        setNotice(error.message || 'Söhbət tarixçəsini silmək mümkün olmadı.');
-        return;
-      }
+    try {
+      await deleteStoredSession();
+    } catch (error) {
+      setNotice(error.message || 'Söhbət tarixçəsini silmək mümkün olmadı.');
+      return;
     }
     setSaveConversation(false);
     setNotice('Söhbət tarixçəsinin saxlanması dayandırıldı.');
