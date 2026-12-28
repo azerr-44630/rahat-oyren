@@ -503,6 +503,12 @@ def iter_human_dialogue_jsonl(
         except (json.JSONDecodeError, ValueError, RecursionError) as exc:
             raise DialogueJSONLError(f"sətir {line_number}: etibarsız JSON: {exc}") from exc
         try:
-            yield parse_human_dialogue_record(payload)
+            record = parse_human_dialogue_record(payload)
+            report = validate_human_dialogue_record(record)
+            if report.errors:
+                raise DialogueJSONLError(
+                    "; ".join(issue.message for issue in report.errors)
+                )
+            yield record
         except DialogueJSONLError as exc:
             raise DialogueJSONLError(f"sətir {line_number}: {exc}") from exc
