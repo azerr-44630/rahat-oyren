@@ -27,7 +27,7 @@ async def _run_chat_session_retention_worker(session_factory) -> None:
                 session_factory,
             )
             if deleted_count:
-                logger.info("Purged %s expired Rahat AI chat sessions", deleted_count)
+                logger.info("Purged %s expired Rahat AI records", deleted_count)
         except Exception:
             logger.exception("Rahat AI chat-session retention sweep failed")
 
