@@ -20,8 +20,8 @@ _MAX_EXPRESSION_LENGTH = 100
 _MAX_AST_NODES = 64
 _MAX_INTEGER_BITS = 256
 _QUESTION_EXPRESSION_RE = re.compile(
-    r"(?<![\\w.])(?P<expression>[0-9]+(?:[.,][0-9]+)?"
-    r"(?:\\s*[+\\-−×xX*/÷·]\\s*[0-9]+(?:[.,][0-9]+)?)+)(?![\\w.])"
+    r"(?<![\w.])(?P<expression>[0-9]+(?:[.,][0-9]+)?"
+    r"(?:\s*[+\-−×xX*/÷·]\s*[0-9]+(?:[.,][0-9]+)?)+)(?![\w.])"
 )
 
 
@@ -130,7 +130,7 @@ def verify_question_answer_alignment(
     checked = 0
     mismatches: list[str] = []
     for raw_line in answer.splitlines():
-        line = re.sub(r"^\\s*\\d+[.)]\\s+", "", raw_line)
+        line = re.sub(r"^\s*\d+[.)]\s+", "", raw_line)
         for match in _EQUATION_RE.finditer(line):
             left = _evaluate_numeric_expression(match.group("left"))
             right = _evaluate_numeric_expression(match.group("right"))
