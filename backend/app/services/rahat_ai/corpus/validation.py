@@ -9,6 +9,7 @@ import json
 import re
 from collections.abc import Mapping
 from typing import Iterable
+from urllib.parse import urlparse
 
 from app.services.rahat_ai.corpus.normalization import normalized_text
 from app.services.rahat_ai.corpus.schema import (
@@ -166,10 +167,19 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                     if curriculum_grade is None:
                         missing_curriculum_fields.append("grade_level")
                     reviewed_at = record.curriculum_ref.get("reviewed_at")
+                    source_reference = record.curriculum_ref.get("source_reference")
+                    parsed_source_reference = (
+                        urlparse(source_reference)
+                        if isinstance(source_reference, str)
+                        else None
+                    )
                     if (
                         missing_curriculum_fields
                         or not isinstance(reviewed_at, str)
                         or not _audit_timestamp_is_aware(reviewed_at)
+                        or parsed_source_reference is None
+                        or parsed_source_reference.scheme != "https"
+                        or not parsed_source_reference.netloc
                     ):
                         issues.append(ValidationIssue(
                             "incomplete_curriculum_ref",
