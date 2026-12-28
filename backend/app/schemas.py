@@ -468,7 +468,7 @@ class RahatAIFeedbackRequest(BaseModel):
     share_with_teacher: bool = False
     organization_id: uuid.UUID | None = None
     question_text: str | None = Field(default=None, min_length=1, max_length=3000)
-    answer_text: str | None = Field(default=None, min_length=1, max_length=2000)
+    answer_text: str | None = Field(default=None, min_length=1, max_length=6000)
     comment: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
