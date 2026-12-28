@@ -156,6 +156,29 @@ class AssignmentRead(BaseModel):
     created_at: datetime | None = None
 
 
+class AssignmentQuestionAttach(BaseModel):
+    question_ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def unique_question_ids(self):
+        if len(set(self.question_ids)) != len(self.question_ids):
+            raise ValueError("Sual ID-ləri təkrarlana bilməz")
+        return self
+
+
+class AssignmentQuestionRead(BaseModel):
+    id: uuid.UUID
+    position: int
+    question_id: uuid.UUID
+    subject_code: str
+    grade_level: int
+    topic_code: str | None = None
+    learning_outcome_code: str | None = None
+    question_type: str
+    prompt: str
+    options: list[dict[str, str]] | None = None
+
+
 class QuestionOption(BaseModel):
     id: str = Field(min_length=1, max_length=20)
     text: str = Field(min_length=1, max_length=300)

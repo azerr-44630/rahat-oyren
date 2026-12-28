@@ -349,6 +349,31 @@ class Assignment(Base):
     )
 
 
+class AssignmentQuestionSnapshot(Base):
+    """Immutable, versioned copy of an approved question attached to an assignment."""
+
+    __tablename__ = "assignment_question_snapshots"
+    __table_args__ = (
+        UniqueConstraint("assignment_id", "position", name="uq_assignment_question_position"),
+        UniqueConstraint("assignment_id", "question_id", name="uq_assignment_question_source"),
+        CheckConstraint("position >= 0", name="ck_assignment_question_position_non_negative"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    assignment_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("assignments.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("question_bank_items.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Submission(Base):
     """Student submission and teacher feedback for an assignment."""
 
