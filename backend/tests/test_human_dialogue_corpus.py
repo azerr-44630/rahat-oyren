@@ -12,6 +12,7 @@ from app.services.rahat_ai.corpus.dialogue import (
     HumanDialogueRecord,
     iter_human_dialogue_jsonl,
     parse_human_dialogue_record,
+    validate_human_dialogue_record,
     validate_human_dialogue_records,
 )
 
@@ -258,3 +259,12 @@ def test_jsonl_reader_rejects_contact_data_even_when_shape_is_valid():
         list(iter_human_dialogue_jsonl(
             BytesIO((json.dumps(payload) + "\n").encode("utf-8"))
         ))
+
+
+
+def test_single_turn_validation_never_claims_full_dialogue_training_eligibility():
+    record = _valid_dialogue()[0]
+    report = validate_human_dialogue_record(record)
+    assert report.is_valid
+    assert not report.dialogue_integrity_checked
+    assert not report.training_eligible
