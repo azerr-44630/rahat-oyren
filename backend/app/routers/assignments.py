@@ -14,10 +14,171 @@ from app.deps import (
     is_class_teacher,
     require_class_teacher,
 )
-from app.models import Assignment, ClassMember, Submission, User
-from app.schemas import AssignmentCreate, AssignmentRead, AssignmentUpdate
+from app.models import (
+    Assignment,
+    AssignmentQuestionSnapshot,
+    ClassMember,
+    QuestionBankItem,
+    Submission,
+    User,
+)
+from app.schemas import (
+    AssignmentCreate,
+    AssignmentQuestionAttach,
+    AssignmentQuestionRead,
+    AssignmentRead,
+    AssignmentUpdate,
+)
 
 router = APIRouter(tags=["assignments"])
+
+
+@router.post(
+    "/api/v1/assignments/{assignment_id}/questions",
+    response_model=list[AssignmentQuestionRead],
+    status_code=status.HTTP_201_CREATED,
+)
+def attach_assignment_questions(
+    assignment_id: uuid.UUID,
+    payload: AssignmentQuestionAttach,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[AssignmentQuestionSnapshot]:
+    assignment = db.scalar(
+        select(Assignment).where(Assignment.id == assignment_id).with_for_update()
+    )
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    classroom = require_class_teacher(assignment.class_id, current_user, db)
+    if assignment.is_published:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Dərc edilmiş tapşırığa sual əlavə etmək olmaz",
+        )
+    existing = db.scalar(
+        select(AssignmentQuestionSnapshot.id)
+        .where(AssignmentQuestionSnapshot.assignment_id == assignment_id)
+        .limit(1)
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Tapşırıq sualları artıq əlavə edilib; dərcdən əvvəl dəst dəyişdirilməlidir",
+        )
+
+    questions = list(
+        db.scalars(
+            select(QuestionBankItem).where(
+                QuestionBankItem.id.in_(payload.question_ids)
+            )
+        ).all()
+    )
+    by_id = {item.id: item for item in questions}
+    if len(by_id) != len(payload.question_ids):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Suallardan biri tapılmadı")
+
+    snapshots: list[AssignmentQuestionSnapshot] = []
+    for position, question_id in enumerate(payload.question_ids):
+        item = by_id[question_id]
+        if (
+            classroom.organization_id is None
+            or item.organization_id != classroom.organization_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Sual yalnız aid olduğu təşkilatın sinfinə əlavə edilə bilər",
+            )
+        if item.review_status != "approved" or item.rights_status != "verified_commercial":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Yalnız pedaqoji və kommersiya hüquqları təsdiqlənmiş suallar əlavə edilə bilər",
+            )
+        if classroom.grade_level is not None and item.grade_level != classroom.grade_level:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Sualın sinif səviyyəsi tapşırığın sinfi ilə uyğun deyil",
+            )
+        snapshots.append(
+            AssignmentQuestionSnapshot(
+                assignment_id=assignment.id,
+                question_id=item.id,
+                position=position,
+                source_updated_at=item.updated_at,
+                snapshot={
+                    "subject_code": item.subject_code,
+                    "grade_level": item.grade_level,
+                    "topic_code": item.topic_code,
+                    "learning_outcome_code": item.learning_outcome_code,
+                    "question_type": item.question_type,
+                    "prompt": item.prompt,
+                    "options": item.options,
+                    "answer_key": item.answer_key,
+                    "source_reference": item.source_reference,
+                    "license_reference": item.license_reference,
+                    "rights_status": item.rights_status,
+                    "review_status": item.review_status,
+                },
+            )
+        )
+    db.add_all(snapshots)
+    db.flush()
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="assignment.questions.attach",
+        target_type="assignment",
+        target_id=assignment.id,
+        organization_id=classroom.organization_id,
+        details={"question_count": len(snapshots), "snapshot_ids": [str(x.id) for x in snapshots]},
+    )
+    db.commit()
+    for snapshot in snapshots:
+        db.refresh(snapshot)
+    return snapshots
+
+
+@router.get(
+    "/api/v1/assignments/{assignment_id}/questions",
+    response_model=list[AssignmentQuestionRead],
+)
+def list_assignment_questions(
+    assignment_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    assignment = db.get(Assignment, assignment_id)
+    if assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    classroom = get_class_for_user(assignment.class_id, current_user, db)
+    if not is_class_teacher(classroom, current_user, db) and not assignment.is_published:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    rows = db.scalars(
+        select(AssignmentQuestionSnapshot)
+        .where(AssignmentQuestionSnapshot.assignment_id == assignment_id)
+        .order_by(AssignmentQuestionSnapshot.position)
+    ).all()
+    # Explicit allow-list: answer keys, license/source evidence and review metadata
+    # never cross the student-facing API boundary.
+    return [
+        {
+            "id": row.id,
+            "position": row.position,
+            "question_id": row.question_id,
+            **{
+                key: row.snapshot.get(key)
+                for key in (
+                    "subject_code",
+                    "grade_level",
+                    "topic_code",
+                    "learning_outcome_code",
+                    "question_type",
+                    "prompt",
+                    "options",
+                )
+            },
+        }
+        for row in rows
+    ]
 
 
 @router.post(
