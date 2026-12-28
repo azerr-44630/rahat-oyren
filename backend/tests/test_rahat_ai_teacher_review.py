@@ -207,6 +207,35 @@ def test_feedback_is_only_recorded_when_teacher_sharing_is_not_selected(tmp_path
 
 
 
+def test_teacher_review_availability_is_fail_closed(tmp_path):
+    engine = _create_db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _create_user(db, "availability-student@example.test", "student")
+            disabled_request = SimpleNamespace(
+                app=SimpleNamespace(
+                    state=SimpleNamespace(
+                        settings=SimpleNamespace(rahat_ai_teacher_review_enabled=False)
+                    )
+                )
+            )
+            enabled_request = SimpleNamespace(
+                app=SimpleNamespace(
+                    state=SimpleNamespace(
+                        settings=SimpleNamespace(rahat_ai_teacher_review_enabled=True)
+                    )
+                )
+            )
+            assert ai_router.read_rahat_ai_teacher_review_availability(
+                disabled_request, learner
+            ) == {"enabled": False}
+            assert ai_router.read_rahat_ai_teacher_review_availability(
+                enabled_request, learner
+            ) == {"enabled": True}
+    finally:
+        engine.dispose()
+
+
 def test_teacher_sharing_is_disabled_without_deployment_consent_gate(tmp_path):
     engine = _create_db(tmp_path)
     try:
