@@ -111,6 +111,23 @@ def test_question_requires_independent_pedagogical_and_commercial_rights_reviews
         assert len(reviewer_queue.json()) == 1
         assert reviewer_queue.json()[0]["id"] == item_id
         assert reviewer_queue.json()[0]["answer_key"] == {"value": 42}
+        assert reviewer_queue.json()[0]["can_review_pedagogy"] is True
+        assert reviewer_queue.json()[0]["can_review_rights"] is False
+
+        author_queue = client.get(
+            f"/api/v1/question-bank/items?organization_id={organization_id}",
+            headers=author_headers,
+        )
+        assert author_queue.status_code == 200
+        assert author_queue.json()[0]["can_review_pedagogy"] is False
+        assert author_queue.json()[0]["can_review_rights"] is False
+
+        director_queue = client.get(
+            f"/api/v1/question-bank/items?organization_id={organization_id}",
+            headers=director_headers,
+        )
+        assert director_queue.status_code == 200
+        assert director_queue.json()[0]["can_review_rights"] is True
 
         outsider_queue = client.get(
             f"/api/v1/question-bank/items?organization_id={organization_id}",
