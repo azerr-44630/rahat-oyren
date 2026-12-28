@@ -536,7 +536,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
                             </span>
                             <small className="muted">
                               Paylaşım yalnız seçdiyin məktəbin müəllimlərinə görünür, 30 gün saxlanılır və AI təliminə daxil edilmir.
-                              Məktəbli hesabları üçün valideyn/qəyyum razılığı ayrıca tələb oluna bilər.
+                              Şəxsi əlaqə məlumatlarını çıxar. Məktəbli hesabları üçün valideyn/qəyyum razılığı ayrıca tələb oluna bilər.
                             </small>
                           </label>
                           {shareWithTeacher && (
