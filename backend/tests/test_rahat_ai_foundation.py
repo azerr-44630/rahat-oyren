@@ -125,7 +125,7 @@ def test_new_topic_does_not_claim_previous_lesson_continuity():
 def test_existing_topic_keeps_continue_opening():
     memory = LearningMemory(
         learner_id="learner-1",
-        topics=(TopicProgress("fractions", LearningStatus.INTRODUCED),),
+        topics=(TopicProgress("fractions", LearningStatus.DEVELOPING, independent_successes=1),),
     )
     plan = build_daily_plan(memory, "fractions")
     assert "Keçdiyimiz yerdən davam" in plan.opening_message
