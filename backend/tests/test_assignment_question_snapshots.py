@@ -67,7 +67,15 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
             email_verified=True,
             is_active=True,
         )
-        db.add_all([org, teacher, reviewer, director, student])
+        outsider = User(
+            email="snapshot.outsider@rahat.test",
+            display_name="Başqa sinif şagirdi",
+            role="student",
+            password_hash=hash_password("OutsiderPassword123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        db.add_all([org, teacher, reviewer, director, student, outsider])
         db.flush()
         classroom = Classroom(
             organization_id=org.id,
@@ -91,6 +99,9 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
             ),
             OrganizationMembership(
                 organization_id=org.id, user_id=student.id, role="student", is_active=True
+            ),
+            OrganizationMembership(
+                organization_id=org.id, user_id=outsider.id, role="student", is_active=True
             ),
             ClassMember(class_id=classroom.id, user_id=student.id, role="student"),
         ])
@@ -120,6 +131,7 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         reviewer_headers = login(client, "snapshot.reviewer@rahat.test", "ReviewerPassword123!")
         director_headers = login(client, "snapshot.director@rahat.test", "DirectorPassword123!")
         student_headers = login(client, "snapshot.student@rahat.test", "StudentPassword123!")
+        outsider_headers = login(client, "snapshot.outsider@rahat.test", "OutsiderPassword123!")
 
         created = client.post(
             "/api/v1/question-bank/items",
@@ -192,6 +204,27 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert "license_reference" not in learner_question
         assert "rights_status" not in learner_question
         assert "review_status" not in learner_question
+
+        teacher_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=teacher_headers,
+            json={"answer": "42"},
+        )
+        assert teacher_answer.status_code == 403
+
+        outsider_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=outsider_headers,
+            json={"answer": "42"},
+        )
+        assert outsider_answer.status_code == 403
+
+        wrong_assignment = client.post(
+            f"/api/v1/assignments/{uuid.uuid4()}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "42"},
+        )
+        assert wrong_assignment.status_code == 404
 
         first_answer = client.post(
             f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
