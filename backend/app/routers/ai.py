@@ -252,8 +252,7 @@ def _load_topic_signals(db: Session, user: User, topic_id: str) -> list[Learning
         select(RahatAILearningEvent)
         .where(
             RahatAILearningEvent.learner_id == user.id,
-            (RahatAILearningEvent.topic_id == topic_id)
-            | (RahatAILearningEvent.topic_id.is_(None)),
+            RahatAILearningEvent.topic_id == topic_id,
         )
         .order_by(RahatAILearningEvent.created_at.desc())
         .limit(20)
@@ -262,6 +261,14 @@ def _load_topic_signals(db: Session, user: User, topic_id: str) -> list[Learning
         LearningSignal(kind=row.event_type, topic_id=row.topic_id or topic_id)
         for row in reversed(rows)
     ]
+
+
+def _consume_topic_action_signals(db: Session, user: User, topic_id: str) -> None:
+    """Treat learner action signals as one-turn instructions, not permanent state."""
+    db.query(RahatAILearningEvent).filter(
+        RahatAILearningEvent.learner_id == user.id,
+        RahatAILearningEvent.topic_id == topic_id,
+    ).delete(synchronize_session=False)
 
 
 def _build_plan(db: Session, user: User, topic_id: str):
@@ -458,6 +465,9 @@ def chat_with_rahat_ai(
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
 
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
+    # Consume one-turn learner actions when this chat request is accepted. The
+    # quota commit persists this together with the quota reservation.
+    _consume_topic_action_signals(db, current_user, topic_id)
     _consume_daily_quota(db, current_user, getattr(settings, "ai_daily_request_limit", 25))
     if payload.session_id is not None:
         # Re-lock and refresh after the quota transaction committed. Concurrent
