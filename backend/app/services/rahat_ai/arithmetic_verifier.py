@@ -1,0 +1,135 @@
+"""Deterministic verification for explicit numeric equalities in tutor answers.
+
+This is a narrow arithmetic guard, not a verifier for prose or curriculum facts.
+It evaluates only bounded numeric expressions using an AST allowlist; it never evals code.
+"""
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass
+from fractions import Fraction
+import math
+import re
+
+
+_EXPRESSION = r"[0-9][0-9\s.,()+\-*/×÷:−·xX]{0,80}"
+_EQUATION_RE = re.compile(
+    rf"(?<![<>=])(?P<left>{_EXPRESSION})\s*=(?!=)\s*(?P<right>{_EXPRESSION})"
+)
+_MAX_EXPRESSION_LENGTH = 100
+_MAX_AST_NODES = 64
+_MAX_INTEGER_BITS = 256
+
+
+@dataclass(frozen=True, slots=True)
+class ArithmeticVerificationResult:
+    passed: bool
+    checked_equations: int
+    mismatches: tuple[str, ...]
+
+
+class _UnsupportedExpression(Exception):
+    pass
+
+
+class _InvalidArithmetic(Exception):
+    pass
+
+
+def _normalize_expression(value: str) -> str:
+    expression = value.strip().rstrip(".,;!?")
+    expression = (
+        expression.replace("×", "*")
+        .replace("·", "*")
+        .replace("÷", "/")
+        .replace(":", "/")
+        .replace("−", "-")
+    )
+    expression = re.sub(r"(?<=\d),(?=\d)", ".", expression)
+    expression = re.sub(r"(?<=\d)\s*[xX]\s*(?=\d)", "*", expression)
+    return expression.strip()
+
+
+def _bounded(value: Fraction) -> Fraction:
+    if (
+        value.numerator.bit_length() > _MAX_INTEGER_BITS
+        or value.denominator.bit_length() > _MAX_INTEGER_BITS
+    ):
+        raise _InvalidArithmetic("numeric result exceeds verifier bounds")
+    return value
+
+
+def _evaluate_node(node: ast.AST) -> Fraction:
+    if isinstance(node, ast.Constant):
+        if type(node.value) is int:
+            return _bounded(Fraction(node.value))
+        if type(node.value) is float and math.isfinite(node.value):
+            return _bounded(Fraction(str(node.value)))
+        raise _UnsupportedExpression
+
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        value = _evaluate_node(node.operand)
+        return _bounded(value if isinstance(node.op, ast.UAdd) else -value)
+
+    if isinstance(node, ast.BinOp):
+        left = _evaluate_node(node.left)
+        right = _evaluate_node(node.right)
+        if isinstance(node.op, ast.Add):
+            return _bounded(left + right)
+        if isinstance(node.op, ast.Sub):
+            return _bounded(left - right)
+        if isinstance(node.op, ast.Mult):
+            return _bounded(left * right)
+        if isinstance(node.op, ast.Div):
+            if right == 0:
+                raise _InvalidArithmetic("division by zero")
+            return _bounded(left / right)
+
+    raise _UnsupportedExpression
+
+
+def _evaluate_numeric_expression(value: str) -> Fraction | None:
+    expression = _normalize_expression(value)
+    if not expression or len(expression) > _MAX_EXPRESSION_LENGTH:
+        return None
+    try:
+        parsed = ast.parse(expression, mode="eval")
+    except (SyntaxError, ValueError):
+        return None
+    if sum(1 for _ in ast.walk(parsed)) > _MAX_AST_NODES:
+        return None
+    try:
+        return _evaluate_node(parsed.body)
+    except _UnsupportedExpression:
+        return None
+
+
+def verify_numeric_equalities(answer: str) -> ArithmeticVerificationResult:
+    """Check explicit, parseable numeric equations; ignore variables and prose claims."""
+    checked = 0
+    mismatches: list[str] = []
+
+    for line in answer.splitlines():
+        for match in _EQUATION_RE.finditer(line):
+            left_text = match.group("left").strip()
+            right_text = match.group("right").strip()
+            try:
+                left_value = _evaluate_numeric_expression(left_text)
+                right_value = _evaluate_numeric_expression(right_text)
+            except _InvalidArithmetic:
+                checked += 1
+                mismatches.append(f"{left_text} = {right_text}"[:160])
+                continue
+
+            if left_value is None or right_value is None:
+                continue
+
+            checked += 1
+            if left_value != right_value:
+                mismatches.append(f"{left_text} = {right_text}"[:160])
+
+    return ArithmeticVerificationResult(
+        passed=not mismatches,
+        checked_equations=checked,
+        mismatches=tuple(mismatches),
+    )
