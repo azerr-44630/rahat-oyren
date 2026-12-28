@@ -363,6 +363,11 @@ def add_organization_member(
     )
 
     if current_user.role != "admin":
+        if payload.role == "student":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Direktor və müavin şagirdi birbaşa məktəbə bağlaya bilməz. Şagird yalnız özünün və ya qanuni nümayəndəsinin təsdiqlədiyi dəvətlə qoşula bilər.",
+            )
         if payload.role == "director":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
