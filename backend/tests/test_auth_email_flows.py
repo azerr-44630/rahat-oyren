@@ -49,17 +49,26 @@ def test_registration_requires_email_verification_and_token_is_single_use(auth_c
     assert login_before_verification.status_code == 403
 
     raw_token = sent_emails[0][3]
-    verified = client.post("/api/v1/auth/verify-email", json={"token": raw_token})
+    verified = client.post(
+        "/api/v1/auth/verify-email",
+        json={"token": raw_token, "new_password": "MailboxOwnerPass456!"},
+    )
     assert verified.status_code == 200
     assert client.post(
-        "/api/v1/auth/verify-email", json={"token": raw_token}
+        "/api/v1/auth/verify-email",
+        json={"token": raw_token, "new_password": "AnotherPass789!"},
     ).status_code == 400
 
-    login_after_verification = client.post(
+    attacker_password_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "new.student@example.com", "password": "InitialPass123!"},
+        json={"email": "new.student@example.com", "password": "AttackerChosenPass123!"},
     )
-    assert login_after_verification.status_code == 200
+    owner_password_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "new.student@example.com", "password": "MailboxOwnerPass456!"},
+    )
+    assert attacker_password_login.status_code == 401
+    assert owner_password_login.status_code == 200
 
 
 def test_password_reset_token_is_single_use_and_changes_password(auth_client):
@@ -75,7 +84,8 @@ def test_password_reset_token_is_single_use_and_changes_password(auth_client):
     assert registration.status_code == 201
     verification_token = sent_emails[-1][3]
     assert client.post(
-        "/api/v1/auth/verify-email", json={"token": verification_token}
+        "/api/v1/auth/verify-email",
+        json={"token": verification_token, "new_password": "InitialPass123!"},
     ).status_code == 200
 
     old_login = client.post(
