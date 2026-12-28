@@ -50,7 +50,15 @@ def test_question_requires_independent_pedagogical_and_commercial_rights_reviews
             email_verified=True,
             is_active=True,
         )
-        db.add_all([org, author, reviewer, director])
+        outsider = User(
+            email="review.outsider@rahat.test",
+            display_name="Başqa təşkilat müəllimi",
+            role="teacher",
+            password_hash=hash_password("OutsiderPassword123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        db.add_all([org, author, reviewer, director, outsider])
         db.flush()
         db.add_all([
             OrganizationMembership(
@@ -78,6 +86,7 @@ def test_question_requires_independent_pedagogical_and_commercial_rights_reviews
         author_headers = login(client, "review.author@rahat.test", "AuthorPassword123!")
         reviewer_headers = login(client, "review.teacher@rahat.test", "ReviewerPassword123!")
         director_headers = login(client, "review.director@rahat.test", "DirectorPassword123!")
+        outsider_headers = login(client, "review.outsider@rahat.test", "OutsiderPassword123!")
 
         created = client.post(
             "/api/v1/question-bank/items",
@@ -94,6 +103,21 @@ def test_question_requires_independent_pedagogical_and_commercial_rights_reviews
         )
         assert created.status_code == 201, created.text
         item_id = created.json()["id"]
+        reviewer_queue = client.get(
+            f"/api/v1/question-bank/items?organization_id={organization_id}",
+            headers=reviewer_headers,
+        )
+        assert reviewer_queue.status_code == 200, reviewer_queue.text
+        assert len(reviewer_queue.json()) == 1
+        assert reviewer_queue.json()[0]["id"] == item_id
+        assert reviewer_queue.json()[0]["answer_key"] == {"value": 42}
+
+        outsider_queue = client.get(
+            f"/api/v1/question-bank/items?organization_id={organization_id}",
+            headers=outsider_headers,
+        )
+        assert outsider_queue.status_code == 403
+
         assert created.json()["rights_status"] == "review_required"
         assert created.json()["review_status"] == "draft"
 
