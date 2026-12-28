@@ -95,8 +95,6 @@ def list_question_bank_items(
     statement = select(QuestionBankItem).where(
         QuestionBankItem.organization_id == organization_id
     )
-    if current_user.role != "admin" and "director" not in roles:
-        statement = statement.where(QuestionBankItem.created_by == current_user.id)
     statement = statement.order_by(QuestionBankItem.created_at.desc())
     return list(db.scalars(statement).all())
 
