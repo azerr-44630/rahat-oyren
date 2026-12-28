@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from './api';
 
 const OUTCOME_LABELS = {
@@ -21,7 +21,7 @@ export default function RahatAIReviewQueue({ organizationId, notify }) {
   const [notes, setNotes] = useState({});
   const [resolvingId, setResolvingId] = useState('');
 
-  async function loadCases() {
+  const loadCases = useCallback(async () => {
     if (!organizationId) {
       setCases([]);
       return;
@@ -40,11 +40,11 @@ export default function RahatAIReviewQueue({ organizationId, notify }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [organizationId, caseStatus, notify]);
 
   useEffect(() => {
     loadCases();
-  }, [organizationId, caseStatus]);
+  }, [loadCases]);
 
   async function resolveCase(reviewCase) {
     const outcome = outcomes[reviewCase.id] || 'needs_correction';
