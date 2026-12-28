@@ -130,7 +130,11 @@ def record_topic_discussed(memory: LearningMemory, topic_id: str) -> LearningMem
     else:
         updated_topic = TopicProgress(
             topic_id=existing.topic_id,
-            status=existing.status,
+            status=(
+                LearningStatus.INTRODUCED
+                if existing.status == LearningStatus.NOT_STARTED
+                else existing.status
+            ),
             independent_successes=existing.independent_successes,
             supported_successes=existing.supported_successes,
             recent_errors=existing.recent_errors,
