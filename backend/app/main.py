@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import config as config_module
 from app import db as db_module
 from app.routers import ai, assignments, audit_logs, auth, classes, documents, meetings, organizations, question_bank, submissions, users
-from app.services.rahat_ai.chat_retention import purge_expired_chat_sessions_with_factory
+from app.services.rahat_ai.chat_retention import purge_expired_ai_records_with_factory
 
 
 logger = logging.getLogger("rahat_oyren.api")
@@ -23,11 +23,11 @@ async def _run_chat_session_retention_worker(session_factory) -> None:
         await asyncio.sleep(CHAT_SESSION_CLEANUP_INTERVAL_SECONDS)
         try:
             deleted_count = await asyncio.to_thread(
-                purge_expired_chat_sessions_with_factory,
+                purge_expired_ai_records_with_factory,
                 session_factory,
             )
             if deleted_count:
-                logger.info("Purged %s expired Rahat AI chat sessions", deleted_count)
+                logger.info("Purged %s expired Rahat AI records", deleted_count)
         except Exception:
             logger.exception("Rahat AI chat-session retention sweep failed")
 
