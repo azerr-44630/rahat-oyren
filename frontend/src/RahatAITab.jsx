@@ -58,8 +58,12 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         setSaveConversation(true);
         setNotice('Əvvəlki söhbətin bərpa edildi. Tarixçə 30 gün fəaliyyətsizlikdən sonra silinir.');
       })
-      .catch(() => {
-        window.localStorage.removeItem(sessionStorageKey);
+      .catch((error) => {
+        if (error.status === 404) {
+          window.localStorage.removeItem(sessionStorageKey);
+        } else if (!cancelled) {
+          setNotice(error.message || 'Əvvəlki söhbəti yükləmək mümkün olmadı.');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingSession(false);
@@ -150,6 +154,10 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         { role: 'assistant', content: data.answer, decisionMap: data.decision_map },
       ]);
     } catch (error) {
+      if (error.status === 404 && sessionId) {
+        if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
+        setSessionId('');
+      }
       setNotice(error.message || 'Rahat AI hazırda cavab verə bilmir.');
     } finally {
       setSending(false);
@@ -190,6 +198,24 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setMessages([INITIAL_MESSAGE]);
     setMessage('');
     setNotice('Yeni söhbət başladı.');
+  }
+
+  async function handleTopicChange(event) {
+    const nextTopic = event.target.value;
+    if (sessionId && nextTopic.trim() !== topicId.trim()) {
+      try {
+        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
+          method: 'DELETE',
+        });
+        if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
+        setSessionId('');
+        setMessages([INITIAL_MESSAGE]);
+      } catch (error) {
+        setNotice(error.message || 'Mövzunu dəyişməzdən əvvəl əvvəlki söhbəti silmək mümkün olmadı.');
+        return;
+      }
+    }
+    setTopicId(nextTopic);
   }
 
   async function handleConversationStorageChange(event) {
@@ -277,7 +303,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
 
         <label className="field">
           <span>Bu gün hansı mövzunu öyrənirik?</span>
-          <input value={topicId} onChange={(event) => setTopicId(event.target.value)} maxLength={120} placeholder="Məsələn: vurma cədvəli" />
+          <input value={topicId} onChange={handleTopicChange} maxLength={120} placeholder="Məsələn: vurma cədvəli" disabled={sending || loadingSession} />
         </label>
 
         {loadingSession && <p className="muted small">Əvvəlki söhbət yüklənir…</p>}
@@ -360,7 +386,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
             type="button"
             className="btn-danger"
             onClick={clearMemory}
-            disabled={sending || savingPreferences}
+            disabled={sending || savingPreferences || loadingSession}
           >
             Öyrənmə yaddaşını sil
           </button>
