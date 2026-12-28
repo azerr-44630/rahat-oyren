@@ -1,6 +1,5 @@
 import pytest
 from types import SimpleNamespace
-import uuid
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
