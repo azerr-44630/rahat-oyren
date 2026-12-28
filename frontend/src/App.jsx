@@ -329,6 +329,13 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [memberRole, setMemberRole] = useState('student');
 
   const [assignments, setAssignments] = useState([]);
+  const [assignmentQuestions, setAssignmentQuestions] = useState([]);
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState([]);
+  const [rightsLicenseMap, setRightsLicenseMap] = useState({});
+  const [rightsStatusMap, setRightsStatusMap] = useState({});
+  const [questionReviewBusyId, setQuestionReviewBusyId] = useState('');
+  const [attachingQuestions, setAttachingQuestions] = useState(false);
+  const [publishingAssignmentId, setPublishingAssignmentId] = useState('');
   const [asgTitle, setAsgTitle] = useState('');
   const [asgInstructions, setAsgInstructions] = useState('');
   const [asgDueAt, setAsgDueAt] = useState('');
@@ -370,6 +377,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setSelectedClass(null);
     setAssignments([]);
     setActiveAsg(null);
+    setAssignmentQuestions([]);
+    setSelectedQuestionIds([]);
   }, [loadClasses]);
 
   const loadQuestionItems = useCallback(async () => {
@@ -417,6 +426,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setActiveAsg(null);
     setSubmissions([]);
     setMySubmission(null);
+    setAssignmentQuestions([]);
+    setSelectedQuestionIds([]);
     try {
       const list = await apiRequest(`/api/v1/classes/${classObj.id}/assignments`);
       setAssignments(list);
@@ -429,6 +440,10 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setActiveAsg(asg);
     setSubmissions([]);
     setMySubmission(null);
+    setAssignmentQuestions([]);
+    setSelectedQuestionIds([]);
+    const questionList = await apiRequest(`/api/v1/assignments/${asg.id}/questions`).catch(() => []);
+    setAssignmentQuestions(Array.isArray(questionList) ? questionList : []);
     try {
       const list = await apiRequest(`/api/v1/assignments/${asg.id}/submissions`);
       setSubmissions(list);
