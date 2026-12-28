@@ -378,6 +378,52 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         )
         assert teacher_recall.status_code == 403
 
+        early_complete = client.post(
+            f"/api/v1/students/me/recall/{correct_recall.json()['id']}/complete",
+            headers=student_headers,
+            json={"answer": "42", "rating": "good"},
+        )
+        assert early_complete.status_code == 409
+
+        with client.app.state.session_factory.begin() as db:
+            due_review = db.get(RecallReview, uuid.UUID(correct_recall.json()["id"]))
+            due_review.due_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+
+        wrong_recall_answer = client.post(
+            f"/api/v1/students/me/recall/{correct_recall.json()['id']}/complete",
+            headers=student_headers,
+            json={"answer": "41", "rating": "easy"},
+        )
+        assert wrong_recall_answer.status_code == 201, wrong_recall_answer.text
+        assert wrong_recall_answer.json()["evidence_result"] == "incorrect"
+        assert wrong_recall_answer.json()["self_rating"] == "easy"
+        assert wrong_recall_answer.json()["applied_rating"] == "again"
+        assert wrong_recall_answer.json()["interval_days"] == 1
+        assert "answer_key" not in wrong_recall_answer.json()
+        assert "submitted_answer" not in wrong_recall_answer.json()
+
+        duplicate_complete = client.post(
+            f"/api/v1/students/me/recall/{correct_recall.json()['id']}/complete",
+            headers=student_headers,
+            json={"answer": "42", "rating": "good"},
+        )
+        assert duplicate_complete.status_code == 409
+
+        with client.app.state.session_factory.begin() as db:
+            due_review = db.get(RecallReview, uuid.UUID(wrong_recall_answer.json()["id"]))
+            due_review.due_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+
+        correct_recall_answer = client.post(
+            f"/api/v1/students/me/recall/{wrong_recall_answer.json()['id']}/complete",
+            headers=student_headers,
+            json={"answer": "42", "rating": "good"},
+        )
+        assert correct_recall_answer.status_code == 201, correct_recall_answer.text
+        assert correct_recall_answer.json()["evidence_result"] == "correct"
+        assert correct_recall_answer.json()["applied_rating"] == "good"
+        assert correct_recall_answer.json()["interval_days"] == 2
+        assert correct_recall_answer.json()["consecutive_successes"] == 1
+
         from datetime import datetime, timedelta, timezone
         from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_with_factory
 
