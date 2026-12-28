@@ -40,6 +40,23 @@ def test_grade5_fraction_seed_uses_only_declared_curriculum_standard_refs():
         refs = record["curriculum_standard_refs"]
         assert isinstance(refs, list)
         assert set(refs).issubset(allowed)
+        assert "expected" not in record
+        assert isinstance(record["follow_up_expected"], str)
+        assert record["follow_up_expected"].strip()
+
+    records = {record["id"]: record for record in data["records"]}
+    assert records["SYN-G5-FR-001"]["curriculum_standard_refs"] == ["3-1.3.1"]
+    assert records["SYN-G5-FR-002"]["curriculum_standard_refs"] == ["3-1.3.1"]
+    assert records["SYN-G5-FR-005"]["curriculum_standard_refs"] == ["4-1.3.1"]
+    assert records["SYN-G5-FR-009"]["curriculum_standard_refs"] == ["4-1.3.1"]
+    assert records["SYN-G5-FR-010"]["curriculum_standard_refs"] == ["3-1.3.3"]
+    assert records["SYN-G5-FR-011"]["curriculum_standard_refs"] == ["3-1.3.3"]
+    assert records["SYN-G5-FR-013"]["curriculum_standard_refs"] == ["5-1.3.1"]
+    assert data["curriculum_alignment_reference"]["not_covered_standards"] == ["5-1.3.4"]
+    assert all(
+        "5-1.3.4" not in record["curriculum_standard_refs"]
+        for record in data["records"]
+    )
 
 
 def test_teacher_review_worksheet_covers_every_seed_record_and_starts_pending():
