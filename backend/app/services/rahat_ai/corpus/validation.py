@@ -6,6 +6,7 @@ from datetime import datetime
 from hashlib import sha256
 from itertools import combinations
 import json
+from collections.abc import Mapping
 from typing import Iterable
 
 from app.services.rahat_ai.corpus.normalization import normalized_text
@@ -106,7 +107,7 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                 ))
 
         if record.curriculum_ref is not None:
-            if not isinstance(record.curriculum_ref, dict):
+            if not isinstance(record.curriculum_ref, Mapping):
                 issues.append(ValidationIssue(
                     "invalid_curriculum_ref",
                     "curriculum_ref obyekt olmalıdır",
