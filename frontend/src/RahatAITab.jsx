@@ -22,6 +22,9 @@ const INITIAL_MESSAGE = {
 
 export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [memory, setMemory] = useState(null);
+  const [classes, setClasses] = useState([]);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [answerLanguage, setAnswerLanguage] = useState('az');
   const [topicId, setTopicId] = useState('riyaziyyat');
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([INITIAL_MESSAGE]);
@@ -41,6 +44,9 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [reviewComment, setReviewComment] = useState('');
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const sessionStorageKey = userId ? `rahat_ai_chat_session_${userId}` : '';
+  const classStorageKey = userId ? `rahat_ai_class_${userId}` : '';
+  const languageStorageKey = userId ? `rahat_ai_language_${userId}` : '';
+  const conversationStarted = Boolean(sessionId || messages.some((item) => item.role === 'user'));
 
   async function loadMemory() {
     try {
@@ -52,6 +58,35 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       setNotice(error.message || 'Öyrənmə yaddaşı yüklənmədi.');
     }
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest('/api/v1/classes')
+      .then((items) => {
+        if (cancelled) return;
+        const availableClasses = Array.isArray(items) ? items : [];
+        setClasses(availableClasses);
+        const savedClassId = classStorageKey
+          ? window.localStorage.getItem(classStorageKey) || ''
+          : '';
+        if (savedClassId && availableClasses.some((item) => item.id === savedClassId)) {
+          setSelectedClassId(savedClassId);
+        } else {
+          setSelectedClassId('');
+          if (classStorageKey) window.localStorage.removeItem(classStorageKey);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) setNotice(error.message || 'Sinif siyahısı yüklənmədi.');
+      });
+    const savedLanguage = languageStorageKey
+      ? window.localStorage.getItem(languageStorageKey)
+      : '';
+    if (['az', 'ru', 'en'].includes(savedLanguage)) setAnswerLanguage(savedLanguage);
+    return () => {
+      cancelled = true;
+    };
+  }, [classStorageKey, languageStorageKey]);
 
   useEffect(() => {
     apiRequest('/api/v1/ai/teacher-review/availability')
@@ -160,7 +195,10 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         topic_id: cleanTopic,
         message: clean,
         recent_messages: history,
+        subject_code: 'az-math',
+        language: answerLanguage,
       };
+      if (selectedClassId) chatBody.class_id = selectedClassId;
       if (saveConversation && activeSessionId) {
         chatBody.session_id = activeSessionId;
       }
@@ -178,6 +216,10 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           route: data.route,
           question: clean,
           contextMessages: data.context_messages || history,
+          sources: data.sources || [],
+          gradeLevel: data.grade_level ?? null,
+          subjectCode: data.subject_code || 'az-math',
+          answerLanguage: data.language || answerLanguage,
         },
       ]);
     } catch (error) {
@@ -394,6 +436,22 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setNotice('Yeni söhbət başladı.');
   }
 
+  function handleClassChange(event) {
+    const nextClassId = event.target.value;
+    setSelectedClassId(nextClassId);
+    if (classStorageKey) {
+      if (nextClassId) window.localStorage.setItem(classStorageKey, nextClassId);
+      else window.localStorage.removeItem(classStorageKey);
+    }
+  }
+
+  function handleAnswerLanguageChange(event) {
+    const nextLanguage = event.target.value;
+    if (!['az', 'ru', 'en'].includes(nextLanguage)) return;
+    setAnswerLanguage(nextLanguage);
+    if (languageStorageKey) window.localStorage.setItem(languageStorageKey, nextLanguage);
+  }
+
   async function handleTopicChange(event) {
     const nextTopic = event.target.value;
     const hasStoredSession = Boolean(sessionId || (
@@ -482,6 +540,41 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           </small>
         </label>
 
+        <div className="rahat-ai-context-selectors">
+          <label className="field">
+            <span>Sinif</span>
+            <select
+              value={selectedClassId}
+              onChange={handleClassChange}
+              disabled={sending || loadingSession || conversationStarted}
+            >
+              <option value="">Sinif seçilməyib — ümumi izah</option>
+              {classes.map((classItem) => (
+                <option key={classItem.id} value={classItem.id}>
+                  {classItem.name}{classItem.grade_level ? ` — ${classItem.grade_level}-ci sinif` : ' — sinif səviyyəsi təsdiqlənməyib'}
+                </option>
+              ))}
+            </select>
+            <small className="muted">
+              Sinif yalnız aktiv məktəb/sinif üzvlüyündən yoxlanılır. Sinif seçilməsə, cavab ümumi izah olacaq.
+              Söhbət başlayandan sonra sinfi dəyişmək üçün yeni söhbət aç.
+            </small>
+          </label>
+          <label className="field">
+            <span>Cavab dili</span>
+            <select
+              value={answerLanguage}
+              onChange={handleAnswerLanguageChange}
+              disabled={sending || loadingSession || conversationStarted}
+            >
+              <option value="az">Azərbaycan dili</option>
+              <option value="ru">Русский</option>
+              <option value="en">English</option>
+            </select>
+            <small className="muted">Bir söhbətdə dil sabit qalır. Dili dəyişmək üçün yeni söhbət aç.</small>
+          </label>
+        </div>
+
         <label className="field">
           <span>Bu gün hansı mövzunu öyrənirik?</span>
           <input value={topicId} onChange={handleTopicChange} maxLength={120} placeholder="Məsələn: vurma cədvəli" disabled={sending || loadingSession} />
@@ -494,6 +587,30 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
             <div key={index} className={'rahat-ai-message ' + (item.role === 'user' ? 'learner' : 'tutor')}>
               <span className="rahat-ai-message-label">{item.role === 'user' ? 'Sən' : 'Rahat AI'}</span>
               <p>{item.content}</p>
+              {item.role === 'assistant' && item.requestId && (
+                <div className="rahat-ai-source-status">
+                  {item.sources && item.sources.length > 0 ? (
+                    <>
+                      <span className="badge">Yoxlanmış tədris mənbəsi</span>
+                      {item.sources.map((source) => (
+                        <div key={source.record_id} className="rahat-ai-source-item">
+                          <span className="muted small">
+                            {source.grade_level ? `${source.grade_level}-ci sinif` : 'Sinif səviyyəsi göstərilməyib'}
+                            {source.curriculum_standard_code ? ` · Standart ${source.curriculum_standard_code}` : ''}
+                          </span>
+                          {source.curriculum_source_reference && (
+                            <a href={source.curriculum_source_reference} target="_blank" rel="noopener noreferrer">
+                              Kurikulum mənbəsi
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <span className="badge">Ümumi izah · yoxlanmış yerli mənbə istifadə edilmədi</span>
+                  )}
+                </div>
+              )}
               {item.decisionMap && (
                 <details className="rahat-ai-decision">
                   <summary>Bu izahı niyə seçdim?</summary>
