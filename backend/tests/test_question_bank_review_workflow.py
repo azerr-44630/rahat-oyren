@@ -89,7 +89,7 @@ def test_question_requires_independent_pedagogical_and_commercial_rights_reviews
                 "prompt": "6 × 7 neçədir?",
                 "answer_key": {"value": 42},
                 "source_reference": "https://curriculum.example/source",
-                "license_reference": "https://creativecommons.org/licenses/by/4.0/",
+
             },
         )
         assert created.status_code == 201, created.text
