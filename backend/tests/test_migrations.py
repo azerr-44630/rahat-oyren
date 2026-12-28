@@ -30,6 +30,7 @@ EXPECTED_TABLES = {
     "question_bank_items",
     "assignment_question_snapshots",
     "answer_attempts",
+    "recall_reviews",
 }
 
 
