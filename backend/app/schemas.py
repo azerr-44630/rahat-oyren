@@ -627,3 +627,40 @@ class RahatAIReviewCaseRead(BaseModel):
 class RahatAIReviewResolution(BaseModel):
     outcome: Literal["confirmed", "refuted", "needs_correction"]
     resolution_note: str = Field(min_length=1, max_length=2000)
+
+
+
+class StudentLearningHistoryItem(BaseModel):
+    attempt_id: uuid.UUID
+    assignment_id: uuid.UUID
+    assignment_title: str
+    snapshot_id: uuid.UUID
+    subject_code: str | None = None
+    topic_code: str | None = None
+    prompt: str | None = None
+    question_type: str | None = None
+    attempt_number: int
+    result_status: Literal["correct", "incorrect", "manual_review"]
+    created_at: datetime
+
+
+class ClassLearningAnalyticsStudent(BaseModel):
+    student_id: uuid.UUID
+    student_name: str
+    attempt_count: int
+    questions_attempted: int
+    correct_count: int
+    incorrect_count: int
+    manual_review_count: int
+    accuracy_percent: float | None = None
+
+
+class ClassLearningAnalyticsRead(BaseModel):
+    class_id: uuid.UUID
+    student_count: int
+    attempt_count: int
+    correct_count: int
+    incorrect_count: int
+    manual_review_count: int
+    accuracy_percent: float | None = None
+    students: list[ClassLearningAnalyticsStudent]
