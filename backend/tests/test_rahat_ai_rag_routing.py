@@ -46,7 +46,7 @@ def _record(record_id, split, group_id, prompt, target, topic="fractions", grade
             "grade_level": grade_level,
             "subject_code": subject_code,
             "standard_code": "5-1.3.3" if grade_level == 5 else "4-1.3.1",
-            "source_reference": "https://arti.edu.az/official-curriculum.pdf",
+            "source_reference": "https://www.arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf",
             "source_revision": "ARTI-2024-02-22",
             "status": "verified",
             "reviewed_by": "curriculum-reviewer",
@@ -193,7 +193,7 @@ def test_rag_retrieval_requires_matching_verified_grade_metadata():
     assert [item.record_id for item in grade_five_results] == ["fractions-grade-five"]
     assert grade_five_results[0].grade_level == 5
     assert grade_five_results[0].curriculum_standard_code == "5-1.3.3"
-    assert grade_five_results[0].curriculum_source_reference.endswith("official-curriculum.pdf")
+    assert grade_five_results[0].curriculum_source_reference == "https://www.arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf"
 
     grade_four_results = index.retrieve(
         "kəsr nədir",
