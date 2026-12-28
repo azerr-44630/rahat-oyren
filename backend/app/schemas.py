@@ -513,6 +513,7 @@ class RahatAIReviewCaseRead(BaseModel):
     question_text: str
     answer_text: str
     learner_comment: str | None = None
+    consent_at: datetime
     rating: Literal["incorrect", "unclear"]
     status: Literal["pending", "reviewed"]
     review_outcome: Literal["confirmed", "refuted", "needs_correction"] | None = None
