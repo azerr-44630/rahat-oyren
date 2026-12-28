@@ -15,7 +15,7 @@ from app.services.rahat_ai.corpus import (
 
 
 def test_contract_import_and_versions():
-    assert CORPUS_SCHEMA_VERSION == '1.0'
+    assert CORPUS_SCHEMA_VERSION == '1.1'
     assert NORMALIZATION_CONTRACT_VERSION == '1'
 
 
