@@ -81,7 +81,7 @@ Yeni backend axını mövcud, server tərəfindən qiymətləndirilmiş cavab c�
 - `DELETE /api/v1/students/me/recall`
 
 ### Hələ tamamlanmayan hissələr
-- Şagird UI-si, due review kartları və bildirişlər.
+- Təkrar vaxtı barədə avtomatik bildiriş və xatırlatma.
 - Fərqli sual formaları (izah, sərbəst yazı, tətbiq) və müəllim yoxlamalı cavablar üçün recall sübut axını.
 - Pilot nəticələri ilə interval heuristikasının kalibrasiyası.
 
@@ -89,3 +89,10 @@ Bu modul özünüqiymətləndirməni öyrənmə sübutu kimi təqdim etmir. Haz�
 
 
 Müəllim analitikası yalnız səlahiyyətli sinifdəki aktiv şagirdlərin son, müddəti bitməmiş təkrar planını göstərir. Xam cavablar və cavab açarları müəllim analitika cavabına daxil edilmir.
+
+
+## İstifadəçi interfeysi
+
+- Şagird panelində **Təkrar məşqləri** bölməsi vaxtı çatmış sualları, sual tipinə uyğun cavab sahəsini, özünüqiymətləndirməni və növbəti təkrar tarixlərini göstərir.
+- Müəllim panelində **Təkrar analitikası** bölməsi sinif seçimi, şagirdlər üzrə due/scheduled sayları və son təkrar suallarını göstərir.
+- Bu interfeyslər mövcud API icazələrinə tabedir; UI özü əlavə səlahiyyət yaratmır.

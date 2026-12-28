@@ -3,6 +3,8 @@ import { apiRequest, clearToken, downloadFile, getToken } from './api';
 import AuthView from './AuthView';
 import RahatAITab from './RahatAITab';
 import RahatAIReviewQueue from './RahatAIReviewQueue';
+import ActiveRecallTab from './ActiveRecallTab';
+import TeacherRecallAnalytics from './TeacherRecallAnalytics';
 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1428,10 +1430,16 @@ export default function App() {
 
       <nav className="tabs">
         {user.role === 'student' && (
-          <button type="button" className={tab === 'rahat_ai' ? 'tab active' : 'tab'} onClick={() => setTab('rahat_ai')}>Rahat AI</button>
+          <>
+            <button type="button" className={tab === 'rahat_ai' ? 'tab active' : 'tab'} onClick={() => setTab('rahat_ai')}>Rahat AI</button>
+            <button type="button" className={tab === 'recall' ? 'tab active' : 'tab'} onClick={() => setTab('recall')}>Təkrar məşqləri</button>
+          </>
         )}
         {user.role === 'teacher' && (
-          <button type="button" className={tab === 'ai_review' ? 'tab active' : 'tab'} onClick={() => setTab('ai_review')}>AI yoxlamaları</button>
+          <>
+            <button type="button" className={tab === 'ai_review' ? 'tab active' : 'tab'} onClick={() => setTab('ai_review')}>AI yoxlamaları</button>
+            <button type="button" className={tab === 'recall_analytics' ? 'tab active' : 'tab'} onClick={() => setTab('recall_analytics')}>Təkrar analitikası</button>
+          </>
         )}
         <button type="button" className={tab === 'orgs' ? 'tab active' : 'tab'} onClick={() => setTab('orgs')}>Təşkilatlar</button>
         <button type="button" className={tab === 'classes' ? 'tab active' : 'tab'} onClick={() => setTab('classes')}>Siniflər</button>
@@ -1449,6 +1457,8 @@ export default function App() {
       {tab === 'rahat_ai' && user.role === 'student' && (
         <RahatAITab isAwaitingSchool={organizationsLoaded && orgs.length === 0} userId={user.id} />
       )}
+      {tab === 'recall' && user.role === 'student' && <ActiveRecallTab />}
+      {tab === 'recall_analytics' && user.role === 'teacher' && <TeacherRecallAnalytics />}
       {tab === 'ai_review' && user.role === 'teacher' && (
         <RahatAIReviewQueue organizationId={activeOrgId} notify={notify} />
       )}

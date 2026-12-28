@@ -361,6 +361,8 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert correct_recall.json()["evidence_result"] == "correct"
         assert correct_recall.json()["interval_days"] == 2
         assert correct_recall.json()["consecutive_successes"] == 1
+        assert correct_recall.json()["question_type"] == "numeric"
+        assert correct_recall.json()["options"] is None
 
         recall_list = client.get(
             "/api/v1/students/me/recall",
@@ -370,6 +372,8 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert len(recall_list.json()) == 1
         assert recall_list.json()[0]["applied_rating"] == "good"
         assert recall_list.json()[0]["interval_days"] == 2
+        assert recall_list.json()[0]["question_type"] == "numeric"
+        assert recall_list.json()[0]["options"] is None
         assert "answer_key" not in recall_list.json()[0]
         assert "submitted_answer" not in recall_list.json()[0]
 
@@ -436,6 +440,7 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert correct_recall_answer.status_code == 201, correct_recall_answer.text
         assert correct_recall_answer.json()["evidence_result"] == "correct"
         assert correct_recall_answer.json()["applied_rating"] == "good"
+        assert correct_recall_answer.json()["question_type"] == "numeric"
         assert correct_recall_answer.json()["interval_days"] == 2
         assert correct_recall_answer.json()["consecutive_successes"] == 1
 
