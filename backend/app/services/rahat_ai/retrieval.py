@@ -27,7 +27,7 @@ def _tokens(text: str, *, language: str | None = None) -> list[str]:
         # Azerbaijani distinguishes İ/i from I/ı; apply locale-aware casing
         # before casefold so İ does not split into a one-letter token + suffix.
         normalized = normalized.translate(str.maketrans({"İ": "i", "I": "ı"}))
-    normalized = normalized.casefold().replace("\\u0307", "")
+    normalized = normalized.casefold().replace("\u0307", "")
     return [
         token for token in _TOKEN_RE.split(normalized)
         if token and (len(token) > 1 or token.isdigit() or token in {"x", "y", "a", "b", "c"})
