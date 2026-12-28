@@ -30,6 +30,7 @@ from app.schemas import (
     RahatAIPlanRequest,
 )
 from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
+from app.services.rahat_ai.chat_retention import purge_expired_chat_sessions
 from app.services.rahat_ai.memory import apply_learning_signals, record_topic_discussed
 from app.services.rahat_ai.models import LearningSignal, SupportNeed
 from app.services.rahat_ai.openai_service import (
@@ -63,10 +64,7 @@ CHAT_SESSION_MAX_MESSAGES = 80
 
 def _purge_expired_chat_sessions(db: Session, now: datetime | None = None) -> None:
     """Delete expired transcripts opportunistically on every session/chat access."""
-    current_time = now or datetime.now(timezone.utc)
-    db.query(RahatAIChatSession).filter(
-        RahatAIChatSession.expires_at <= current_time
-    ).delete(synchronize_session=False)
+    purge_expired_chat_sessions(db, now=now)
 
 
 def _session_read(record: RahatAIChatSession) -> RahatAIChatSessionRead:
