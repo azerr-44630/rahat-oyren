@@ -16,6 +16,7 @@ from app.models import (
 )
 from app.routers import ai as ai_router
 from app.schemas import RahatAIFeedbackRequest, RahatAIReviewResolution
+from app.services.rahat_ai.models import SupportNeed
 from app.services.rahat_ai.review_integrity import content_hmac, serialize_context_messages
 
 
@@ -118,7 +119,7 @@ def test_chat_records_hmac_for_exact_context_and_returns_context_to_learner(
                 {"role": "user", "content": "12"},
             ]
             plan = SimpleNamespace(
-                support_need=__import__("app.services.rahat_ai.models", fromlist=["SupportNeed"]).SupportNeed.CONTINUE,
+                support_need=SupportNeed.CONTINUE,
                 explanation_style="step_by_step",
                 use_humor=False,
                 next_step="Bir nümunə də yoxlayaq.",
