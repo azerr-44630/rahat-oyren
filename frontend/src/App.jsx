@@ -15,7 +15,6 @@ function UserPicker({
   placeholder = 'Ad, e-poçt və ya UUID',
   organizationId,
   role,
-  includeUnassigned = false,
 }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -28,7 +27,7 @@ function UserPicker({
     setResults([]);
     setQuery('');
     onChange('');
-  }, [organizationId, role, includeUnassigned]);
+  }, [organizationId, role]);
 
   async function handleInput(val) {
     setQuery(val);
@@ -49,7 +48,6 @@ function UserPicker({
         organization_id: organizationId,
         role,
       });
-      if (includeUnassigned) params.set('include_unassigned', 'true');
       const list = await apiRequest(`/api/v1/users/lookup?${params.toString()}`);
       setResults(list);
     } catch {
@@ -278,17 +276,21 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
               onChange={setMemberUserId}
               organizationId={activeOrgId}
               role={memberRole === 'student' ? 'student' : 'teacher'}
-              includeUnassigned
               placeholder="Ad, e-poçt və ya UUID"
             />
             <select value={memberRole} onChange={(e) => setMemberRole(e.target.value)}>
               {user.role === 'admin' && <option value="director">director</option>}
               <option value="deputy">deputy</option>
               <option value="teacher">teacher</option>
-              <option value="student">student</option>
+              {user.role === 'admin' && <option value="student">student (admin only)</option>}
             </select>
             <button type="submit" className="btn-primary">Əlavə et</button>
           </form>
+          {user.role !== 'admin' && (
+            <p className="muted small">
+              Şagirdlər bu siyahıdan birbaşa əlavə edilmir. Məktəbə qoşulma yalnız şagirdin və ya qanuni nümayəndəsinin təsdiqlədiyi dəvət prosesi ilə həyata keçiriləcək.
+            </p>
+          )}
 
           <ul className="list">
             {members.map((m) => (
