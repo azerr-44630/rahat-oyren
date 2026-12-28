@@ -181,6 +181,7 @@ def _record(record_id, group_id, split, prompt="Sual", target="Cavab"):
         split=split,
         source_type=SourceType.HUMAN,
         license=LicenseRef("CC-BY-4.0", "4.0"),
+        source_rights_status=SourceRightsStatus.VERIFIED,
     )
 
 
