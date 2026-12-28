@@ -198,6 +198,13 @@ def test_end_to_end_rbac_and_resource_isolation(client: TestClient) -> None:
     )
     assert outsider_get_class.status_code == 403
 
+    outsider_grade_update = client.patch(
+        f"/api/v1/classes/{class_id}",
+        headers=_auth_header(outsider_token),
+        json={"grade_level": 5},
+    )
+    assert outsider_grade_update.status_code == 403
+
     # 6. Müəllim əvvəl dərc olunmamış (draft) tapşırıq yaradır -> şagird görməməlidir
     draft_asg = client.post(
         f"/api/v1/classes/{class_id}/assignments",
@@ -787,11 +794,19 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
         json={
             "organization_id": org_id,
             "name": "Riyaziyyat 5A",
-            "grade_level": 5,
         },
     )
     assert created_class.status_code == 201
     class_data = created_class.json()
+    assert class_data["grade_level"] is None
+
+    grade_update = client.patch(
+        f"/api/v1/classes/{class_data['id']}",
+        headers=_auth_header(teacher_token),
+        json={"grade_level": 5},
+    )
+    assert grade_update.status_code == 200
+    class_data = grade_update.json()
     assert class_data["grade_level"] == 5
     join_code = class_data["join_code"]
     assert len(join_code) == 16
