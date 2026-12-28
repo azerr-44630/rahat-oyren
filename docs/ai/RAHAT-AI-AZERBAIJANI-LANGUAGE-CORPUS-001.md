@@ -12,9 +12,10 @@ Build a broad Azerbaijani language foundation that covers formal prose, everyday
 
 | Candidate | Publicly stated size | Declared license | Current decision | Why |
 |---|---:|---|---|---|
-| LocalDoc/AzTC-full | 4,404,338 rows | CC BY 4.0 | rights_pending | Source labels are present, but underlying rights are not demonstrated per source. Dataset preview includes ANL material; obtain source-level permission and attribution evidence. |
-| LocalDoc/azerbaijani-pretrain-corpus | 6,931,898 docs | CC BY 4.0 | rights_pending | README explicitly merges AzTC-full and OSCAR-derived web data; parent-license compatibility is unresolved, near-duplicates remain, and no PII removal is applied. |
-| az-llm/az_instruct_qa-v1.0 | 6,821 rows | CC BY 4.0 claim | rights_pending | Useful instruction structure, but upstream context/answer provenance and authorship are unclear. |
+| LocalDoc/AzTC-full | 4,404,338 rows; ~2.4B tokens; 4.63 GB | CC BY 4.0 claim | rights_pending | News portals, books, Wikipedia, legislation; `source` has 10 values, but the card does not map each value to original licenses/permissions. Dataset preview includes ANL material. Obtain the full source map and source-level permission/attribution evidence. |
+| LocalDoc/azerbaijani-pretrain-corpus | 6,931,898 docs; ~5.36B tokens; 10.2 GB | CC BY 4.0 claim | rights_pending | Merges AzTC-full and OSCAR-derived Common Crawl web data; source field only says `aztc`/`oscar`; exact duplicates only, near-duplicates remain, no PII removal. Its own card asks users to align the license with both parent datasets. |
+| LocalDoc/community_oscar_azerbaijani_scored | ~24.07M documents; 75.3 GB | CC BY 4.0 claim | rights_pending | OSCAR/Common Crawl-derived web text with model-generated quality scores; card says score quality is not human-validated and raw text may contain personal data. Not PII-clean or rights-cleared. |
+| az-llm/az_instruct_qa-v1.0 | 6,821 rows; 23.5 MB | CC BY 4.0 claim | rights_pending | Instruction-style QA with question/answer/context; the card says context was used to generate the answer but lacks item-level source URLs and sufficient authorship/generation provenance. Not real human dialogue. |
 | az-llm/az_customer_support-v1.0 | 6,000 examples | CC BY 4.0 claim | rights_pending | Gated; Azerbaijani-English customer-support domain, not school dialogue. Inspect access terms and language quality. |
 | az-llm/az_academic_qa-v1.0 | 6,533 rows | CC BY 4.0 claim | rights_pending | Source texts include historical/legal/philosophical/social science content; rights and answer provenance need proof. |
 | az-llm/az_corpus-v1.0 | 5,000 examples | Public Domain claim | rights_pending | Public-domain claim is not supported by item-level evidence for books/news/journalism. |
@@ -65,14 +66,50 @@ The dataset card says the maintainer did not write the questions and that each c
 
 Neither Az-MCQ nor azbench changes the current decision: no third-party source in this review is approved for Rahat AI training. These are useful question/evaluation candidates, not a substitute for a rights-cleared general Azerbaijani text corpus or real teacher–student dialogue data.
 
+## Additional pretraining candidate review — 2026-12-28
+
+### AzTC-full
+
+The current dataset card reports 4,404,338 rows, about 2.4 billion tokens, and 4.63 GB, with a CC BY 4.0 declaration. It describes news portals, books, Wikipedia, and legislation and exposes a `source` field with 10 values. The public card does not map each source value to the original publisher/rightsholder and license/permission.
+
+**Decision: `rights_pending`.** This is a high-value candidate for diligence, not an approved corpus. Request the complete source-label map, canonical source URLs, original license/permission evidence, attribution format, takedown process, and confirmation that the CC BY 4.0 grant covers every text item rather than only the compilation.
+
+### LocalDoc/azerbaijani-pretrain-corpus
+
+The current card reports 6,931,898 documents, approximately 5.36 billion tokens, and 10.2 GB. It says the corpus merges AzTC-full with an OSCAR-derived Common Crawl corpus, performs exact deduplication only, retains near-duplicates, and has no PII removal. Its source field only distinguishes `aztc` and `oscar`; the card itself asks users to align the license with both parent datasets.
+
+**Decision: `rights_pending`; exclude from the main training corpus.** Do not assume the aggregate CC BY 4.0 declaration resolves the rights of both parent datasets. The absence of PII removal and near-duplicate filtering is a separate privacy/quality blocker.
+
+### LocalDoc/community_oscar_azerbaijani_scored
+
+The card describes approximately 24 million OSCAR/Common Crawl-derived web documents and model-generated quality scores. It explicitly says the scoring model has not been validated against human annotation and warns that raw web text may contain personal data.
+
+**Decision: `rights_pending`; exclude from main training.** Quality scoring is not a rights check, and a model-generated quality score is not a human pedagogical review. This source would require upstream source-rights review, PII screening, near-duplicate analysis, and human quality evaluation.
+
+### az-llm/az_instruct_qa-v1.0
+
+The card reports 6,821 Azerbaijani instruction-style QA records under CC BY 4.0, with question, answer, and context fields. It describes the context as grounding context used to generate the answer but does not provide enough item-level source URLs or detailed human-authorship/generation provenance.
+
+**Decision: `rights_pending`; not part of the real human dialogue corpus.** Keep it in a separate instruction-data candidate bucket. Before any use, establish who authored/generated the answers, what source materials appear in each context, and whether the CC BY 4.0 grant covers those underlying materials and commercial model training.
+
+### Current approval state
+
+These sources increase the possible volume of Azerbaijani text substantially, but none changes the decision: **no third-party pretraining or instruction dataset in this review is currently approved for Rahat AI training**. A dataset card's license field is evidence to investigate, not a substitute for upstream provenance and rights verification.
+
+## Additional evidence checked — 2026-12-28
+
+- AzTC-full: https://huggingface.co/datasets/LocalDoc/AzTC-full
+- Azerbaijani pretraining corpus: https://huggingface.co/datasets/LocalDoc/azerbaijani-pretrain-corpus
+- OSCAR-derived scored corpus: https://huggingface.co/datasets/LocalDoc/community_oscar_azerbaijani_scored
+- Instruction QA: https://huggingface.co/datasets/az-llm/az_instruct_qa-v1.0
 ## Key findings
 1. There is no currently verified, permissively licensed large conversational Azerbaijani dataset in this review. The new Az-MCQ and azbench findings add question/evaluation candidates only; neither is approved for training. Baku Comix is a small qualitative candidate, but it is not representative and contains location/phone metadata that must be stripped.
 2. Google FLEURS offers a pinned CC BY 4.0 Azerbaijani speech/transcript subset, but it is scripted read speech, not spontaneous conversation; its text prompts derive from FLORES and require source-credit checks.
 3. azcorpus_v0 is a substantial candidate by volume, but its own README says it is for research and not commercial gain; it also withholds source identities. Its repository's Apache-2.0 code license must not be mistaken for a dataset license.
 4. azGLOBE is a newly announced balanced written corpus of about one million words, but the public announcement does not establish commercial reuse permission.
 5. Large general-language corpora can help with language modelling, but they do not teach the model how children actually speak or how a teacher should respond.
-6. The AzTC-full card reports a source field and approximately 4.4M rows. A preview includes ANL as a source label. That is useful provenance metadata, but it is not a source license or proof that every book/article may be adapted for model training.
-7. The merged LocalDoc pretraining README says its parent sources are AzTC-full and an OSCAR-derived web corpus; it also explicitly notes no PII removal and remaining near-duplicates. Keep both portions quarantined until source-specific checks pass.
+6. AzTC-full reports 4.4M rows and 2.4B tokens, but its 10 source labels are not mapped to source-level licenses or permissions. A preview includes ANL as a source label; that is provenance metadata, not proof of reuse rights.
+7. The merged LocalDoc pretraining corpus has 5.36B tokens, but combines AzTC-full and OSCAR-derived web data, has no PII removal, retains near-duplicates, and explicitly asks users to align parent licenses. Keep it quarantined until source-specific checks pass.
 8. CC BY-NC, CC BY-NC-ND, and CC BY-NC-SA sources are excluded from the main corpus under the project's commercial-compatible-source policy.
 9. ShareAlike sources are not automatically treated as forbidden, but require a documented legal compatibility decision before model training or weight distribution.
 ## Formal legal-language stream\n\nThe Ministry of Justice describes E-Qanun.az as the unified electronic database of legal acts, with more than 50,000 documents. Article 7 of the Azerbaijan Copyright and Related Rights Law excludes laws, court decisions, and other official legislative, administrative, or judicial texts, plus their official translations, from copyright objects. This is a strong potential basis for a formal-language subcorpus, but it is not a blanket approval to scrape the entire database. Restrict candidates to identifiable official Azerbaijani state documents; exclude ECHR/UN/foreign decisions, commentary, unofficial digests, and third-party summaries. Pin each act's issuing authority, act ID, official version/effective date, canonical URL, and SHA-256; review personal data and database terms before bulk collection.\n\n## Language coverage plan
