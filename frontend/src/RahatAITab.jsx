@@ -186,6 +186,8 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   }
 
   async function submitSimpleFeedback(item, rating) {
+    setFeedbackDraft(null);
+    setShareWithTeacher(false);
     setSubmittingFeedback(true);
     try {
       const result = await apiRequest('/api/v1/ai/chat/feedback', {
@@ -208,7 +210,11 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   async function handleTeacherShareChange(event) {
     const enabled = event.target.checked;
     setShareWithTeacher(enabled);
-    if (!enabled || reviewOrganizations.length > 0) return;
+    if (!enabled) return;
+    if (reviewOrganizations.length > 0) {
+      if (!reviewOrganizationId) setReviewOrganizationId(reviewOrganizations[0].id);
+      return;
+    }
 
     try {
       const organizations = await apiRequest('/api/v1/organizations');
