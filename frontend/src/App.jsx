@@ -1359,7 +1359,7 @@ export default function App() {
         {user.role === 'student' && (
           <button type="button" className={tab === 'rahat_ai' ? 'tab active' : 'tab'} onClick={() => setTab('rahat_ai')}>Rahat AI</button>
         )}
-        {['teacher', 'admin'].includes(user.role) && (
+        {user.role === 'teacher' && (
           <button type="button" className={tab === 'ai_review' ? 'tab active' : 'tab'} onClick={() => setTab('ai_review')}>AI yoxlamaları</button>
         )}
         <button type="button" className={tab === 'orgs' ? 'tab active' : 'tab'} onClick={() => setTab('orgs')}>Təşkilatlar</button>
