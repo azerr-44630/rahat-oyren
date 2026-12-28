@@ -615,6 +615,10 @@ class RahatAIReviewCase(Base):
             "status IN ('pending', 'reviewed')",
             name="ck_rahat_ai_review_cases_status",
         ),
+        CheckConstraint(
+            "review_outcome IS NULL OR review_outcome IN ('confirmed', 'refuted', 'needs_correction')",
+            name="ck_rahat_ai_review_cases_outcome",
+        ),
         Index(
             "ix_rahat_ai_review_cases_org_status_created",
             "organization_id",
@@ -649,6 +653,7 @@ class RahatAIReviewCase(Base):
     status: Mapped[str] = mapped_column(
         String(16), default="pending", server_default="pending", nullable=False
     )
+    review_outcome: Mapped[str | None] = mapped_column(String(24), nullable=True)
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
