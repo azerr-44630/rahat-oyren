@@ -33,7 +33,8 @@ def test_fraction_seed_numeric_examples_match_exact_arithmetic():
     assert Fraction(4, 8) == Fraction(1, 2)
     assert "1/2" in records["SYN-G5-FR-009"]["teacher"]
     assert Fraction(6, 9) == Fraction(2, 3)
-    assert "2/3" in records["SYN-G5-FR-009"]["follow_up"]
+    assert records["SYN-G5-FR-009"]["follow_up"] == "6/9-u ən sadə şəklə sal."
+    assert records["SYN-G5-FR-009"]["expected"] == "2/3"
 
     # Fractions of quantities and whole-number representations.
     assert 20 * Fraction(1, 4) == 5
