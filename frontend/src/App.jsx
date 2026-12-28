@@ -715,8 +715,15 @@ function ClassesTab({ activeOrgId, notify, user }) {
             <select value={questionGrade} onChange={(e) => setQuestionGrade(e.target.value)}>
               <option value="1">1-ci sinif</option>
               <option value="2">2-ci sinif</option>
-              <option value="3">3-cü sinif</option>
-              <option value="4">4-cü sinif</option>
+              <option value="3">3-ci sinif</option>
+              <option value="4">4-ci sinif</option>
+              <option value="5">5-ci sinif</option>
+              <option value="6">6-ci sinif</option>
+              <option value="7">7-ci sinif</option>
+              <option value="8">8-ci sinif</option>
+              <option value="9">9-ci sinif</option>
+              <option value="10">10-ci sinif</option>
+              <option value="11">11-ci sinif</option>
             </select>
             <input
               value={questionTopicCode}
