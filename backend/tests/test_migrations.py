@@ -155,6 +155,16 @@ def test_alembic_upgrade_and_downgrade_cycle(
         }
         assert "ck_question_bank_items_rights_status" in question_checks
 
+        recall_columns = {
+            column["name"] for column in inspector.get_columns("recall_reviews")
+        }
+        assert {"evidence_attempt_id", "previous_review_id"}.issubset(recall_columns)
+        recall_checks = {
+            item["name"]
+            for item in inspector.get_check_constraints("recall_reviews")
+        }
+        assert "ck_recall_reviews_single_evidence_source" in recall_checks
+
         downgrade_res = _run_alembic(
             ["downgrade", "base"],
             migration_test_db_url,
