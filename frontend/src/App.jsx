@@ -819,6 +819,15 @@ function ClassesTab({ activeOrgId, notify, user }) {
     }
   }
 
+  const attachableQuestionItems = selectedClass
+    ? questionItems.filter((item) => (
+        item.organization_id === selectedClass.organization_id
+        && item.review_status === 'approved'
+        && item.rights_status === 'verified_commercial'
+        && (!selectedClass.grade_level || item.grade_level === selectedClass.grade_level)
+      ))
+    : [];
+
   return (
     <div className="stack">
       {(user?.role === 'teacher' || user?.role === 'admin') && (
