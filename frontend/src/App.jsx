@@ -332,6 +332,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [assignmentQuestions, setAssignmentQuestions] = useState([]);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState([]);
   const [rightsLicenseMap, setRightsLicenseMap] = useState({});
+  const [rightsSourceMap, setRightsSourceMap] = useState({});
   const [rightsStatusMap, setRightsStatusMap] = useState({});
   const [questionReviewBusyId, setQuestionReviewBusyId] = useState('');
   const [attachingQuestions, setAttachingQuestions] = useState(false);
@@ -688,7 +689,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
     setSavingQuestion(true);
     try {
-      const created = await apiRequest('/api/v1/question-bank/items', {
+      await apiRequest('/api/v1/question-bank/items', {
         method: 'POST',
         body: {
           organization_id: activeOrgId,
@@ -739,13 +740,14 @@ function ClassesTab({ activeOrgId, notify, user }) {
   async function handleRightsReview(item) {
     if (!item?.can_review_rights) return;
     const rightsStatus = rightsStatusMap[item.id] || '';
+    const sourceReference = (rightsSourceMap[item.id] ?? item.source_reference ?? '').trim();
     const licenseReference = (rightsLicenseMap[item.id] ?? item.license_reference ?? '').trim();
     if (!rightsStatus) {
       notify('Hüquq yoxlamasının nəticəsini seçin', 'error');
       return;
     }
-    if (!item.source_reference) {
-      notify('Mənbə istinadı olmayan sualın hüququ təsdiqlənə bilməz', 'error');
+    if (rightsStatus === 'verified_commercial' && !sourceReference) {
+      notify('Kommersiya təsdiqi üçün mənbə istinadı tələb olunur', 'error');
       return;
     }
     if (rightsStatus === 'verified_commercial' && !licenseReference) {
@@ -758,6 +760,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
         method: 'POST',
         body: {
           rights_status: rightsStatus,
+          source_reference: sourceReference || null,
           license_reference: licenseReference || null,
         },
       });
@@ -767,6 +770,11 @@ function ClassesTab({ activeOrgId, notify, user }) {
         return next;
       });
       setRightsLicenseMap((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+      setRightsSourceMap((current) => {
         const next = { ...current };
         delete next[item.id];
         return next;
@@ -1024,6 +1032,15 @@ function ClassesTab({ activeOrgId, notify, user }) {
                   <div className="stack">
                     <p className="muted small">Direktor səlahiyyəti tələb olunur. Kommersiya təsdiqini yalnız ilkin mənbə və lisenziya sübutunu yoxladıqdan sonra seçin.</p>
                     <input
+                      value={rightsSourceMap[item.id] ?? item.source_reference ?? ''}
+                      onChange={(event) => setRightsSourceMap((current) => ({
+                        ...current,
+                        [item.id]: event.target.value,
+                      }))}
+                      placeholder="Mənbə URL-i və ya müəlliflik sübutunun istinadı"
+                      maxLength={500}
+                    />
+                    <input
                       value={rightsLicenseMap[item.id] ?? item.license_reference ?? ''}
                       onChange={(event) => setRightsLicenseMap((current) => ({
                         ...current,
@@ -1045,13 +1062,10 @@ function ClassesTab({ activeOrgId, notify, user }) {
                       <option value="unknown">Naməlum</option>
                       <option value="review_required">Əlavə yoxlama tələb olunur</option>
                     </select>
-                    {!item.source_reference && (
-                      <p className="muted small">Mənbə istinadı olmadığı üçün hüquq təsdiqi bloklanıb.</p>
-                    )}
                     <button
                       type="button"
                       className="btn-secondary"
-                      disabled={questionReviewBusyId === item.id || !item.source_reference}
+                      disabled={questionReviewBusyId === item.id}
                       onClick={() => handleRightsReview(item)}
                     >
                       {questionReviewBusyId === item.id ? 'Yoxlanır…' : 'Hüquq qərarını saxla'}
