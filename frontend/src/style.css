@@ -94,3 +94,20 @@ code { background: #eef2f6; padding: 2px 5px; border-radius: 4px; word-break: br
   .section-heading { flex-direction: column; }
   .rahat-ai-feedback-actions button { flex: 1 1 auto; }
 }
+
+
+/* Active recall learner and teacher workspaces */
+.recall-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.recall-summary { padding: 12px; border: 1px solid #e1e8ee; border-radius: 10px; background: #f8fafc; }
+.recall-summary strong { display: block; font-size: 1.35rem; }
+.recall-card { display: flex; flex-direction: column; gap: 10px; }
+.recall-card h4 { margin: 0; }
+.recall-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.recall-answer-form { display: grid; gap: 10px; border-top: 1px solid #e1e8ee; padding-top: 12px; }
+.recall-answer-form textarea { resize: vertical; min-height: 74px; }
+.recall-status-due { background: #fff3dc; color: #704b00; }
+.recall-status-scheduled { background: #e8eef2; color: #2d3e4e; }
+.recall-student-group { border-top: 1px solid #e1e8ee; padding-top: 12px; }
+@media (max-width: 600px) {
+  .recall-summary-grid { grid-template-columns: 1fr; }
+}
