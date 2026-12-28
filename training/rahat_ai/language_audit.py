@@ -50,7 +50,7 @@ def _text_signals(text: str) -> dict[str, Any]:
             if (
                 marker in token_set
                 if " " not in marker
-                else re.search(rf"(?<!\\w){re.escape(marker)}(?!\\w)", normalized) is not None
+                else re.search(rf"(?<!\w){re.escape(marker)}(?!\w)", normalized) is not None
             )
         )
         for group, markers in DIALOGUE_MARKERS.items()
