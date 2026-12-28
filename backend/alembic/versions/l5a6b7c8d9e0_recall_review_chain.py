@@ -43,18 +43,12 @@ def upgrade() -> None:
         "(evidence_attempt_id IS NOT NULL AND previous_review_id IS NULL) OR "
         "(evidence_attempt_id IS NULL AND previous_review_id IS NOT NULL)",
     )
-    op.create_index(
-        "ix_recall_reviews_previous_review_id",
-        "recall_reviews",
-        ["previous_review_id"],
-    )
 
 
 def downgrade() -> None:
     # Follow-up schedule events have no original AnswerAttempt reference.
     # Drop those feature-specific rows before restoring the original NOT NULL rule.
     op.execute("DELETE FROM recall_reviews WHERE previous_review_id IS NOT NULL")
-    op.drop_index("ix_recall_reviews_previous_review_id", table_name="recall_reviews")
     op.drop_constraint(
         "ck_recall_reviews_single_evidence_source",
         "recall_reviews",
