@@ -299,6 +299,8 @@ class QuestionBankItemRead(BaseModel):
     pedagogical_reviewed_at: datetime | None = None
     rights_verified_by: uuid.UUID | None = None
     rights_verified_at: datetime | None = None
+    can_review_pedagogy: bool = False
+    can_review_rights: bool = False
     created_at: datetime | None = None
 
 
