@@ -538,7 +538,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
                 else window.localStorage.removeItem(classStorageKey);
               }
             }}
-            disabled={sending || loadingSession || loadingClasses}
+            disabled={sending || loadingSession || loadingClasses || messages.some((item) => item.role === 'user')}
           >
             <option value="">Sinif seçilməyib — ümumi izah</option>
             {studentClasses.map((item) => (
@@ -549,6 +549,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
           </select>
           <small className="muted">
             Sinif səviyyəsi məktəb üzvlüyündən götürülür. Səviyyəsi təyin edilməyən sinif üçün AI rəsmi sinif uyğunluğu iddia etməyəcək.
+            Söhbət başlayandan sonra sinfi dəyişmək üçün əvvəlcə “Yeni söhbət” seç.
           </small>
         </label>
 
