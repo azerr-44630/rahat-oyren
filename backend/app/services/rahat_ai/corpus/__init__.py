@@ -1,3 +1,9 @@
+from app.services.rahat_ai.corpus.dialogue import (
+    DIALOGUE_SCHEMA_VERSION, DialogueJSONLError, DialogueValidationIssue,
+    DialogueValidationReport, HumanDialogueRecord, iter_human_dialogue_jsonl,
+    parse_human_dialogue_record, validate_human_dialogue_record,
+    validate_human_dialogue_records,
+)
 from app.services.rahat_ai.corpus.export import (
     AuditManifest, CorpusExportError, export_verified_jsonl,
     manifest_path_for, verify_export,
@@ -16,6 +22,10 @@ from app.services.rahat_ai.corpus.validation import (
 
 __all__ = [
     'ALLOWED_SPLITS', 'AuditManifest', 'CORPUS_SCHEMA_VERSION',
+    'DIALOGUE_SCHEMA_VERSION', 'DialogueJSONLError', 'DialogueValidationIssue',
+    'DialogueValidationReport', 'HumanDialogueRecord', 'iter_human_dialogue_jsonl',
+    'parse_human_dialogue_record', 'validate_human_dialogue_record',
+    'validate_human_dialogue_records',
     'CorpusExportError', 'LICENSE_VERSIONS',
     'NORMALIZATION_CONTRACT_VERSION', 'CorpusJSONLError', 'CorpusRecord',
     'LicenseRef', 'ReviewAudit', 'ReviewStatus', 'SourceType',
