@@ -676,6 +676,8 @@ class RecallReviewRead(BaseModel):
     id: uuid.UUID
     snapshot_id: uuid.UUID
     prompt: str | None = None
+    question_type: str
+    options: list[dict[str, str]] | None = None
     subject_code: str | None = None
     topic_code: str | None = None
     self_rating: Literal["again", "hard", "good", "easy"]
