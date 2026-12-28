@@ -1,6 +1,6 @@
 {
   "registry_id": "rahat-ai-source-register-v0.1",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "updated_at": "2026-12-28",
   "policy": "Candidate discovery is not permission. No source is trainable until exact source/version, rights evidence, attribution, commercial use, adaptation, redistribution, and model-weight implications are reviewed and approved.",
   "statuses": [
@@ -424,6 +424,57 @@
       "reported_document_count": 50000,
       "revision": "live_database_unpinned",
       "notes": "High-priority formal Azerbaijani language candidate, not conversational data. Ingest only individually identifiable official Azerbaijani laws, decrees, regulations, administrative/judicial documents, and official translations that fall within Article 7. Exclude ECHR/UN/foreign-body decisions, commentary, unofficial digests, legal publisher summaries, and user-submitted content. Pin the act ID, issuing body, publication/version/effective dates, canonical source URL, and SHA-256. Check privacy/personal-data restrictions for non-normative decisions and any database-specific terms before bulk collection."
+    },
+    {
+      "source_id": "SRC-BAKU-COMIX-2026-001",
+      "title": "Baku Comix — Urban Multilingual Signage and Speech Dataset",
+      "source_url": "https://huggingface.co/datasets/Sudhirulz/baku-comix/tree/f07c014",
+      "source_type": "small_multilingual_speech_and_linguistic_landscape",
+      "language": "az-ru-en-and-minority-languages",
+      "license_claim": "Dataset card declares CC BY 4.0. It reports 99 total entries, 94 processed, and 2,500+ analysed words. Native-speaker recordings are described as spontaneous and elicited with informed verbal consent; selected Learn Azerbaijani Today audio is used with written permission dated 2026-07-07.",
+      "license_spdx": "CC-BY-4.0",
+      "license_version": "4.0",
+      "license_evidence_url": "https://huggingface.co/datasets/Sudhirulz/baku-comix",
+      "additional_evidence_url": "https://github.com/sudhirulz/baku-dataset",
+      "evidence_checked_at": "2026-12-28",
+      "rights_status": "rights_pending",
+      "commercial_use": "claimed_permitted_by_CC_BY_4_0_subject_to_source_and_consent_verification",
+      "adaptation": "attribution_required; review underlying YouTube permission scope and native-speaker consent",
+      "redistribution": "attribution_required; do not redistribute original audio",
+      "model_weight_compatibility": "review_required",
+      "access_status": "public_dataset_card_and_files; dataset_viewer_schema_cast_error",
+      "content_status": "not_ingested",
+      "reported_entry_count": 99,
+      "reported_processed_entry_count": 94,
+      "reported_word_count": 2500,
+      "revision": "f07c014",
+      "notes": "Potentially useful for a small qualitative speech/code-switching sample, not a general conversational corpus. The dataset describes only one native Baku Azerbaijani speaker plus selected pedagogical YouTube audio. Raw entries expose EXIF/GPS and may contain phone numbers in signage; a public JSONL example contains multiple phone numbers despite the card's no-PII claim. Strip EXIF, GPS, phone numbers, speaker identifiers, and all non-text fields before any use; manually inspect every native_speaker and YouTube record; verify consent and permission scope. AI-generated transcription/linguistic fields may be wrong. Do not treat as representative or use for core language-model training."
+    },
+    {
+      "source_id": "SRC-GOOGLE-FLEURS-AZ-001",
+      "title": "Google FLEURS — Azerbaijani (az_az)",
+      "source_url": "https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/az_az",
+      "source_type": "scripted_speech_and_transcripts",
+      "language": "az-AZ",
+      "license_claim": "Google FLEURS dataset card declares CC BY 4.0. The pinned README revision reports Azerbaijani config splits of 1,032 train, 198 validation, and 264 test examples; a third-party listing reports different counts, so the pinned revision is authoritative for this registry.",
+      "license_spdx": "CC-BY-4.0",
+      "license_version": "4.0",
+      "license_evidence_url": "https://huggingface.co/datasets/google/fleurs/blob/70bb2e84b976b7e960aa89f1c648e09c59f894dd/README.md",
+      "evidence_checked_at": "2026-12-28",
+      "rights_status": "rights_pending",
+      "commercial_use": "potentially_permitted_with_CC_BY_4_0_attribution_and_source_prompt_review",
+      "adaptation": "attribution_required; verify FLORES prompt provenance and text-specific conditions",
+      "redistribution": "attribution_required; review audio distribution conditions separately",
+      "model_weight_compatibility": "review_required_speech_modality",
+      "access_status": "public_pinned_revision",
+      "content_status": "not_ingested",
+      "reported_splits": {
+        "train": 1032,
+        "validation": 198,
+        "test": 264
+      },
+      "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "notes": "Read speech with aligned transcripts, not spontaneous conversation. Use only the train split for any future training after rights and source-prompt review; keep validation/test held out. Useful primarily for ASR/pronunciation or speech-text alignment, not as a core dialogue corpus."
     }
   ]
 }
