@@ -454,7 +454,7 @@ class RahatAISourceRead(BaseModel):
     reviewed_at: str | None = None
     grade_level: int | None = Field(default=None, ge=1, le=11)
     subject_code: str | None = None
-    language: Literal["az", "ru", "en"] = "az"
+    language: Literal["az", "ru", "en"] | None = None
     curriculum_standard_code: str | None = None
     curriculum_source_reference: str | None = None
     retrieval_score: float = Field(ge=0)
