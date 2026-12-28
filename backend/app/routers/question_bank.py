@@ -86,7 +86,7 @@ def list_question_bank_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[QuestionBankItem]:
-    roles = require_org_role(
+    require_org_role(
         organization_id,
         ("director", "deputy", "teacher"),
         current_user,
@@ -95,8 +95,6 @@ def list_question_bank_items(
     statement = select(QuestionBankItem).where(
         QuestionBankItem.organization_id == organization_id
     )
-    if current_user.role != "admin" and "director" not in roles:
-        statement = statement.where(QuestionBankItem.created_by == current_user.id)
     statement = statement.order_by(QuestionBankItem.created_at.desc())
     return list(db.scalars(statement).all())
 
