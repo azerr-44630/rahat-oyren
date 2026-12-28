@@ -149,7 +149,7 @@ def test_tutor_instructions_use_only_server_verified_class_grade(plan):
     generic = build_tutor_instructions(plan)
     grade_five = build_tutor_instructions(plan, grade_level=5)
 
-    assert "Sinif səviyyəsi təsdiqlənməyib" in generic
+    assert "sinif səviyyəsi təsdiqlənməyib" in generic.casefold()
     assert "sinif səviyyəsi məktəbin sinif üzvlüyündən təsdiqlənib: 5" in grade_five
     assert "konkret kurikulum standartının təsdiqi deyil" in grade_five
     assert "Fənn: Riyaziyyat." in build_tutor_instructions(plan, subject_code="az-math")
