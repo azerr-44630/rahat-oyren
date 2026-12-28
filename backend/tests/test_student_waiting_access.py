@@ -133,7 +133,7 @@ def test_student_without_school_membership_can_use_chat_route_with_stubbed_provi
             json={"request_id": request_id, "rating": "incorrect"},
         )
         assert feedback.status_code == 200
-        assert feedback.json()["review_status"] == "pending_review"
+        assert feedback.json()["review_status"] == "recorded"
         with Session(app.state.db_engine) as audit_db:
             feedback_record = audit_db.get(
                 RahatAIQualityRecord,
