@@ -9,6 +9,12 @@ const TOPIC_STATUS_LABELS = {
   mastered: 'Mənimsənilib',
 };
 
+const FALLBACK_SOURCE_NOTE = {
+  az: 'Bu cavab ümumi izahdır; yoxlanmış Rahat Öyrən mənbəsi ilə təsdiqlənməyib. Lazım gələrsə müəllimlə yoxla.',
+  ru: 'Это общее объяснение; оно не подтверждено проверенным источником Rahat Öyrən. При необходимости уточни у учителя.',
+  en: 'This is a general explanation, not verified against a Rahat Öyrən source. Check with a teacher if needed.',
+};
+
 const REVIEW_OUTCOME_LABELS = {
   confirmed: 'Müəllim cavabı təsdiqlədi',
   refuted: 'Müəllim cavabı səhv saydı',
@@ -596,7 +602,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
                 </details>
               )}
               {item.route === 'fallback' && (!item.sources || item.sources.length === 0) && (
-                <p className="muted small">Bu cavab ümumi izahdır; yoxlanmış Rahat Öyrən mənbəsi ilə təsdiqlənməyib.</p>
+                <p className="muted small">{FALLBACK_SOURCE_NOTE[item.answerLanguage] || FALLBACK_SOURCE_NOTE.az}</p>
               )}
               {item.decisionMap && (
                 <details className="rahat-ai-decision">
