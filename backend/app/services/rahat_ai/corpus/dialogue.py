@@ -18,7 +18,10 @@ _ALLOWED_KEYS = {
     "text", "source_kind", "subject_code", "grade_band", "topic_code",
     "learning_outcome_code", "turn_type", "consent_ref_student",
     "consent_ref_teacher", "school_authorization_ref", "student_rights_ref",
-    "teacher_rights_ref", "consent_scope_version", "redaction_status",
+    "teacher_rights_ref", "consent_scope_version", "consent_status",
+    "consent_verified_by", "consent_verified_at", "rights_reviewed_by",
+    "rights_reviewed_at", "redaction_reviewed_by", "redaction_reviewed_at",
+    "pedagogical_reviewed_by", "pedagogical_reviewed_at", "redaction_status",
     "pedagogical_review_status", "rights_status", "withdrawal_status", "split",
     "provenance_ref", "content_hash", "schema_version", "language",
 }
