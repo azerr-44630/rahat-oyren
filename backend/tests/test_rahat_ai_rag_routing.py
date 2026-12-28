@@ -68,11 +68,13 @@ def _export(tmp_path):
                 "frac-1", "train", "fractions-group",
                 "Eyni məxrəcli kəsrləri necə toplayırıq?",
                 "Məxrəclər eynidirsə surətləri toplayırıq.",
+                grade_level=5,
             ),
             _record(
                 "frac-2", "train", "fractions-group",
                 "Kəsrlərin toplanması",
                 "Surətləri toplayıb məxrəci saxlayırıq.",
+                grade_level=5,
             ),
             _record(
                 "geometry-1", "validation", "geometry-group",
