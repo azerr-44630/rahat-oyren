@@ -103,6 +103,26 @@ def test_verified_curriculum_ref_requires_independent_review_metadata():
 
 
 
+
+def test_verified_curriculum_ref_rejects_invalid_subject_code():
+    records = list(iter_jsonl(BytesIO(_jsonl_bytes(
+        _payload(curriculum_ref={
+            "grade_level": 5,
+            "subject_code": "az_math",
+            "standard_code": "5-1.3.3",
+            "source_reference": "https://arti.edu.az/official-curriculum.pdf",
+            "source_revision": "ARTI-2024-02-22",
+            "status": "verified",
+            "reviewed_by": "curriculum-reviewer",
+            "reviewed_at": "2026-12-27T12:10:00+04:00",
+        })
+    ))))
+    report = validate_records(records)
+    assert "invalid_curriculum_subject_code" in {
+        issue.code for issue in report.issues
+    }
+
+
 def test_verified_curriculum_ref_requires_grade_level():
     records = list(iter_jsonl(BytesIO(_jsonl_bytes(
         _payload(curriculum_ref={
