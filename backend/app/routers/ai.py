@@ -29,6 +29,7 @@ from app.schemas import (
     RahatAIMemoryUpdate,
     RahatAIPlanRequest,
 )
+from app.services.rahat_ai.arithmetic_verifier import verify_numeric_equalities
 from app.services.rahat_ai.behavior_spec import BEHAVIOR_SPEC_VERSION
 from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
 from app.services.rahat_ai.chat_retention import purge_expired_chat_sessions
@@ -490,25 +491,37 @@ def chat_with_rahat_ai(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     answer = routed.answer
-    safety = check_message(answer)
-    route_name = routed.route
-    fallback_reason = routed.fallback_reason
-    sources = [
-        RahatAISourceRead(
-            record_id=item.record_id,
-            source_id=item.source_id,
-            source_reference=item.source_reference,
-            topic_id=item.topic_id,
-            lesson_id=item.lesson_id,
-            license_id=item.license_id,
-            license_version=item.license_version,
-            review_audit_reference=item.review_audit_reference,
-            reviewed_by=item.reviewed_by,
-            reviewed_at=item.reviewed_at,
-            retrieval_score=item.retrieval_score,
+    arithmetic_verification = verify_numeric_equalities(answer)
+    arithmetic_verification_failed = not arithmetic_verification.passed
+    if arithmetic_verification_failed:
+        answer = (
+            "Cavabda hesablamanı yoxlayarkən uyğunsuzluq tapdım. "
+            "Yanlış nəticə verməmək üçün bu hesablamanı müəllimlə birlikdə yoxlayaq."
         )
-        for item in routed.sources
-    ]
+        route_name = "blocked"
+        fallback_reason = "arithmetic_verification_failed"
+        sources = []
+    else:
+        route_name = routed.route
+        fallback_reason = routed.fallback_reason
+        sources = [
+            RahatAISourceRead(
+                record_id=item.record_id,
+                source_id=item.source_id,
+                source_reference=item.source_reference,
+                topic_id=item.topic_id,
+                lesson_id=item.lesson_id,
+                license_id=item.license_id,
+                license_version=item.license_version,
+                review_audit_reference=item.review_audit_reference,
+                reviewed_by=item.reviewed_by,
+                reviewed_at=item.reviewed_at,
+                retrieval_score=item.retrieval_score,
+            )
+            for item in routed.sources
+        ]
+
+    safety = check_message(answer)
     if not safety.allowed:
         quality_events = [QualityEvent.SAFETY_VIOLATION]
         answer = (
@@ -518,6 +531,8 @@ def chat_with_rahat_ai(
         route_name = "blocked"
         fallback_reason = "basic_safety_guard_rejected"
         sources = []
+    elif arithmetic_verification_failed:
+        quality_events = [QualityEvent.UNSUPPORTED_CLAIM]
     else:
         quality_events = [QualityEvent.RESPECTFUL_RESPONSE]
         if "previous_learning_record" in decision_map["evidence_codes"]:
@@ -526,13 +541,18 @@ def chat_with_rahat_ai(
             quality_events.append(QualityEvent.USEFUL_ADAPTATION)
 
     if safety.allowed:
-        updated_memory = record_topic_discussed(memory, topic_id)
-        domain_to_memory_record(updated_memory, record)
+        if not arithmetic_verification_failed:
+            updated_memory = record_topic_discussed(memory, topic_id)
+            domain_to_memory_record(updated_memory, record)
         if chat_session is not None:
             _append_chat_session_turn(chat_session, payload.message, answer)
     quality = calculate_internal_score(quality_events)
     audit_codes = list(routed.audit_codes)
     audit_codes.append(f"behavior_spec:{BEHAVIOR_SPEC_VERSION}")
+    if arithmetic_verification_failed:
+        audit_codes.append(
+            f"arithmetic_verification_failed:{arithmetic_verification.checked_equations}"
+        )
     if route_name == "blocked":
         audit_codes.append("route_blocked")
     db.add(RahatAIQualityRecord(
