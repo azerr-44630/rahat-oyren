@@ -466,3 +466,19 @@ def test_legacy_jsonl_defaults_to_hold_and_cannot_enter_export(tmp_path):
     assert legacy.origin_type is OriginType.EXTERNAL_UNVERIFIED
     with pytest.raises(CorpusExportError, match="boş korpus"):
         export_verified_jsonl([legacy], tmp_path / "legacy.jsonl", auditor="admin")
+
+ 
+def test_verified_rights_status_without_authorship_evidence_is_blocked(tmp_path):
+    from dataclasses import replace
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl
+
+    incomplete = replace(_verified_record("no-proof", "no-proof-group", "train"), authorship_note=None)
+    with pytest.raises(CorpusExportError, match="sübut sahələri natamamdır"):
+        export_verified_jsonl([incomplete], tmp_path / "no-proof.jsonl", auditor="admin")
+    assert not (tmp_path / "no-proof.jsonl").exists()
+
+
+def test_jsonl_rejects_unknown_rights_status():
+    payload = _payload(source_rights_status="approved")
+    with pytest.raises(CorpusJSONLError, match="hüquq mənşəyi/status"):
+        list(iter_jsonl(BytesIO(_jsonl_bytes(payload))))
