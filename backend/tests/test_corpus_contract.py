@@ -4,6 +4,8 @@ from io import BytesIO
 
 import pytest
 
+from app.services.rahat_ai.corpus.schema import OriginType, SourceRightsStatus
+
 from app.services.rahat_ai.corpus import (
     CORPUS_SCHEMA_VERSION, LICENSE_VERSIONS, NORMALIZATION_CONTRACT_VERSION,
     CorpusJSONLError, CorpusRecord, LicenseRef, ReviewAudit, ReviewStatus,
@@ -276,6 +278,12 @@ def _verified_record(record_id, group_id, split, prompt="Yoxlama sualı", target
             audit_method="human",
             audit_reference="audit-001",
         ),
+        source_rights_status=SourceRightsStatus.VERIFIED,
+        origin_type=OriginType.ORIGINAL_AUTHORED,
+        license_note="Project-authored original content; project license recorded.",
+        authorship_note="Original question and answer authored for Rahat Öyrən.",
+        reviewed_by="rights-reviewer-1",
+        reviewed_at="2026-12-27T12:05:00+04:00",
     )
 
 
@@ -323,6 +331,12 @@ def test_export_blocks_rejected_records(tmp_path):
             audited_at="2026-12-27T12:00:00+04:00", audit_method="human",
             audit_reference="reject-001",
         ),
+        source_rights_status=SourceRightsStatus.VERIFIED,
+        origin_type=OriginType.ORIGINAL_AUTHORED,
+        license_note="Project-authored original content.",
+        authorship_note="Original test fixture authored for tests.",
+        reviewed_by="rights-reviewer",
+        reviewed_at="2026-12-27T12:05:00+04:00",
     )
     with pytest.raises(CorpusExportError, match="yalnız verified"):
         export_verified_jsonl([rejected], tmp_path / "rejected.jsonl", auditor="admin")
@@ -402,3 +416,52 @@ def test_export_keeps_original_text_not_normalized_copy(tmp_path):
     )
     exported = list(read_jsonl(dataset))[0]
     assert exported.prompt == original
+
+ 
+def test_export_quarantines_hold_and_excluded_with_manifest_counters(tmp_path):
+    from app.services.rahat_ai.corpus import export_verified_jsonl, verify_export
+
+    verified = _verified_record("rights-ok", "rights-g1", "train")
+    hold = _record("rights-hold", "rights-g2", "train", "Hold sualı", "Hold cavabı")
+    excluded = CorpusRecord(
+        record_id="rights-excluded", prompt="Excluded sualı", target="Excluded cavabı",
+        source_id="source-1", topic_id="math", lesson_id="lesson-1",
+        group_id="rights-g3", split="train", source_type=SourceType.HUMAN,
+        license=LicenseRef("CC-BY-4.0", "4.0"),
+        source_rights_status=SourceRightsStatus.EXCLUDED,
+    )
+    dataset = tmp_path / "rights-gated.jsonl"
+    manifest = export_verified_jsonl([verified, hold, excluded], dataset, auditor="admin")
+    assert manifest.exported_count == 1
+    assert manifest.blocked_hold_count == 1
+    assert manifest.blocked_excluded_count == 1
+    assert verify_export(dataset) == manifest
+    text = dataset.read_text(encoding="utf-8")
+    assert "rights-hold" not in text
+    assert "rights-excluded" not in text
+
+
+def test_export_strict_mode_fails_on_hold_or_excluded(tmp_path):
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl
+
+    hold = _record("strict-hold", "strict-g1", "train")
+    with pytest.raises(CorpusExportError, match="source_rights_status=hold"):
+        export_verified_jsonl([hold], tmp_path / "strict-hold.jsonl", auditor="admin", strict_mode=True)
+    excluded = CorpusRecord(
+        record_id="strict-excluded", prompt="Sual", target="Cavab", source_id="src",
+        topic_id="math", lesson_id="l1", group_id="strict-g2", split="train",
+        source_type=SourceType.HUMAN, license=LicenseRef("CC-BY-4.0", "4.0"),
+        source_rights_status=SourceRightsStatus.EXCLUDED,
+    )
+    with pytest.raises(CorpusExportError, match="source_rights_status=excluded"):
+        export_verified_jsonl([excluded], tmp_path / "strict-excluded.jsonl", auditor="admin", strict_mode=True)
+
+
+def test_legacy_jsonl_defaults_to_hold_and_cannot_enter_export(tmp_path):
+    from app.services.rahat_ai.corpus import CorpusExportError, export_verified_jsonl
+
+    legacy = list(iter_jsonl(BytesIO(_jsonl_bytes(_payload()))))[0]
+    assert legacy.source_rights_status is SourceRightsStatus.HOLD
+    assert legacy.origin_type is OriginType.EXTERNAL_UNVERIFIED
+    with pytest.raises(CorpusExportError, match="boş korpus"):
+        export_verified_jsonl([legacy], tmp_path / "legacy.jsonl", auditor="admin")
