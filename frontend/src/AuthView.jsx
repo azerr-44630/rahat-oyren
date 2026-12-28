@@ -31,26 +31,6 @@ export default function AuthView({ onAuthenticated }) {
       .catch((err) => setHealth(`Əlçatan deyil (${err.message})`));
   }, []);
 
-  useEffect(() => {
-    if (!verificationToken) return;
-    setBusy(true);
-    apiRequest('/api/v1/auth/verify-email', {
-      method: 'POST',
-      body: { token: verificationToken },
-    })
-      .then((data) => {
-        setMessage(data.message);
-        setMode('login');
-        window.history.replaceState({}, '', window.location.pathname);
-      })
-      .catch((err) => {
-        setError(err.message);
-        setMode('login');
-        window.history.replaceState({}, '', window.location.pathname);
-      })
-      .finally(() => setBusy(false));
-  }, [verificationToken]);
-
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
@@ -58,17 +38,25 @@ export default function AuthView({ onAuthenticated }) {
     setBusy(true);
     try {
       if (mode === 'register') {
-        const result = await apiRequest('/api/v1/auth/register', {
+        await apiRequest('/api/v1/auth/register', {
           method: 'POST',
-          body: { email, password, display_name: displayName },
+          body: { email, display_name: displayName },
         });
-        setMessage(
-          result.email_verified
-            ? 'Qeydiyyat tamamlandı. İndi daxil ola bilərsiniz.'
-            : 'Hesab yaradıldı. E-poçtunuza təsdiq linki göndərildi. Linkə daxil olduqdan sonra giriş edin.'
-        );
+        setMessage('E-poçtunuza təsdiq linki göndərildi. Linki açıb hesabınız üçün şifrə yaradın.');
         setPassword('');
         setMode('login');
+        return;
+      }
+
+      if (mode === 'verify') {
+        const result = await apiRequest('/api/v1/auth/verify-email', {
+          method: 'POST',
+          body: { token: verificationToken, new_password: password },
+        });
+        setMessage(result.message);
+        setPassword('');
+        setMode('login');
+        window.history.replaceState({}, '', window.location.pathname);
         return;
       }
 
@@ -167,10 +155,7 @@ export default function AuthView({ onAuthenticated }) {
         {error && <div className="banner banner-error" role="alert">{error}</div>}
         {message && <div className="banner banner-info" role="status">{message}</div>}
 
-        {mode === 'verify' ? (
-          <p className="muted">{busy ? 'E-poçt təsdiqlənir...' : 'Təsdiq linki yoxlanılır.'}</p>
-        ) : (
-          <form onSubmit={handleSubmit} className="stack">
+        <form onSubmit={handleSubmit} className="stack">
             {(mode === 'login' || mode === 'register' || mode === 'forgot') && (
               <label className="field">
                 <span>E-poçt</span>
@@ -196,9 +181,9 @@ export default function AuthView({ onAuthenticated }) {
               </label>
             )}
 
-            {(mode === 'login' || mode === 'register' || mode === 'reset' || mode === 'invite') && (
+            {(mode === 'login' || mode === 'reset' || mode === 'invite' || mode === 'verify') && (
               <label className="field">
-                <span>{mode === 'reset' || mode === 'invite' ? 'Yeni şifrə' : 'Şifrə'}</span>
+                <span>{mode === 'reset' || mode === 'invite' || mode === 'verify' ? 'Yeni şifrə' : 'Şifrə'}</span>
                 <input
                   type="password"
                   required
@@ -221,10 +206,11 @@ export default function AuthView({ onAuthenticated }) {
                       ? 'Şifrəni yenilə'
                       : mode === 'invite'
                         ? 'Dəvəti qəbul et'
-                        : 'Daxil ol'}
+                        : mode === 'verify'
+                          ? 'E-poçtu təsdiqlə və şifrə yarat'
+                          : 'Daxil ol'}
             </button>
           </form>
-        )}
 
         {mode === 'login' && (
           <div className="stack">
