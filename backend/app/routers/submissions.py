@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -13,11 +13,13 @@ from app.deps import (
     is_class_teacher,
     require_class_teacher,
 )
+from app.rate_limit import consume_rate_limit
 from app.models import (
     AnswerAttempt,
     Assignment,
     AssignmentQuestionSnapshot,
     ClassMember,
+    RecallReview,
     Submission,
     User,
 )
@@ -26,6 +28,9 @@ from app.schemas import (
     AnswerAttemptRead,
     ClassLearningAnalyticsRead,
     ClassLearningAnalyticsStudent,
+    RecallReviewCreate,
+    RecallReviewDeleteRead,
+    RecallReviewRead,
     StudentLearningHistoryItem,
     SubmissionCreate,
     SubmissionGrade,
@@ -33,6 +38,7 @@ from app.schemas import (
     SubmissionUpdate,
 )
 from app.services.answer_checker import check_answer
+from app.services.rahat_ai.recall import RecallRating, schedule_next_review
 
 router = APIRouter(tags=["submissions"])
 
@@ -543,3 +549,227 @@ def get_class_learning_analytics(
         ),
         students=students,
     )
+
+
+
+RECALL_RETENTION_DAYS = 365
+
+
+@router.post(
+    "/api/v1/students/me/recall/reviews",
+    response_model=RecallReviewRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_recall_review(
+    payload: RecallReviewCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Schedule the next recall only from the student's latest server-graded answer."""
+    _require_student(current_user)
+    if not consume_rate_limit(
+        db,
+        scope="active_recall_review",
+        identity=str(current_user.id),
+        limit=20,
+        window_seconds=60,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Təkrar cəhdləri çox sıxdır. Bir qədər sonra yenidən yoxlayın.",
+        )
+
+    evidence = db.scalar(
+        select(AnswerAttempt)
+        .where(
+            AnswerAttempt.id == payload.evidence_attempt_id,
+            AnswerAttempt.student_id == current_user.id,
+        )
+        .with_for_update()
+    )
+    if evidence is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cavab sübutu tapılmadı")
+
+    latest_evidence = db.scalar(
+        select(AnswerAttempt)
+        .where(
+            AnswerAttempt.snapshot_id == evidence.snapshot_id,
+            AnswerAttempt.student_id == current_user.id,
+        )
+        .order_by(AnswerAttempt.attempt_number.desc())
+        .limit(1)
+    )
+    if latest_evidence is None or latest_evidence.id != evidence.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Təkrar planı üçün həmin sualın son cavab cəhdindən istifadə edin",
+        )
+    if evidence.result_status == "manual_review":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Müəllim yoxlaması tələb olunan cavab təkrar intervalını dəyişə bilməz",
+        )
+
+    assignment = db.get(Assignment, evidence.assignment_id)
+    if assignment is None or not assignment.is_published:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    classroom = get_class_for_user(assignment.class_id, current_user, db)
+    snapshot = db.get(AssignmentQuestionSnapshot, evidence.snapshot_id)
+    if snapshot is None or snapshot.assignment_id != assignment.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sual tapılmadı")
+
+    previous = db.scalar(
+        select(RecallReview)
+        .where(
+            RecallReview.student_id == current_user.id,
+            RecallReview.snapshot_id == snapshot.id,
+        )
+        .order_by(RecallReview.reviewed_at.desc(), RecallReview.id.desc())
+        .limit(1)
+    )
+    self_rating = RecallRating(payload.rating)
+    # A self-rating cannot turn a server-graded incorrect answer into evidence
+    # of successful recall. Incorrect evidence always resets the schedule.
+    applied_rating = (
+        RecallRating.AGAIN
+        if evidence.result_status == "incorrect"
+        else self_rating
+    )
+    reviewed_at = datetime.now(timezone.utc)
+    schedule = schedule_next_review(
+        reviewed_at=reviewed_at,
+        rating=applied_rating,
+        previous_interval_days=previous.interval_days if previous else 0,
+        consecutive_successes=previous.consecutive_successes if previous else 0,
+    )
+    review = RecallReview(
+        student_id=current_user.id,
+        snapshot_id=snapshot.id,
+        evidence_attempt_id=evidence.id,
+        self_rating=self_rating.value,
+        applied_rating=schedule.rating.value,
+        evidence_result=evidence.result_status,
+        interval_days=schedule.interval_days,
+        consecutive_successes=schedule.consecutive_successes,
+        reviewed_at=reviewed_at,
+        due_at=schedule.due_at,
+        expires_at=reviewed_at + timedelta(days=RECALL_RETENTION_DAYS),
+    )
+    db.add(review)
+    db.flush()
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="active_recall.review.create",
+        target_type="recall_review",
+        target_id=review.id,
+        organization_id=classroom.organization_id,
+        details={
+            "snapshot_id": str(snapshot.id),
+            "evidence_attempt_id": str(evidence.id),
+            "evidence_result": evidence.result_status,
+            "self_rating": self_rating.value,
+            "applied_rating": schedule.rating.value,
+            "interval_days": schedule.interval_days,
+        },
+    )
+    db.commit()
+    db.refresh(review)
+    data = snapshot.snapshot if isinstance(snapshot.snapshot, dict) else {}
+    return {
+        "id": review.id,
+        "snapshot_id": review.snapshot_id,
+        "prompt": data.get("prompt"),
+        "subject_code": data.get("subject_code"),
+        "topic_code": data.get("topic_code"),
+        "self_rating": review.self_rating,
+        "applied_rating": review.applied_rating,
+        "evidence_result": review.evidence_result,
+        "interval_days": review.interval_days,
+        "consecutive_successes": review.consecutive_successes,
+        "reviewed_at": review.reviewed_at,
+        "due_at": review.due_at,
+    }
+
+
+@router.get(
+    "/api/v1/students/me/recall",
+    response_model=list[RecallReviewRead],
+)
+def list_my_recall_reviews(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Return the latest non-expired schedule per question for this student."""
+    _require_student(current_user)
+    now = datetime.now(timezone.utc)
+    rows = db.scalars(
+        select(RecallReview)
+        .where(
+            RecallReview.student_id == current_user.id,
+            RecallReview.expires_at > now,
+        )
+        .order_by(RecallReview.reviewed_at.desc(), RecallReview.id.desc())
+        .limit(2000)
+    ).all()
+    latest_by_snapshot: dict[uuid.UUID, RecallReview] = {}
+    for row in rows:
+        latest_by_snapshot.setdefault(row.snapshot_id, row)
+    if not latest_by_snapshot:
+        return []
+    snapshots = {
+        item.id: item
+        for item in db.scalars(
+            select(AssignmentQuestionSnapshot).where(
+                AssignmentQuestionSnapshot.id.in_(list(latest_by_snapshot))
+            )
+        ).all()
+    }
+    result: list[dict] = []
+    for snapshot_id, review in latest_by_snapshot.items():
+        snapshot = snapshots.get(snapshot_id)
+        data = snapshot.snapshot if snapshot and isinstance(snapshot.snapshot, dict) else {}
+        result.append(
+            {
+                "id": review.id,
+                "snapshot_id": review.snapshot_id,
+                "prompt": data.get("prompt"),
+                "subject_code": data.get("subject_code"),
+                "topic_code": data.get("topic_code"),
+                "self_rating": review.self_rating,
+                "applied_rating": review.applied_rating,
+                "evidence_result": review.evidence_result,
+                "interval_days": review.interval_days,
+                "consecutive_successes": review.consecutive_successes,
+                "reviewed_at": review.reviewed_at,
+                "due_at": review.due_at,
+            }
+        )
+    return sorted(result, key=lambda item: (item["due_at"], str(item["snapshot_id"])))
+
+
+@router.delete(
+    "/api/v1/students/me/recall",
+    response_model=RecallReviewDeleteRead,
+)
+def delete_my_recall_reviews(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RecallReviewDeleteRead:
+    """Delete this student's recall schedule and event history on request."""
+    _require_student(current_user)
+    deleted_count = (
+        db.query(RecallReview)
+        .filter(RecallReview.student_id == current_user.id)
+        .delete(synchronize_session=False)
+    )
+    record_audit_log(
+        db,
+        actor_id=current_user.id,
+        action="active_recall.review.delete_own",
+        target_type="recall_review",
+        organization_id=None,
+        details={"deleted_count": deleted_count},
+    )
+    db.commit()
+    return RecallReviewDeleteRead(deleted_count=deleted_count)
