@@ -76,6 +76,15 @@ A shared `group_id` is permitted within one split but never across splits.
 
 This validator reports corpus consistency issues. The export gate applies the additional rights-provenance checks described below.
 
+## Split-use policy — required for all future training/evaluation
+
+- `train`: the only split eligible for gradient updates.
+- `validation`: model selection and calibration only; never gradient updates.
+- `test`: final held-out evaluation only. Never use it for training, fine-tuning, distillation, tokenizer fitting, prompt tuning, synthetic-example generation, or curriculum adaptation.
+- A benchmark whose upstream records are all on `test` remains an evaluation candidate, not a training source, even if its dataset card declares a commercial-compatible license.
+- Preserve the exact upstream split and source-specific license per record. A wrapper's combined/multi-license declaration must not be copied onto every source record.
+- The current verified export preserves the `split` field but does not yet create physically separate train/validation/test artifacts. Before any model-training pipeline is enabled, add a fail-closed training selector that rejects every record whose split is not `train`, and a separate evaluation artifact path.
+
 ## Deferred
 
 Tokenizer training/metrics, unk_rate/truncation measurements, and model training remain out of scope.
