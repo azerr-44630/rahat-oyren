@@ -106,6 +106,7 @@ class DialogueValidationReport:
     dialogues_checked: int
     errors: tuple[DialogueValidationIssue, ...]
     training_blockers: tuple[DialogueValidationIssue, ...]
+    dialogue_integrity_checked: bool = False
 
     @property
     def is_valid(self) -> bool:
@@ -113,7 +114,11 @@ class DialogueValidationReport:
 
     @property
     def training_eligible(self) -> bool:
-        return self.is_valid and not self.training_blockers
+        return (
+            self.is_valid
+            and not self.training_blockers
+            and self.dialogue_integrity_checked
+        )
 
 
 def _required_string(data: Mapping[str, Any], key: str) -> str:
@@ -454,6 +459,7 @@ def validate_human_dialogue_records(
         dialogues_checked=len(by_dialogue),
         errors=tuple(errors),
         training_blockers=tuple(blockers),
+        dialogue_integrity_checked=True,
     )
 
 
