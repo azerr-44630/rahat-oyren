@@ -522,6 +522,7 @@ class RahatAIReviewCaseRead(BaseModel):
     reviewed_by: uuid.UUID | None = None
     resolution_note: str | None = None
     created_at: datetime
+    updated_at: datetime
     expires_at: datetime
 
 
