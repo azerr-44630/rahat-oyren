@@ -91,6 +91,7 @@ class ClassCreate(BaseModel):
     organization_id: uuid.UUID
     teacher_id: uuid.UUID | None = None
     name: str = Field(min_length=1, max_length=150)
+    grade_level: int | None = Field(default=None, ge=1, le=11)
     description: str | None = Field(default=None, max_length=2000)
     join_code: str | None = Field(default=None, min_length=4, max_length=16)
 
@@ -103,10 +104,15 @@ class ClassRead(BaseModel):
     created_by: uuid.UUID
     teacher_id: uuid.UUID | None = None
     name: str
+    grade_level: int | None = None
     description: str | None = None
     join_code: str | None = None
     is_archived: bool
     created_at: datetime | None = None
+
+
+class ClassGradeUpdate(BaseModel):
+    grade_level: int | None = Field(default=None, ge=1, le=11)
 
 
 class ClassMemberAdd(BaseModel):
