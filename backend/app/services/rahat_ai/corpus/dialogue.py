@@ -5,7 +5,7 @@ verify the external consent ledger, or replace legal/pedagogical approval.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 import re
@@ -292,6 +292,18 @@ def validate_human_dialogue_record(
     record: HumanDialogueRecord,
 ) -> DialogueValidationReport:
     errors: list[DialogueValidationIssue] = []
+    try:
+        parse_human_dialogue_record(asdict(record))
+    except (DialogueJSONLError, TypeError, ValueError) as exc:
+        return DialogueValidationReport(
+            records_checked=1,
+            dialogues_checked=1,
+            errors=(DialogueValidationIssue(
+                "invalid_record_shape", str(exc), (getattr(record, "record_id", ""),),
+                getattr(record, "dialogue_id", None),
+            ),),
+            training_blockers=(),
+        )
     blockers = _training_blockers(record)
     audit_requirements = (
         ("consent_status", "verified", record.consent_verified_by, record.consent_verified_at),
