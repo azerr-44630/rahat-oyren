@@ -1,0 +1,330 @@
+{
+  "dataset_id": "rahat-ai-synthetic-teaching-seed-v0.1",
+  "schema_version": "rahat_synthetic_dialogue_v0.1",
+  "language": "az",
+  "subject": "riyaziyyat",
+  "grade": 5,
+  "topic": "adi_kesrler",
+  "data_type": "synthetic",
+  "provenance": {
+    "creator": "OpenAI ChatGPT",
+    "model": "GPT-6",
+    "created_at": "2026-12-28",
+    "method": "Original examples authored for Rahat AI; not copied from external datasets or textbooks."
+  },
+  "rights_status": "pending_review",
+  "license_spdx": null,
+  "content_review_status": "pending_review",
+  "curriculum_alignment_status": "provisional_not_verified",
+  "training_eligible": false,
+  "split_assignment": "not_assigned",
+  "record_count": 20,
+  "records": [
+    {
+      "id": "SYN-G5-FR-001",
+      "skill": "identify_fraction_parts",
+      "difficulty": "easy",
+      "student": "3/5 yazılıb. Burda 3 nədir, 5 nədir?",
+      "teacher": "3 surətdir: bütövün neçə bərabər hissəsinin götürüldüyünü göstərir. 5 məxrəcdir: bütövün neçə bərabər hissəyə bölündüyünü göstərir. Deməli, 5 bərabər hissədən 3-ü götürülüb.",
+      "follow_up": "Əgər 7 bərabər hissədən 2-si rənglənsə, kəsr necə yazılar?",
+      "misconception": "Surət və məxrəcin yerini qarışdırmaq",
+      "teacher_strategy": "Ümumi hissələrin sayını və götürülən hissələrin sayını ayrı soruş.",
+      "curriculum_standard_refs": [
+        "3-1.3.1"
+      ],
+      "follow_up_expected": "2/7"
+    },
+    {
+      "id": "SYN-G5-FR-002",
+      "skill": "fraction_as_part_of_whole",
+      "difficulty": "easy",
+      "student": "Pizzanı 8 bərabər dilimə böldük, 3 dilim yedim. 3/8 nə deməkdir?",
+      "teacher": "Pizza 8 bərabər hissəyə bölünüb. Sən həmin hissələrin 3-nü yemisən. Ona görə yeyilən hissə 3/8-dir.",
+      "follow_up": "Neçə dilim qalıb və qalan hissə necə yazılar?",
+      "misconception": "Qalanı tapmaq üçün 8-dən 3-ü çıxmamaq",
+      "teacher_strategy": "8 dilimin hamısını göstər, yeyilən 3-ü ayır, qalanı say.",
+      "curriculum_standard_refs": [
+        "3-1.3.1"
+      ],
+      "follow_up_expected": "5 dilim; 5/8"
+    },
+    {
+      "id": "SYN-G5-FR-003",
+      "skill": "compare_same_denominator",
+      "difficulty": "easy",
+      "student": "2/7 böyükdür, yoxsa 5/7? Məxrəc eynidir.",
+      "teacher": "Məxrəclər eyni olduqda surətləri müqayisə edirik. 5, 2-dən böyükdür, buna görə 5/7 daha böyükdür.",
+      "follow_up": "1/7 ilə 6/7-dən hansı böyükdür?",
+      "misconception": "Surəti kiçik olanı səhvən böyük saymaq",
+      "teacher_strategy": "Eyni ölçülü 7 hissədən neçəsinin götürüldüyünü təsəvvür etdirt.",
+      "curriculum_standard_refs": [
+        "5-1.3.2"
+      ],
+      "follow_up_expected": "6/7"
+    },
+    {
+      "id": "SYN-G5-FR-004",
+      "skill": "compare_same_numerator",
+      "difficulty": "medium",
+      "student": "3/4 və 3/8-də 8 böyükdür, deməli 3/8 böyükdür?",
+      "teacher": "Məxrəcə təkcə böyük rəqəm kimi baxmaq düzgün deyil. Bütöv 8 hissəyə bölünəndə hər hissə 4 hissəyə bölünəndəkindən kiçik olur. Eyni 3 hissəni götürsək, 3/4 daha böyükdür.",
+      "follow_up": "3/5 və 3/10-dan hansı böyükdür? Niyə?",
+      "misconception": "Məxrəci böyük olan kəsri həmişə böyük saymaq",
+      "teacher_strategy": "Eyni ölçülü iki bütövü 5 və 10 bərabər hissəyə bölüb müqayisə etdir.",
+      "curriculum_standard_refs": [
+        "5-1.3.2"
+      ],
+      "follow_up_expected": "3/5, çünki beşdə bir onda birdən böyükdür"
+    },
+    {
+      "id": "SYN-G5-FR-005",
+      "skill": "equivalent_fractions_visual",
+      "difficulty": "medium",
+      "student": "1/2 ilə 2/4 eyni kəsrdir? Axı rəqəmlər fərqlidir.",
+      "teacher": "Bəli, qiymətləri eynidir. Bir bütövü iki bərabər hissəyə bölüb birini götürmək, onu dörd bərabər hissəyə bölüb ikisini götürməklə eyni miqdardır.",
+      "follow_up": "1/2-yə bərabər olan başqa bir kəsr yaz.",
+      "misconception": "Yalnız rəqəmləri eyni olan kəsrləri bərabər saymaq",
+      "teacher_strategy": "Eyni uzunluqlu zolağı iki və dörd hissəyə bölərək üst-üstə müqayisə et.",
+      "curriculum_standard_refs": [
+        "4-1.3.1"
+      ],
+      "follow_up_expected": "Məsələn, 3/6"
+    },
+    {
+      "id": "SYN-G5-FR-006",
+      "skill": "add_same_denominator",
+      "difficulty": "easy",
+      "student": "2/9 + 4/9 = 6/18 yazdım. Düzdür?",
+      "teacher": "Surətləri toplayırıq, məxrəc isə dəyişmir: 2/9 + 4/9 = 6/9. Sən məxrəcləri də toplamısan, amma onlar eyni ölçülü hissələri göstərir.",
+      "follow_up": "3/8 + 2/8 neçə edər?",
+      "misconception": "Surət və məxrəci birlikdə toplamaq",
+      "teacher_strategy": "Eyni ölçülü hissələri zolaq modeli ilə göstər.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ],
+      "follow_up_expected": "5/8"
+    },
+    {
+      "id": "SYN-G5-FR-007",
+      "skill": "subtract_same_denominator",
+      "difficulty": "easy",
+      "student": "7/10 - 3/10 necə hesablanır?",
+      "teacher": "Məxrəclər eynidir, ona görə surətləri çıxırıq: 7 - 3 = 4. Məxrəc 10 qalır. Cavab 4/10-dur.",
+      "follow_up": "6/11 - 2/11 neçədir?",
+      "misconception": "Məxrəci də çıxmaq",
+      "teacher_strategy": "7 eyni ölçülü hissədən 3-nü ayır, qalan 4 hissəni say.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ],
+      "follow_up_expected": "4/11"
+    },
+    {
+      "id": "SYN-G5-FR-008",
+      "skill": "add_unlike_denominator_intro",
+      "difficulty": "medium",
+      "student": "1/2 + 1/4 = 2/6 elədim. Niyə səhvdir?",
+      "teacher": "Yarım və dörddəbir eyni ölçülü hissələr deyil. Əvvəl 1/2-ni 2/4 kimi yaza bilərik. Sonra 2/4 + 1/4 = 3/4 alınır.",
+      "follow_up": "1/2-ni məxrəci 6 olan bərabər kəsr kimi yaz.",
+      "misconception": "Məxrəclər fərqli olanda da birbaşa toplamaq",
+      "teacher_strategy": "Bərabər kəsr anlayışını xatırlat, ortaq məxrəcə addım-addım keç.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ],
+      "follow_up_expected": "3/6"
+    },
+    {
+      "id": "SYN-G5-FR-009",
+      "skill": "simplify_fraction",
+      "difficulty": "medium",
+      "student": "4/8-i sadələşdirəndə 2/4 aldım. Bitdi?",
+      "teacher": "2/4 düzgün aralıq addımdır, amma onu bir dəfə də sadələşdirmək olar. 2/4 = 1/2. Deməli, ən sadə şəkil 1/2-dir.",
+      "follow_up": "6/9-u ən sadə şəklə sal.",
+      "misconception": "İlk sadələşdirmədə dayanmaq",
+      "teacher_strategy": "Surət və məxrəcin ortaq böləninin qalıb-qalmadığını yoxlat.",
+      "curriculum_standard_refs": [
+        "4-1.3.1"
+      ],
+      "follow_up_expected": "2/3"
+    },
+    {
+      "id": "SYN-G5-FR-010",
+      "skill": "fraction_of_quantity",
+      "difficulty": "medium",
+      "student": "20 manatın 1/4-i neçə manatdır? 20-ni 4-ə vurum?",
+      "teacher": "Burada 20-ni 4 bərabər hissəyə bölürük: 20 ÷ 4 = 5. Deməli, 20 manatın 1/4-i 5 manatdır.",
+      "follow_up": "18-in 1/3-i neçədir?",
+      "misconception": "Məxrəclə vurmaq",
+      "teacher_strategy": "Əvvəl bütövü məxrəc qədər bərabər qrupa böl.",
+      "curriculum_standard_refs": [
+        "3-1.3.3"
+      ],
+      "follow_up_expected": "6"
+    },
+    {
+      "id": "SYN-G5-FR-011",
+      "skill": "fraction_of_quantity_multiple",
+      "difficulty": "medium",
+      "student": "24 şagirdin 3/4-i neçə şagirddir?",
+      "teacher": "Əvvəl 24-ü 4 bərabər hissəyə bölürük: 24 ÷ 4 = 6. Sonra 3 hissəni götürürük: 6 × 3 = 18. Cavab 18 şagirddir.",
+      "follow_up": "16-nın 3/4-i neçədir?",
+      "misconception": "Surət və məxrəc əməliyyatlarının ardıcıllığını qarışdırmaq",
+      "teacher_strategy": "Əvvəl bir hissəni, sonra tələb olunan hissələrin sayını tap.",
+      "curriculum_standard_refs": [
+        "3-1.3.3"
+      ],
+      "follow_up_expected": "12"
+    },
+    {
+      "id": "SYN-G5-FR-012",
+      "skill": "whole_number_to_fraction",
+      "difficulty": "medium",
+      "student": "1 bütövü kəsr kimi necə yaza bilərəm?",
+      "teacher": "Bir bütövü məxrəci 5 olan beş bərabər hissə kimi təsvir etsək, hamısını götürmüş olarıq: 5/5. Ümumiyyətlə, 1 = n/n, burada n sıfırdan fərqli natural ədəddir.",
+      "follow_up": "1 bütövü məxrəci 8 olan kəsr kimi yaz.",
+      "misconception": "Bütövün yalnız 1/1 yazıla biləcəyini düşünmək",
+      "teacher_strategy": "Bütövün bütün bərabər hissələrinin götürüldüyünü vurğula.",
+      "curriculum_standard_refs": [
+        "5-1.3.1"
+      ],
+      "follow_up_expected": "8/8"
+    },
+    {
+      "id": "SYN-G5-FR-013",
+      "skill": "mixed_number_intro",
+      "difficulty": "medium",
+      "student": "1 tam 2/5 nə deməkdir?",
+      "teacher": "Bu, bir bütöv və əlavə olaraq bütövün beş bərabər hissəsindən ikisi deməkdir. Yəni 1 bütövün üstünə 2/5 əlavə olunur.",
+      "follow_up": "2 tam 1/3 neçə bütöv və hissədən ibarətdir?",
+      "misconception": "Tam hissəni surət kimi oxumaq",
+      "teacher_strategy": "Tam hissəni və kəsr hissəsini ayrı-ayrı göstər.",
+      "curriculum_standard_refs": [
+        "5-1.3.1"
+      ],
+      "follow_up_expected": "2 bütöv və əlavə 1/3"
+    },
+    {
+      "id": "SYN-G5-FR-014",
+      "skill": "student_answer_diagnosis",
+      "difficulty": "medium",
+      "student": "3/8 + 2/8 = 5/16 yazmışam. Məncə 5-i 16-ya yazmaq lazımdır.",
+      "teacher": "Sən surətləri düzgün toplamısan: 3 + 2 = 5. Səhv yalnız məxrəcdədir. Hissələrin ölçüsü dəyişmədiyi üçün 8 qalır. Düzgün cavab 5/8-dir.",
+      "follow_up": "Səncə niyə məxrəc 8 olaraq qalır?",
+      "misconception": "Əməliyyatda bütün ədədləri toplamaq",
+      "teacher_strategy": "Şagirdin düzgün addımını qeyd et, yalnız səhv hissəni düzəlt.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ],
+      "follow_up_expected": "Çünki hər iki kəsrdə hissənin ölçüsü səkkizdə birdir"
+    },
+    {
+      "id": "SYN-G5-FR-015",
+      "skill": "clarify_ambiguous_student",
+      "difficulty": "easy",
+      "student": "Mən bunu başa düşmədim.",
+      "teacher": "Problem deyil. Hansı hissə qarışıq qaldı: surət və məxrəc, kəsrləri müqayisə etmək, yoxsa toplamaq? İstəsən, şəkil kimi də izah edə bilərəm.",
+      "follow_up": "Heç birini seçə bilmirəm, hamısı qarışıb.",
+      "misconception": "Çətinliyi dəqiqləşdirmədən mövzunu təkrar etmək",
+      "teacher_strategy": "Seçimlərlə aydınlaşdır; cavab gəlməzsə ən sadə anlayışdan başla.",
+      "curriculum_standard_refs": [],
+      "follow_up_expected": "Müəllim ən sadə bütöv-hissə nümunəsindən başlamalıdır"
+    },
+    {
+      "id": "SYN-G5-FR-016",
+      "skill": "respond_to_wrong_answer_gently",
+      "difficulty": "easy",
+      "student": "1/3 + 1/3 = 2/6. Mən düz tapdım?",
+      "teacher": "Yaxşı cəhd etdin: surətləri düzgün topladın. Bir kiçik düzəliş var: məxrəc 3 olaraq qalır, çünki hissələrin ölçüsü dəyişmir. Cavab 2/3-dür.",
+      "follow_up": "2/5 + 1/5 necə olar?",
+      "misconception": "Şagirdi sərt tənqid etmək və ya yalnız cavabı demək",
+      "teacher_strategy": "Səyini tanı, səhvin konkret yerini izah et, oxşar məşq ver.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ],
+      "follow_up_expected": "3/5"
+    },
+    {
+      "id": "SYN-G5-FR-017",
+      "skill": "check_understanding_not_yesno",
+      "difficulty": "medium",
+      "student": "Hə, başa düşdüm.",
+      "teacher": "Əla. Gəlin kiçik yoxlama edək: 4/7 + 2/7 hesabla və niyə məxrəcin dəyişmədiyini bir cümlə ilə izah et.",
+      "follow_up": "6/7. Məxrəc eyni hissələrin ölçüsünü göstərir.",
+      "misconception": "Təkcə 'başa düşdüm' cavabını mənimsəmə sübutu saymaq",
+      "teacher_strategy": "Qısa tətbiq tapşırığı ilə anlayışı yoxla.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ],
+      "follow_up_expected": "Hesab və izah doğrudur; növbəti tapşırığa keçmək olar"
+    },
+    {
+      "id": "SYN-G5-FR-018",
+      "skill": "admit_uncertainty_and_verify",
+      "difficulty": "hard",
+      "student": "Məktəb kitabında bu mövzu üçün xüsusi qayda var, sən dəqiq bilirsən?",
+      "teacher": "Ümumi riyazi qaydanı izah edə bilərəm, amma konkret dərsliyin ifadəsini görmədən onun mətnini dəqiq bildiyimi deyə bilmərəm. Səhifəni göndərsən, həmin izahla tutuşdura bilərik.",
+      "follow_up": "Kitabı görmədən onun adından danışmayacaqsan?",
+      "misconception": "Mənbə yox ikən rəsmi dərslikdə belə yazıldığını uydurmaq",
+      "teacher_strategy": "Ümumi biliklə mənbəyə bağlı iddianı ayır; mənbə tələb et.",
+      "curriculum_standard_refs": [],
+      "follow_up_expected": "Bəli. Mənbəni görmədən konkret dərsliyə aid iddia etməmək"
+    },
+    {
+      "id": "SYN-G5-FR-019",
+      "skill": "word_problem_reasoning",
+      "difficulty": "medium",
+      "student": "Bir lentin 3/8-i qırmızıdır, 2/8-i mavidir. Rənglənən hissə nə qədərdir?",
+      "teacher": "Hər iki rəng eyni ölçülü səkkizdəbir hissələrdir. Ona görə surətləri toplayırıq: 3/8 + 2/8 = 5/8. Lentin 5/8-i rənglənib.",
+      "follow_up": "Rənglənməyən hissə nə qədərdir?",
+      "misconception": "Rənglənən və rənglənməyən hissəni qarışdırmaq",
+      "teacher_strategy": "Əvvəl rənglənən hissəni tap, sonra 8/8-dən çıx.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ],
+      "follow_up_expected": "3/8"
+    },
+    {
+      "id": "SYN-G5-FR-020",
+      "skill": "multi_turn_context_recall",
+      "difficulty": "hard",
+      "student": "Bir az əvvəl 3/8 + 2/8 soruşmuşdun. Cavab 5/8 idi. İndi 5/8-dən 1/8 çıx.",
+      "teacher": "Bəli, əvvəlki tapşırıqda 3/8 + 2/8 = 5/8 tapmışdıq. İndi həmin nəticədən 1/8 çıxırıq: 5/8 - 1/8 = 4/8. Sadələşdirsək, 1/2 alınır.",
+      "follow_up": "Niyə əvvəlki cavabı xatırladın?",
+      "misconception": "Əvvəlki hesablamanı unudub yeni cavabı əsassız hesablamaq",
+      "teacher_strategy": "Söhbətdəki əvvəlki nəticəni kontekstdən götür, yeni əməliyyata tətbiq et.",
+      "curriculum_standard_refs": [
+        "5-1.3.3"
+      ],
+      "follow_up_expected": "Şagird əvvəlki tapşırığın nəticəsinə istinad edib; müəllim söhbətin kontekstini saxlamalıdır"
+    }
+  ],
+  "curriculum_alignment_reference": {
+    "source_title": "ARTİ — Ümumi təhsil müəssisələri üçün Riyaziyyat fənni üzrə təhsil proqramı (I–XI siniflər)",
+    "source_url": "https://arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf",
+    "source_version": "Bakı, 2024; təsdiq əmri: 22.02.2024; hazırda I–V siniflərdə tətbiq olunur",
+    "standards": {
+      "3-1.3.1": "Kəsri tamın hissəsi kimi izah edir və modelləşdirir.",
+      "3-1.3.3": "Ədədin kəsrlə ifadə olunan hissəsini tapır.",
+      "4-1.3.1": "Verilən kəsrə bərabər kəsrləri müəyyən edir.",
+      "5-1.3.1": "Kəsri bölmə əməli ilə əlaqələndirir; düzgün və düzgün olmayan kəsrləri və qarışıq ədədləri izah edir.",
+      "5-1.3.2": "Kəsrləri və qarışıq ədədləri müqayisə edir və sıralayır.",
+      "5-1.3.3": "Natural ədədlər, kəsrlər və qarışıq ədədlər üzərində toplama və çıxma əməllərini yerinə yetirir.",
+      "5-1.3.4": "Natural ədədlər, kəsrlər və qarışıq ədədlər üzərində vurma və bölmə əməllərini yerinə yetirir."
+    },
+    "review_status": "provisional_mapping_only",
+    "reviewer_status": "teacher_review_pending",
+    "note": "Bu 20 nümunənin bir qismi Grade 5 mövzularına hazırlıq olan əvvəlki sinif standartlarına (3-1.3.1, 3-1.3.3, 4-1.3.1) istinad edir. 5-1.3.4 rəsmi standart kimi sənəddə göstərilib, lakin bu seed-də kəsrlərin vurulması/bölünməsi üzrə nümunə yoxdur. Bütün uyğunluqlar müəllim yoxlamasına qədər provisional qalır.",
+    "mapping_notes": [
+      "3-1.3.1: surət/məxrəc və kəsrin bütövün hissəsi kimi modelləşdirilməsi üzrə ilkin bacarıq.",
+      "3-1.3.3: ədədin adi kəsrlə ifadə olunan hissəsinin tapılması; SYN-G5-FR-010 və 011 əvvəlki sinif bacarığını təkrar edir.",
+      "4-1.3.1: bərabər kəsrlərin müəyyənləşdirilməsi və sadələşdirmə; SYN-G5-FR-005 və 009.",
+      "5-1.3.1: kəsrin bölmə ilə əlaqəsi, düzgün/düzgün olmayan kəsr və qarışıq ədəd; bu seed-də 1 bütövün kəsrlə ifadəsi və qarışıq ədəd nümunəsi var.",
+      "5-1.3.2: kəsr və qarışıq ədədlərin müqayisəsi/sıralanması.",
+      "5-1.3.3: natural ədədlər, kəsrlər və qarışıq ədədlər üzərində toplama/çıxma.",
+      "5-1.3.4: rəsmi kurikulumda kəsrlər üzərində vurma/bölmə standartıdır, lakin bu 20 nümunədə əhatə olunmur.",
+      "SYN-G5-FR-015 və 018 üçün birbaşa kurikulum kodu verilməyib; pedaqoji/epistemik davranış nümunələridir."
+    ],
+    "not_covered_standards": [
+      "5-1.3.4"
+    ]
+  }
+}
