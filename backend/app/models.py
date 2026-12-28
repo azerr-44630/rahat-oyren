@@ -374,6 +374,52 @@ class AssignmentQuestionSnapshot(Base):
     )
 
 
+class AnswerAttempt(Base):
+    """Append-only, server-graded answer attempt for one assignment question."""
+
+    __tablename__ = "answer_attempts"
+    __table_args__ = (
+        UniqueConstraint(
+            "snapshot_id",
+            "student_id",
+            "attempt_number",
+            name="uq_answer_attempt_snapshot_student_number",
+        ),
+        CheckConstraint(
+            "attempt_number BETWEEN 1 AND 3",
+            name="ck_answer_attempt_number",
+        ),
+        CheckConstraint(
+            "result_status IN ('correct', 'incorrect', 'manual_review')",
+            name="ck_answer_attempt_result_status",
+        ),
+        Index(
+            "ix_answer_attempts_student_snapshot",
+            "student_id",
+            "snapshot_id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    assignment_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("assignments.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    snapshot_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("assignment_question_snapshots.id", ondelete="CASCADE"),
+        index=True, nullable=False
+    )
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    attempt_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    submitted_answer: Mapped[Any] = mapped_column(JSON, nullable=False)
+    result_status: Mapped[str] = mapped_column(String(24), nullable=False)
+    reason_code: Mapped[str] = mapped_column(String(80), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Submission(Base):
     """Student submission and teacher feedback for an assignment."""
 
