@@ -7,6 +7,7 @@ from app.services.rahat_ai.corpus.normalization import NORMALIZATION_CONTRACT_VE
 from app.services.rahat_ai.corpus.schema import (
     ALLOWED_SPLITS, CORPUS_SCHEMA_VERSION, LICENSE_VERSIONS, CorpusRecord,
     LicenseRef, ReviewAudit, ReviewStatus, SourceType, TokenizerOptions,
+    OriginType, SourceRightsStatus,
     teacher_self_confidence,
 )
 from app.services.rahat_ai.corpus.validation import (
@@ -18,6 +19,7 @@ __all__ = [
     'CorpusExportError', 'LICENSE_VERSIONS',
     'NORMALIZATION_CONTRACT_VERSION', 'CorpusJSONLError', 'CorpusRecord',
     'LicenseRef', 'ReviewAudit', 'ReviewStatus', 'SourceType',
+    'OriginType', 'SourceRightsStatus',
     'TokenizerOptions', 'ValidationIssue', 'ValidationReport',
     'export_verified_jsonl', 'iter_jsonl', 'manifest_path_for',
     'normalized_text', 'read_jsonl', 'teacher_self_confidence',
