@@ -14,7 +14,7 @@ const INITIAL_MESSAGE = {
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
 };
 
-export default function RahatAITab({ isAwaitingSchool = false }) {
+export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [memory, setMemory] = useState(null);
   const [topicId, setTopicId] = useState('riyaziyyat');
   const [message, setMessage] = useState('');
@@ -23,7 +23,11 @@ export default function RahatAITab({ isAwaitingSchool = false }) {
   const [humorPreference, setHumorPreference] = useState('unknown');
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [sending, setSending] = useState(false);
+  const [loadingSession, setLoadingSession] = useState(false);
+  const [saveConversation, setSaveConversation] = useState(false);
+  const [sessionId, setSessionId] = useState('');
   const [notice, setNotice] = useState('');
+  const sessionStorageKey = userId ? `rahat_ai_chat_session_${userId}` : '';
 
   async function loadMemory() {
     try {
@@ -38,7 +42,33 @@ export default function RahatAITab({ isAwaitingSchool = false }) {
 
   useEffect(() => {
     loadMemory();
-  }, []);
+    if (!sessionStorageKey) return undefined;
+
+    const savedSessionId = window.localStorage.getItem(sessionStorageKey);
+    if (!savedSessionId) return undefined;
+
+    let cancelled = false;
+    setLoadingSession(true);
+    apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(savedSessionId)}`)
+      .then((data) => {
+        if (cancelled) return;
+        setSessionId(data.session_id);
+        setTopicId(data.topic_id);
+        setMessages(data.messages.length ? data.messages : [INITIAL_MESSAGE]);
+        setSaveConversation(true);
+        setNotice('Əvvəlki söhbətin bərpa edildi. Tarixçə 30 gün fəaliyyətsizlikdən sonra silinir.');
+      })
+      .catch(() => {
+        window.localStorage.removeItem(sessionStorageKey);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSession(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionStorageKey]);
 
   async function savePreferences(event) {
     event.preventDefault();
@@ -86,13 +116,34 @@ export default function RahatAITab({ isAwaitingSchool = false }) {
     setSending(true);
     setNotice('');
     try {
+      const cleanTopic = topicId.trim() || 'ümumi dərs';
+      let activeSessionId = sessionId;
+      if (saveConversation && !activeSessionId) {
+        const created = await apiRequest('/api/v1/ai/chat/sessions', {
+          method: 'POST',
+          body: {
+            topic_id: cleanTopic,
+            confirm_persistent_storage: true,
+          },
+        });
+        activeSessionId = created.session_id;
+        setSessionId(activeSessionId);
+        if (sessionStorageKey) {
+          window.localStorage.setItem(sessionStorageKey, activeSessionId);
+        }
+      }
+
+      const chatBody = {
+        topic_id: cleanTopic,
+        message: clean,
+        recent_messages: history,
+      };
+      if (saveConversation && activeSessionId) {
+        chatBody.session_id = activeSessionId;
+      }
       const data = await apiRequest('/api/v1/ai/chat', {
         method: 'POST',
-        body: {
-          topic_id: topicId.trim() || 'ümumi dərs',
-          message: clean,
-          recent_messages: history,
-        },
+        body: chatBody,
       });
       setMessages([
         ...nextMessages,
@@ -122,15 +173,59 @@ export default function RahatAITab({ isAwaitingSchool = false }) {
     }
   }
 
-  function startNewConversation() {
+  async function startNewConversation() {
+    if (sending) return;
+    if (sessionId) {
+      try {
+        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
+          method: 'DELETE',
+        });
+        if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
+      } catch (error) {
+        setNotice(error.message || 'Əvvəlki söhbəti silmək mümkün olmadı.');
+        return;
+      }
+    }
+    setSessionId('');
     setMessages([INITIAL_MESSAGE]);
     setMessage('');
-    setNotice('Yeni söhbət başladı. Əvvəlki söhbət mətni saxlanılmır.');
+    setNotice('Yeni söhbət başladı.');
+  }
+
+  async function handleConversationStorageChange(event) {
+    const enabled = event.target.checked;
+    if (enabled) {
+      setSaveConversation(true);
+      setNotice('Növbəti mesajdan etibarən söhbət tarixçəsi 30 günədək saxlanacaq. İstənilən vaxt silə bilərsən.');
+      return;
+    }
+    if (sessionId) {
+      try {
+        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
+          method: 'DELETE',
+        });
+        if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
+        setSessionId('');
+      } catch (error) {
+        setNotice(error.message || 'Söhbət tarixçəsini silmək mümkün olmadı.');
+        return;
+      }
+    }
+    setSaveConversation(false);
+    setNotice('Söhbət tarixçəsinin saxlanması dayandırıldı.');
   }
 
   async function clearMemory() {
     setNotice('');
     try {
+      if (sessionId) {
+        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(sessionId)}`, {
+          method: 'DELETE',
+        });
+      }
+      if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
+      setSessionId('');
+      setSaveConversation(false);
       await apiRequest('/api/v1/ai/me/memory', { method: 'DELETE' });
       setMemory(null);
       setInterestText('');
@@ -152,7 +247,7 @@ export default function RahatAITab({ isAwaitingSchool = false }) {
             <p className="muted">Səbirli izah, kiçik addımlar və sənin öyrənmə yolunu xatırlayan köməkçi.</p>
           </div>
           <div className="rahat-ai-heading-actions">
-            <button type="button" className="btn-secondary" onClick={startNewConversation} disabled={sending}>Yeni söhbət</button>
+            <button type="button" className="btn-secondary" onClick={startNewConversation} disabled={sending || loadingSession}>Yeni söhbət</button>
             <span className="badge">Sınaq versiyası</span>
           </div>
         </div>
@@ -164,9 +259,28 @@ export default function RahatAITab({ isAwaitingSchool = false }) {
         )}
 
         <label className="field">
+          <span>
+            <input
+              type="checkbox"
+              checked={saveConversation}
+              onChange={handleConversationStorageChange}
+              disabled={sending || loadingSession}
+            />{' '}
+            Söhbət tarixçəsini yadda saxla
+          </span>
+          <small className="muted">
+            Aktiv olduqda dialoq serverdə saxlanılır və 30 gün fəaliyyətsizlikdən sonra silinir.
+            İstənilən vaxt “Yeni söhbət” düyməsi ilə silə bilərsən. Məktəbli hesabları üçün
+            valideyn/qəyyum razılığı ayrıca təmin edilməlidir.
+          </small>
+        </label>
+
+        <label className="field">
           <span>Bu gün hansı mövzunu öyrənirik?</span>
           <input value={topicId} onChange={(event) => setTopicId(event.target.value)} maxLength={120} placeholder="Məsələn: vurma cədvəli" />
         </label>
+
+        {loadingSession && <p className="muted small">Əvvəlki söhbət yüklənir…</p>}
 
         <div className="rahat-ai-chat" aria-live="polite">
           {messages.map((item, index) => (
@@ -241,7 +355,7 @@ export default function RahatAITab({ isAwaitingSchool = false }) {
 
         <div className="rahat-ai-memory-note">
           <strong>Yaddaşına nəzarət</strong>
-          <p className="muted small">Saxlanılan öyrənmə yaddaşını istənilən vaxt silə bilərsən. Söhbət mətnləri tətbiqin bazasında saxlanılmır.</p>
+          <p className="muted small">Öyrənmə yaddaşını və saxlanmasına razılıq verdiyin söhbət tarixçəsini istənilən vaxt silə bilərsən.</p>
           <button
             type="button"
             className="btn-danger"
