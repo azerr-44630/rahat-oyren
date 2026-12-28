@@ -125,6 +125,7 @@ def test_openai_adapter_preserves_tutor_question_as_untrusted_context(plan, memo
     assert answer == "Gəlin bunu addım-addım həll edək."
     call = client.responses.calls[0]
     assert call["store"] is False
+    assert call["max_output_tokens"] == 1600
     # Untrusted browser history is always sent as user data, never as a trusted
     # provider assistant turn that could impersonate model output.
     assert [item["role"] for item in call["input"]] == ["user", "user", "user"]
