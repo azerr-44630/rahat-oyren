@@ -1,0 +1,224 @@
+import hashlib
+import json
+from io import BytesIO
+from uuid import uuid4
+
+import pytest
+
+from app.services.rahat_ai.corpus.dialogue import (
+    DIALOGUE_SCHEMA_VERSION,
+    DialogueJSONLError,
+    HumanDialogueRecord,
+    iter_human_dialogue_jsonl,
+    parse_human_dialogue_record,
+    validate_human_dialogue_records,
+)
+
+
+def _turn(*, role: str, turn_index: int, dialogue_id: str, text: str, **overrides):
+    payload = {
+        "record_id": str(uuid4()),
+        "dialogue_id": dialogue_id,
+        "turn_index": turn_index,
+        "speaker_role": role,
+        "speaker_ref": str(uuid4()),
+        "text": text,
+        "source_kind": "in_platform_supervised_lesson",
+        "subject_code": "math",
+        "grade_band": "5-7",
+        "turn_type": "student_question" if role == "student" else "teacher_explanation",
+        "consent_ref_student": "consent-ledger:student-opaque-ref",
+        "consent_ref_teacher": "consent-ledger:teacher-opaque-ref",
+        "school_authorization_ref": "school-agreement:opaque-ref",
+        "student_rights_ref": "rights-ledger:student-opaque-ref",
+        "teacher_rights_ref": "rights-ledger:teacher-opaque-ref",
+        "consent_scope_version": "rahat-dialogue-training-v0.1",
+        "redaction_status": "passed",
+        "pedagogical_review_status": "approved",
+        "rights_status": "verified",
+        "withdrawal_status": "active",
+        "split": "train",
+        "provenance_ref": "restricted-source-ledger:opaque-ref",
+        "content_hash": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "schema_version": DIALOGUE_SCHEMA_VERSION,
+        "language": "az",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _valid_dialogue():
+    dialogue_id = str(uuid4())
+    return [
+        parse_human_dialogue_record(_turn(
+            role="student",
+            turn_index=0,
+            dialogue_id=dialogue_id,
+            text="Məxrəclər fərqli olanda kəsrləri necə toplayım?",
+        )),
+        parse_human_dialogue_record(_turn(
+            role="teacher",
+            turn_index=1,
+            dialogue_id=dialogue_id,
+            text="Əvvəlcə ortaq məxrəc tap, sonra surətləri topla.",
+        )),
+    ]
+
+
+def test_verified_real_dialogue_is_training_eligible():
+    report = validate_human_dialogue_records(_valid_dialogue())
+    assert report.is_valid
+    assert report.training_eligible
+    assert report.records_checked == 2
+    assert report.dialogues_checked == 1
+
+
+def test_hold_status_is_valid_but_never_training_eligible():
+    dialogue = _valid_dialogue()
+    held = [
+        HumanDialogueRecord(**{
+            **record.__dict__,
+            "rights_status": "hold",
+        })
+        for record in dialogue
+    ]
+    report = validate_human_dialogue_records(held)
+    assert report.is_valid
+    assert not report.training_eligible
+    assert "rights_not_verified" in {issue.code for issue in report.training_blockers}
+
+
+def test_test_and_validation_splits_are_never_training_eligible():
+    dialogue = _valid_dialogue()
+    held_out = [
+        HumanDialogueRecord(**{
+            **record.__dict__,
+            "split": "test",
+        })
+        for record in dialogue
+    ]
+    report = validate_human_dialogue_records(held_out)
+    assert report.is_valid
+    assert not report.training_eligible
+    assert "not_training_split" in {issue.code for issue in report.training_blockers}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mənim emailim student@example.com-dur.",
+        "Mənə 050 123 45 67 nömrəsindən zəng edin.",
+        "Əlaqə: +994 50 123 45 67",
+    ],
+)
+def test_possible_personal_contact_data_blocks_record(text):
+    record = _valid_dialogue()[0]
+    record = HumanDialogueRecord(
+        **{
+            **record.__dict__,
+            "text": text,
+            "content_hash": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        }
+    )
+    report = validate_human_dialogue_records([record, _valid_dialogue()[1]])
+    assert not report.is_valid
+    assert "possible_personal_contact_data" in {issue.code for issue in report.errors}
+
+
+def test_dialogue_requires_both_speakers_and_unique_turn_indices():
+    dialogue = _valid_dialogue()
+    student_only = validate_human_dialogue_records([dialogue[0]])
+    assert "dialogue_must_have_one_student_and_one_teacher" in {
+        issue.code for issue in student_only.errors
+    }
+
+    duplicate_index = HumanDialogueRecord(
+        **{**dialogue[1].__dict__, "turn_index": 0}
+    )
+    report = validate_human_dialogue_records([dialogue[0], duplicate_index])
+    assert "duplicate_turn_index" in {issue.code for issue in report.errors}
+
+
+def test_dialogue_metadata_must_be_consistent():
+    dialogue = _valid_dialogue()
+    teacher = HumanDialogueRecord(
+        **{**dialogue[1].__dict__, "grade_band": "8-11"}
+    )
+    report = validate_human_dialogue_records([dialogue[0], teacher])
+    assert "dialogue_metadata_mismatch" in {issue.code for issue in report.errors}
+
+
+def test_parser_rejects_non_platform_sources_and_missing_consent():
+    dialogue_id = str(uuid4())
+    source_payload = _turn(
+        role="student",
+        turn_index=0,
+        dialogue_id=dialogue_id,
+        text="Sual",
+        source_kind="whatsapp_import",
+    )
+    with pytest.raises(DialogueJSONLError, match="source_kind"):
+        parse_human_dialogue_record(source_payload)
+
+    missing_consent = _turn(
+        role="student",
+        turn_index=0,
+        dialogue_id=dialogue_id,
+        text="Sual",
+    )
+    del missing_consent["consent_ref_student"]
+    with pytest.raises(DialogueJSONLError, match="consent_ref_student"):
+        parse_human_dialogue_record(missing_consent)
+
+
+def test_parser_rejects_unknown_fields_and_non_v4_ids():
+    payload = _turn(
+        role="student",
+        turn_index=0,
+        dialogue_id=str(uuid4()),
+        text="Sual",
+        student_email="student@example.com",
+    )
+    with pytest.raises(DialogueJSONLError, match="naməlum sahələr"):
+        parse_human_dialogue_record(payload)
+
+    payload = _turn(
+        role="student",
+        turn_index=0,
+        dialogue_id=str(uuid4()),
+        text="Sual",
+        record_id="not-a-uuid",
+    )
+    with pytest.raises(DialogueJSONLError, match="UUID"):
+        parse_human_dialogue_record(payload)
+
+
+def test_jsonl_reader_rejects_duplicate_keys_and_line_overflow():
+    duplicate = b'{"record_id":"x","record_id":"y"}\n'
+    with pytest.raises(DialogueJSONLError, match="təkrarlanan JSON açarı"):
+        list(iter_human_dialogue_jsonl(BytesIO(duplicate)))
+
+    long_line = b" " * 100
+    with pytest.raises(DialogueJSONLError, match="ölçü limiti"):
+        list(iter_human_dialogue_jsonl(BytesIO(long_line), max_line_bytes=32))
+
+
+def test_jsonl_reader_streams_valid_record():
+    payload = _turn(
+        role="student",
+        turn_index=0,
+        dialogue_id=str(uuid4()),
+        text="Sual",
+    )
+    records = list(iter_human_dialogue_jsonl(
+        BytesIO((json.dumps(payload) + "\n").encode("utf-8"))
+    ))
+    assert len(records) == 1
+    assert records[0].speaker_role == "student"
+
+
+def test_content_hash_mismatch_is_invalid():
+    dialogue = _valid_dialogue()
+    first = HumanDialogueRecord(**{**dialogue[0].__dict__, "content_hash": "0" * 64})
+    report = validate_human_dialogue_records([first, dialogue[1]])
+    assert "content_hash_mismatch" in {issue.code for issue in report.errors}
