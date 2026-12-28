@@ -442,21 +442,19 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_with_factory
 
         with client.app.state.session_factory.begin() as db:
-            first_review = db.query(RecallReview).filter_by(
-                evidence_attempt_id=uuid.UUID(first_answer.json()["id"])
-            ).one()
-            first_review.expires_at = datetime.now(timezone.utc) - timedelta(days=1)
+            chain_root = db.get(RecallReview, uuid.UUID(correct_recall.json()["id"]))
+            chain_root.expires_at = datetime.now(timezone.utc) - timedelta(days=1)
 
         assert purge_expired_recall_reviews_with_factory(
             client.app.state.session_factory
-        ) == 1
+        ) == 3
 
         deleted_recall = client.delete(
             "/api/v1/students/me/recall",
             headers=student_headers,
         )
         assert deleted_recall.status_code == 200, deleted_recall.text
-        assert deleted_recall.json()["deleted_count"] == 3
+        assert deleted_recall.json()["deleted_count"] == 1
         assert client.get(
             "/api/v1/students/me/recall",
             headers=student_headers,
