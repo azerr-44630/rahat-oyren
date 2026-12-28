@@ -89,3 +89,9 @@ code { background: #eef2f6; padding: 2px 5px; border-radius: 4px; word-break: br
   .section-heading { flex-direction: column; }
   .rahat-ai-feedback-actions button { flex: 1 1 auto; }
 }
+
+/* Verified evidence displayed with tutor answers */
+.rahat-ai-sources { margin-top: 10px; padding: 10px 12px; border: 1px solid #dfe7ee; border-radius: 10px; background: #f8fafc; }
+.rahat-ai-sources summary { cursor: pointer; font-weight: 600; }
+.rahat-ai-sources ul { margin: 8px 0 0; padding-left: 18px; }
+.rahat-ai-sources li { display: grid; gap: 3px; margin: 7px 0; overflow-wrap: anywhere; }
