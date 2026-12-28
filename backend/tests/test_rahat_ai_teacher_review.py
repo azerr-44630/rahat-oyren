@@ -86,7 +86,7 @@ def _request():
     return SimpleNamespace(
         app=SimpleNamespace(
             state=SimpleNamespace(
-                settings=SimpleNamespace(jwt_secret_key=HMAC_KEY)
+                settings=SimpleNamespace(jwt_secret_key=HMAC_KEY, rahat_ai_teacher_review_enabled=True)
             )
         )
     )
@@ -202,6 +202,39 @@ def test_feedback_is_only_recorded_when_teacher_sharing_is_not_selected(tmp_path
             assert response.review_case_id is None
             assert db.scalar(select(RahatAIReviewCase)) is None
             assert "knowledge_status:disputed" in record.event_codes
+    finally:
+        engine.dispose()
+
+
+
+def test_teacher_sharing_is_disabled_without_deployment_consent_gate(tmp_path):
+    engine = _create_db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _create_user(db, "disabled-share@example.test", "student")
+            organization = _create_org(db, "disabled-share-school")
+            _add_membership(db, learner, organization, "student")
+            record = _create_quality_record(
+                db, learner, "3 × 4 neçədir?", "12"
+            )
+            request = SimpleNamespace(
+                app=SimpleNamespace(
+                    state=SimpleNamespace(
+                        settings=SimpleNamespace(jwt_secret_key=HMAC_KEY)
+                    )
+                )
+            )
+            with pytest.raises(HTTPException) as disabled:
+                ai_router.submit_rahat_ai_feedback(
+                    payload=_share_payload(
+                        record, organization, "3 × 4 neçədir?", "12"
+                    ),
+                    request=request,
+                    current_user=learner,
+                    db=db,
+                )
+            assert disabled.value.status_code == 503
+            assert db.scalar(select(RahatAIReviewCase)) is None
     finally:
         engine.dispose()
 
