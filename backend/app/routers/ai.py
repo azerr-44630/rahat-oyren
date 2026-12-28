@@ -506,7 +506,7 @@ def chat_with_rahat_ai(
             next_step="Sualı təhlükəsiz və tədris məqsədli formada yenidən yaz.",
             decision_map=decision_map,
             session_id=payload.session_id,
-            grade_level=grade_level,
+            grade_level=None,
             subject_code=payload.subject_code,
             language=payload.language,
             route="blocked",
@@ -533,8 +533,6 @@ def chat_with_rahat_ai(
         if chat_session.topic_id != topic_id:
             db.commit()
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
-
-    record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
 
     if not getattr(settings, "openai_api_key", None):
         raise HTTPException(
