@@ -173,7 +173,6 @@ def test_user_lookup_is_limited_to_the_callers_organization(role_client):
             "q": "Rahat",
             "organization_id": str(ids["school_a"]),
             "role": "student",
-            "include_unassigned": "true",
         },
         headers=auth(tokens["director"]),
     )
