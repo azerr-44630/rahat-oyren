@@ -167,6 +167,19 @@ def test_explicit_teacher_share_creates_owner_scoped_review_case(tmp_path):
             assert case.learner_comment == "Hesablamanı yoxlayın."
             assert case.consent_at is not None
             assert case.expires_at > case.consent_at
+            own_status = ai_router.get_my_rahat_ai_teacher_review_case(
+                request_id=record.id,
+                current_user=learner,
+                db=db,
+            )
+            assert own_status.status == "pending"
+            with pytest.raises(HTTPException) as other_learner:
+                ai_router.get_my_rahat_ai_teacher_review_case(
+                    request_id=record.id,
+                    current_user=teacher,
+                    db=db,
+                )
+            assert other_learner.value.status_code == 404
             assert "feedback_shared_with_teacher" in record.event_codes
             assert "teacher_review_pending" in record.event_codes
     finally:
@@ -226,6 +239,13 @@ def test_teacher_can_review_and_resolve_only_cases_in_their_organization(tmp_pat
             assert resolved.reviewed_by == teacher.id
             assert "teacher_review_outcome:refuted" in record.event_codes
             assert "knowledge_status:refuted" in record.event_codes
+            learner_status = ai_router.get_my_rahat_ai_teacher_review_case(
+                request_id=record.id,
+                current_user=learner,
+                db=db,
+            )
+            assert learner_status.status == "reviewed"
+            assert learner_status.review_outcome == "refuted"
     finally:
         engine.dispose()
 
