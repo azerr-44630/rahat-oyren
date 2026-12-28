@@ -1,15 +1,14 @@
-import pytest
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.db import Base
 from app.models import RahatAIQualityRecord, User
 from app.schemas import RahatAIChatRequest
-from app.services.rahat_ai.models import SupportNeed
-
 from app.services.rahat_ai.arithmetic_verifier import verify_numeric_equalities
+from app.services.rahat_ai.models import SupportNeed
 
 
 @pytest.mark.parametrize(
@@ -68,7 +67,6 @@ def test_verifier_checks_multiple_numeric_equations_in_separate_lines():
     assert result.passed is False
     assert result.checked_equations == 2
     assert result.mismatches == ("3 × 3 = 8",)
-
 
 
 def test_chat_endpoint_blocks_wrong_arithmetic_and_records_non_safety_failure(tmp_path, monkeypatch):
