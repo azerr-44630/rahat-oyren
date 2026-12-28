@@ -136,12 +136,20 @@ def test_explicit_teacher_share_creates_owner_scoped_review_case(tmp_path):
             organization = _create_org(db, "review-owner-school")
             _add_membership(db, learner, organization, "student")
             _add_membership(db, teacher, organization, "teacher")
-            question = "3 × 4 neçədir?"
-            answer = "12"
-            record = _create_quality_record(db, learner, question, answer)
+            question = "12"
+            answer = "Düzdür, əvvəlki sual 3 × 4 idi."
+            context = [{"role": "assistant", "content": "3 × 4 neçədir?"}]
+            record = _create_quality_record(db, learner, question, answer, context)
 
             response = ai_router.submit_rahat_ai_feedback(
-                payload=_share_payload(record, organization, question, answer, comment="Hesablamanı yoxlayın."),
+                payload=_share_payload(
+                    record,
+                    organization,
+                    question,
+                    answer,
+                    context_messages=context,
+                    comment="Hesablamanı yoxlayın.",
+                ),
                 request=_request(),
                 current_user=learner,
                 db=db,
@@ -155,6 +163,7 @@ def test_explicit_teacher_share_creates_owner_scoped_review_case(tmp_path):
             assert case.organization_id == organization.id
             assert case.question_text == question
             assert case.answer_text == answer
+            assert case.context_messages == context
             assert case.learner_comment == "Hesablamanı yoxlayın."
             assert case.consent_at is not None
             assert case.expires_at > case.consent_at
