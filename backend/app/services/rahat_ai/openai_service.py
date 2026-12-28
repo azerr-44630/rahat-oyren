@@ -85,6 +85,7 @@ def generate_tutor_answer(
     topic_id: str,
     message: str,
     recent_messages: list[dict[str, str]],
+    grade_level: int | None = None,
     client: Any | None = None,
 ) -> str:
     """Moderate learner input and model output before returning student-facing text."""
@@ -150,7 +151,7 @@ def generate_tutor_answer(
 
         response = client.responses.create(
             model=getattr(settings, "openai_model", "gpt-6-luna"),
-            instructions=build_tutor_instructions(plan),
+            instructions=build_tutor_instructions(plan, grade_level=grade_level),
             input=input_messages,
             store=False,
             max_output_tokens=700,
