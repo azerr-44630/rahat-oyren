@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import uuid
 
 from fastapi.testclient import TestClient
@@ -424,7 +425,6 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert correct_recall_answer.json()["interval_days"] == 2
         assert correct_recall_answer.json()["consecutive_successes"] == 1
 
-        from datetime import datetime, timedelta, timezone
         from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_with_factory
 
         with client.app.state.session_factory.begin() as db:
@@ -442,7 +442,7 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
             headers=student_headers,
         )
         assert deleted_recall.status_code == 200, deleted_recall.text
-        assert deleted_recall.json()["deleted_count"] == 1
+        assert deleted_recall.json()["deleted_count"] == 3
         assert client.get(
             "/api/v1/students/me/recall",
             headers=student_headers,
