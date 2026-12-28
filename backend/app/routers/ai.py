@@ -763,6 +763,31 @@ def submit_rahat_ai_feedback(
     )
 
 
+@router.get(
+    "/chat/feedback/{request_id}/review-case",
+    response_model=RahatAIReviewCaseRead,
+)
+def get_my_rahat_ai_teacher_review_case(
+    request_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Let a learner inspect only their own shared review status and outcome."""
+    _require_student(current_user)
+    _purge_expired_ai_records(db)
+    review_case = db.scalar(
+        select(RahatAIReviewCase).where(
+            RahatAIReviewCase.request_id == request_id,
+            RahatAIReviewCase.learner_id == current_user.id,
+        )
+    )
+    if review_case is None:
+        db.commit()
+        raise HTTPException(status_code=404, detail="Müəllim yoxlaması tapılmadı")
+    db.commit()
+    return review_case
+
+
 @router.delete(
     "/chat/feedback/{request_id}/review-case",
     status_code=status.HTTP_204_NO_CONTENT,
