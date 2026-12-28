@@ -23,6 +23,11 @@ _QUESTION_EXPRESSION_RE = re.compile(
     r"(?<![\w.])(?P<expression>[0-9]+(?:[.,][0-9]+)?"
     r"(?:\s*[+\-−×xX*/÷·]\s*[0-9]+(?:[.,][0-9]+)?)+)(?![\w.])"
 )
+_FINAL_ANSWER_RE = re.compile(
+    r"(?:cavab(?:ı)?|nəticə|answer|result)\s*[:：-]?\s*"
+    r"([-+]?[0-9]+(?:[.,][0-9]+)?)",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +156,20 @@ def verify_question_answer_alignment(
             last_result = (left == expected and right == expected, equation_text)
 
     if last_result is None:
+        final_answer = _FINAL_ANSWER_RE.search(answer)
+        if final_answer:
+            final_value = _evaluate_numeric_expression(final_answer.group(1))
+            if final_value is not None and final_value != expected:
+                return ArithmeticVerificationResult(
+                    False,
+                    checked + 1,
+                    (
+                        f"question={question_expressions[0].group('expression')} "
+                        f"answer={final_answer.group(1)}",
+                    ),
+                )
+            if final_value is not None:
+                return ArithmeticVerificationResult(True, checked + 1, ())
         return ArithmeticVerificationResult(True, checked, ())
     if not last_result[0]:
         return ArithmeticVerificationResult(False, checked, (last_result[1],))
