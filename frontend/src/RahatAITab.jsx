@@ -9,6 +9,12 @@ const TOPIC_STATUS_LABELS = {
   mastered: 'Mənimsənilib',
 };
 
+const REVIEW_OUTCOME_LABELS = {
+  confirmed: 'Müəllim cavabı təsdiqlədi',
+  refuted: 'Müəllim cavabı səhv saydı',
+  needs_correction: 'Müəllim düzəliş tələb etdi',
+};
+
 const INITIAL_MESSAGE = {
   role: 'assistant',
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
@@ -280,6 +286,39 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     }
   }
 
+  async function refreshTeacherReview(item) {
+    try {
+      const result = await apiRequest(
+        `/api/v1/ai/chat/feedback/${encodeURIComponent(item.requestId)}/review-case`,
+      );
+      setMessages((items) => items.map((messageItem) => (
+        messageItem.requestId === item.requestId
+          ? {
+            ...messageItem,
+            feedbackStatus: result.status,
+            reviewOutcome: result.review_outcome,
+            reviewResolutionNote: result.resolution_note,
+            reviewCaseId: result.id,
+          }
+          : messageItem
+      )));
+      setNotice(
+        result.status === 'reviewed'
+          ? 'Müəllim yoxlamasının nəticəsi yeniləndi.'
+          : 'Müəllim yoxlaması hələ gözləyir.',
+      );
+    } catch (error) {
+      if (error.status === 404) {
+        setMessages((items) => items.map((messageItem) => (
+          messageItem.requestId === item.requestId
+            ? { ...messageItem, feedbackStatus: 'recorded', reviewCaseId: null }
+            : messageItem
+        )));
+      }
+      setNotice(error.message || 'Yoxlama nəticəsini almaq mümkün olmadı.');
+    }
+  }
+
   async function revokeTeacherShare(item) {
     if (!item.reviewCaseId || submittingFeedback) return;
     setSubmittingFeedback(true);
@@ -459,19 +498,21 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
                 <div className="rahat-ai-feedback">
                   {item.feedbackStatus ? (
                     <div className="muted small">
-                      {item.feedbackStatus === 'pending_review'
-                        ? 'Müəllim yoxlaması gözlənilir.'
-                        : 'Rəy qeydə alındı.'}
-                      {item.reviewCaseId && (
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          onClick={() => revokeTeacherShare(item)}
-                          disabled={submittingFeedback}
-                        >
-                          Paylaşmanı geri götür
-                        </button>
-                      )}
+                      {item.feedbackStatus === 'pending_review' ? (
+                        <>
+                          Müəllim yoxlaması gözlənilir.
+                          <button type="button" className="btn-ghost" onClick={() => refreshTeacherReview(item)}>Nəticəni yenilə</button>
+                          {item.reviewCaseId && (
+                            <button type="button" className="btn-ghost" onClick={() => revokeTeacherShare(item)} disabled={submittingFeedback}>Paylaşmanı geri götür</button>
+                          )}
+                        </>
+                      ) : item.feedbackStatus === 'reviewed' ? (
+                        <>
+                          <strong>{REVIEW_OUTCOME_LABELS[item.reviewOutcome] || 'Müəllim yoxlamanı tamamladı'}</strong>
+                          {item.reviewResolutionNote && <p>{item.reviewResolutionNote}</p>}
+                          <button type="button" className="btn-ghost" onClick={() => refreshTeacherReview(item)}>Nəticəni yenilə</button>
+                        </>
+                      ) : 'Rəy qeydə alındı.'}
                     </div>
                   ) : (
                     <>
