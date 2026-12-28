@@ -70,7 +70,7 @@ Yeni backend axını mövcud, server tərəfindən qiymətləndirilmiş cavab c�
 - `manual_review` nəticəsi təkrar intervalını dəyişə bilməz.
 - Şagird yalnız öz təkrar siyahısını görə və öz təkrar tarixçəsini silə bilər.
 - Təkrar hadisələri xam cavab və chat mətni saxlamır; yalnız cavab cəhdi ID-si, server nəticəsi və interval metadatası saxlanılır.
-- Təkrar qeydləri 365 gün sonra avtomatik təmizlənir; istifadəçi istədikdə öz təkrar qeydlərini daha tez silə bilər.
+- Təkrar qeydləri hazırda texniki ilkin parametr kimi 365 gün sonra avtomatik təmizlənir; istifadəçi öz qeydlərini daha tez silə bilər. Bu müddət hüquqi/məxfilik təsdiqi deyil və pilotdan əvvəl siyasət üzrə təsdiqlənməlidir.
 - Yazma endpoint-i şagird başına 20 sorğu / 60 saniyə limitinə tabedir.
 
 ### API
@@ -79,6 +79,7 @@ Yeni backend axını mövcud, server tərəfindən qiymətləndirilmiş cavab c�
 - `DELETE /api/v1/students/me/recall`
 
 ### Hələ tamamlanmayan hissələr
+- Təkrar vaxtı çatanda sualı yenidən cavablandırmaq üçün ayrıca recall-answer endpoint-i və tam təkrar dövrü.
 - Şagird UI-si, due review kartları və bildirişlər.
 - Müəllimin səlahiyyətli sinif üzrə təkrar gedişatını görməsi.
 - Fərqli sual formaları (izah, sərbəst yazı, tətbiq) və müəllim yoxlamalı cavablar üçün recall sübut axını.
