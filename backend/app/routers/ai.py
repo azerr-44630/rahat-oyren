@@ -680,9 +680,13 @@ def submit_rahat_ai_feedback(
                 detail="Paylaşılan sual və cavab bu AI sorğusunun orijinal məzmunu ilə uyğun gəlmir",
             )
 
+        context_text = serialize_context_messages(
+            [item.model_dump() for item in payload.context_messages]
+        )
         shared_text = "\n".join((
             payload.question_text or "",
             payload.answer_text or "",
+            context_text,
             payload.comment or "",
         ))
         if contains_contact_info(shared_text):
