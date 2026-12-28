@@ -12,7 +12,7 @@ import math
 import re
 
 
-_EXPRESSION = r"[-−+]?[0-9][0-9\s.,()+\-*/×÷:−·xX]{0,80}"
+_EXPRESSION = r"[-−+]?[0-9][0-9\s.,()+\-*/×÷−·xX]{0,80}"
 _EQUATION_RE = re.compile(
     rf"(?<![<>=])(?P<left>{_EXPRESSION})\s*=(?!=)\s*(?P<right>{_EXPRESSION})"
 )
@@ -42,7 +42,6 @@ def _normalize_expression(value: str) -> str:
         expression.replace("×", "*")
         .replace("·", "*")
         .replace("÷", "/")
-        .replace(":", "/")
         .replace("−", "-")
     )
     expression = re.sub(r"(?<=\d),(?=\d)", ".", expression)
@@ -109,7 +108,14 @@ def verify_numeric_equalities(answer: str) -> ArithmeticVerificationResult:
     checked = 0
     mismatches: list[str] = []
 
-    for line in answer.splitlines():
+    for raw_line in answer.splitlines():
+        line = re.sub(r"^\s*\d+[.)]\s+", "", raw_line)
+        line = re.sub(
+            r"^\s*(?:addım|step)\s+\d+\s*[:.)-]\s*",
+            "",
+            line,
+            flags=re.IGNORECASE,
+        )
         for match in _EQUATION_RE.finditer(line):
             left_text = match.group("left").strip()
             right_text = match.group("right").strip()
