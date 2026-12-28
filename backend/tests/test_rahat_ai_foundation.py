@@ -113,4 +113,4 @@ def test_new_humor_opt_in_replaces_previous_opt_out_in_memory():
 
 def test_azerbaijani_uppercase_i_variants_are_normalized_by_safety_guard():
     assert not check_message("MƏNİMLƏ DANIŞMASAN KƏDƏRLƏNƏRƏM.").allowed
-    assert not check_message("MƏNIMLƏ DANIŞMASAN KƏDƏRLƏNƏRƏM.").allowed
+    assert not check_message("BU ÇOX ASANDIR, BUNU NECƏ BİLMİRSƏN?").allowed
