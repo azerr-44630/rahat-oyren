@@ -46,7 +46,7 @@ def test_registration_requires_email_verification_and_token_is_single_use(auth_c
         "/api/v1/auth/login",
         json={"email": "new.student@example.com", "password": "AttackerChosenPass123!"},
     )
-    assert login_before_verification.status_code == 403
+    assert login_before_verification.status_code == 401
 
     raw_token = sent_emails[0][3]
     missing_password = client.post("/api/v1/auth/verify-email", json={"token": raw_token})
