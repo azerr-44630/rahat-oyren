@@ -1,7 +1,7 @@
 """Persist learner active-recall attempts and next-review dates.
 
 Revision ID: d9e0f1a2b3c4
-Revises: a1c2e3f4b5c6
+Revises: g1b2c3d4e5f6
 Create Date: 2026-12-22
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 revision: str = "d9e0f1a2b3c4"
-down_revision: Union[str, Sequence[str], None] = "a1c2e3f4b5c6"
+down_revision: Union[str, Sequence[str], None] = "g1b2c3d4e5f6"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
