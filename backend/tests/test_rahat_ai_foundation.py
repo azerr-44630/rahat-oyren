@@ -83,12 +83,13 @@ def test_memory_records_explicit_humor_opt_out():
     ])
     assert updated.humor_preference == "avoid"
 
-def test_session_opt_out_overrides_humor_preference():
+def test_session_opt_out_updates_durable_humor_preference():
     memory = LearningMemory(learner_id="learner-1", humor_preference="welcome")
-    plan = build_daily_plan(memory, "history", [
-        LearningSignal(kind="learner_opted_out_of_humor"),
+    updated = apply_learning_signals(memory, "history", [
+        LearningSignal(kind="learner_opted_out_of_humor", topic_id="history"),
     ])
-    assert not plan.use_humor
+    assert updated.humor_preference == "avoid"
+    assert not build_daily_plan(updated, "history").use_humor
 
 
 def test_historical_humor_opt_out_does_not_override_new_saved_preference():
