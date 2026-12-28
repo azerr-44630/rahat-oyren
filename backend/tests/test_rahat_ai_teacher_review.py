@@ -15,7 +15,7 @@ from app.models import (
     User,
 )
 from app.routers import ai as ai_router
-from app.schemas import RahatAIFeedbackRequest, RahatAIReviewResolution
+from app.schemas import RahatAIChatRequest, RahatAIFeedbackRequest, RahatAIReviewResolution
 from app.services.rahat_ai.models import SupportNeed
 from app.services.rahat_ai.review_integrity import content_hmac, serialize_context_messages
 
