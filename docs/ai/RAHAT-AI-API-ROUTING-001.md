@@ -24,6 +24,24 @@ Environment variables:
 
 Enabling local inference requires the OpenAI API key because the current implementation uses the existing moderation service and provider fallback. Configuration validation rejects missing artifact paths or an uncalibrated likelihood ratio. The likelihood ratio must come from a held-out calibration report; it must not be copied from example values in tests.
 
+## Verified school-class grade context
+
+The learner may send an optional `class_id` with a chat request. The backend resolves it through the authenticated learner's school/class membership and reads the teacher-managed `grade_level` from the class record. The client cannot submit an authoritative grade number directly.
+
+- If the learner has no selected class, the prompt receives no verified grade and must not claim grade-specific curriculum alignment.
+- If the selected class has no grade level, the explanation remains general.
+- The learner's class selector is disabled after the first turn; a new conversation is required before changing classes, so one dialogue does not silently switch grade context.
+- The response includes the server-resolved `grade_level`; source metadata may also include the grade of each retrieved evidence record.
+
+For local RAG, a grade-scoped request retrieves only records whose `curriculum_ref.grade_level` exactly matches the server-resolved class grade, in addition to the exact `topic_id` filter. Records without matching grade metadata are excluded. The grade value must be an integer from 1 to 11; malformed metadata is rejected by corpus validation. Example metadata shape:
+
+    "curriculum_ref": {
+      "grade_level": 5,
+      "standard_code": "5-1.3.3"
+    }
+
+The standard code itself must still be independently verified against the official curriculum; storing a code does not make it authoritative.
+
 ## Multi-turn conversation context
 
 The chat request accepts up to eight recent turns. If the learner supplies an existing server-side session ID, the backend ignores browser-supplied history and reconstructs context from that learner-owned session. Without a session ID, the bounded recent turns are request-scoped input.
