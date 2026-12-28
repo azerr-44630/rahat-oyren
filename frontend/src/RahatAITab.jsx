@@ -35,6 +35,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [notice, setNotice] = useState('');
   const [feedbackDraft, setFeedbackDraft] = useState(null);
   const [shareWithTeacher, setShareWithTeacher] = useState(false);
+  const [teacherReviewEnabled, setTeacherReviewEnabled] = useState(false);
   const [reviewOrganizations, setReviewOrganizations] = useState([]);
   const [reviewOrganizationId, setReviewOrganizationId] = useState('');
   const [reviewComment, setReviewComment] = useState('');
@@ -51,6 +52,12 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       setNotice(error.message || 'Öyrənmə yaddaşı yüklənmədi.');
     }
   }
+
+  useEffect(() => {
+    apiRequest('/api/v1/ai/teacher-review/availability')
+      .then((result) => setTeacherReviewEnabled(result.enabled === true))
+      .catch(() => setTeacherReviewEnabled(false));
+  }, []);
 
   useEffect(() => {
     loadMemory();
@@ -524,21 +531,27 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
                       </div>
                       {feedbackDraft?.item.requestId === item.requestId && (
                         <form className="rahat-ai-feedback-form" onSubmit={submitFeedbackDraft}>
-                          <label className="field">
-                            <span>
-                              <input
-                                type="checkbox"
-                                checked={shareWithTeacher}
-                                onChange={handleTeacherShareChange}
-                                disabled={submittingFeedback}
-                              />{' '}
-                              Bu sualı, cavabı və əvvəlki dialoq kontekstini müəllimimlə paylaş
-                            </span>
-                            <small className="muted">
-                              Paylaşım yalnız seçdiyin məktəbin müəllimlərinə görünür, 30 gün saxlanılır və AI təliminə daxil edilmir.
-                              Şəxsi əlaqə məlumatlarını çıxar. Məktəbli hesabları üçün valideyn/qəyyum razılığı ayrıca tələb oluna bilər.
-                            </small>
-                          </label>
+                          {teacherReviewEnabled ? (
+                            <label className="field">
+                              <span>
+                                <input
+                                  type="checkbox"
+                                  checked={shareWithTeacher}
+                                  onChange={handleTeacherShareChange}
+                                  disabled={submittingFeedback}
+                                />{' '}
+                                Bu sualı, cavabı və əvvəlki dialoq kontekstini müəllimimlə paylaş
+                              </span>
+                              <small className="muted">
+                                Paylaşım yalnız seçdiyin məktəbin müəllimlərinə görünür, 30 gün saxlanılır və AI təliminə daxil edilmir.
+                                Şəxsi əlaqə məlumatlarını çıxar.
+                              </small>
+                            </label>
+                          ) : (
+                            <p className="muted small">
+                              Müəllimlə paylaşım valideyn/qəyyum razılığı və məktəb qaydaları təsdiqlənənədək bağlıdır. Rəyin şəxsi qeydə alınacaq.
+                            </p>
+                          )}
                           {shareWithTeacher && (
                             <>
                               <label className="field">
