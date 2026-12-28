@@ -120,7 +120,7 @@ def review_question_pedagogy(
         current_user,
         db,
     )
-    if current_user.role != "admin" and "teacher" not in roles:
+    if "teacher" not in roles:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Müəllim səlahiyyəti tələb olunur")
     if item.created_by == current_user.id:
         raise HTTPException(
