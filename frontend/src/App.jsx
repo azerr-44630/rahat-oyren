@@ -519,24 +519,82 @@ function ClassesTab({ activeOrgId, notify, user }) {
   async function handleCreateAssignment(e) {
     e.preventDefault();
     if (!selectedClass) return;
+    let createdAssignment = null;
+    const questionIds = [...selectedQuestionIds];
     try {
-      await apiRequest(`/api/v1/classes/${selectedClass.id}/assignments`, {
+      createdAssignment = await apiRequest(`/api/v1/classes/${selectedClass.id}/assignments`, {
         method: 'POST',
         body: {
           title: asgTitle,
           instructions: asgInstructions || null,
           max_score: asgMaxScore ? Number(asgMaxScore) : null,
           due_at: asgDueAt ? new Date(asgDueAt).toISOString() : null,
-          is_published: asgPublished,
+          // Question snapshots can only be attached before publication.
+          is_published: questionIds.length > 0 ? false : asgPublished,
         },
       });
+      if (questionIds.length > 0) {
+        await apiRequest(`/api/v1/assignments/${createdAssignment.id}/questions`, {
+          method: 'POST',
+          body: { question_ids: questionIds },
+        });
+        if (asgPublished) {
+          await apiRequest(`/api/v1/assignments/${createdAssignment.id}`, {
+            method: 'PATCH',
+            body: { is_published: true },
+          });
+        }
+      }
       setAsgTitle('');
       setAsgInstructions('');
       setAsgDueAt('');
-      notify('Tapşırıq yaradıldı', 'ok');
+      setSelectedQuestionIds([]);
+      notify('Tapşırıq yaradıldı və sual dəsti əlavə edildi', 'ok');
       await loadAssignments(selectedClass);
     } catch (err) {
+      notify(
+        createdAssignment
+          ? `Tapşırıq qaralama kimi yaradıldı. Sual əlavə etmə və ya dərc mərhələsi tamamlanmadı: ${err.message}`
+          : err.message,
+        'error',
+      );
+      if (createdAssignment) await loadAssignments(selectedClass);
+    }
+  }
+
+  async function handleAttachQuestions() {
+    if (!activeAsg || activeAsg.is_published || selectedQuestionIds.length === 0) return;
+    setAttachingQuestions(true);
+    try {
+      const rows = await apiRequest(`/api/v1/assignments/${activeAsg.id}/questions`, {
+        method: 'POST',
+        body: { question_ids: selectedQuestionIds },
+      });
+      setAssignmentQuestions(rows);
+      setSelectedQuestionIds([]);
+      notify('Sual dəsti tapşırığa əlavə edildi', 'ok');
+    } catch (err) {
       notify(err.message, 'error');
+    } finally {
+      setAttachingQuestions(false);
+    }
+  }
+
+  async function handlePublishAssignment(assignment) {
+    if (!assignment || assignment.is_published) return;
+    setPublishingAssignmentId(assignment.id);
+    try {
+      const updated = await apiRequest(`/api/v1/assignments/${assignment.id}`, {
+        method: 'PATCH',
+        body: { is_published: true },
+      });
+      setAssignments((items) => items.map((item) => item.id === updated.id ? updated : item));
+      if (activeAsg?.id === updated.id) setActiveAsg(updated);
+      notify('Tapşırıq dərc edildi', 'ok');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setPublishingAssignmentId('');
     }
   }
 
