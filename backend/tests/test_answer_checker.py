@@ -125,7 +125,7 @@ def test_numeric_accepts_a_decimal_object_as_a_server_side_value():
 @pytest.mark.parametrize(
     ("answer", "expected"),
     [
-        ("  BƏŞ  ", CheckStatus.CORRECT),
+        ("  BEŞ  ", CheckStatus.CORRECT),
         ("beş", CheckStatus.CORRECT),
         ("dörd", CheckStatus.INCORRECT),
     ],
