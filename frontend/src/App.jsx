@@ -453,6 +453,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
     setAssignmentQuestions([]);
     setQuestionAttempts({});
     setQuestionAnswers({});
+    setQuestionAnswerBusyId('');
     setSelectedQuestionIds([]);
     const questionList = await apiRequest(`/api/v1/assignments/${asg.id}/questions`).catch(() => []);
     const safeQuestionList = Array.isArray(questionList) ? questionList : [];
