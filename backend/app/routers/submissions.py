@@ -165,6 +165,47 @@ def submit_question_answer(
     )
 
 
+@router.get(
+    "/api/v1/assignments/{assignment_id}/attempts/me",
+    response_model=list[AnswerAttemptRead],
+)
+def list_my_assignment_answer_attempts(
+    assignment_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[AnswerAttemptRead]:
+    """Return only the current student's safe result history for this assignment."""
+    _require_student(current_user)
+    assignment = db.get(Assignment, assignment_id)
+    if assignment is None or not assignment.is_published:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    get_class_for_user(assignment.class_id, current_user, db)
+    rows = db.scalars(
+        select(AnswerAttempt)
+        .where(
+            AnswerAttempt.assignment_id == assignment_id,
+            AnswerAttempt.student_id == current_user.id,
+        )
+        .order_by(AnswerAttempt.snapshot_id, AnswerAttempt.attempt_number)
+    ).all()
+    history: list[AnswerAttemptRead] = []
+    for attempt in rows:
+        attempts_remaining = max(0, 3 - attempt.attempt_number)
+        if attempt.result_status in {"correct", "manual_review"}:
+            attempts_remaining = 0
+        history.append(
+            AnswerAttemptRead(
+                id=attempt.id,
+                snapshot_id=attempt.snapshot_id,
+                attempt_number=attempt.attempt_number,
+                result_status=attempt.result_status,
+                attempts_remaining=attempts_remaining,
+                created_at=attempt.created_at,
+            )
+        )
+    return history
+
+
 @router.post(
     "/api/v1/assignments/{assignment_id}/submissions",
     response_model=SubmissionRead,
