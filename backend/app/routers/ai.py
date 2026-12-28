@@ -29,6 +29,7 @@ from app.schemas import (
     RahatAIMemoryUpdate,
     RahatAIPlanRequest,
 )
+from app.services.rahat_ai.behavior_spec import BEHAVIOR_SPEC_VERSION
 from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
 from app.services.rahat_ai.chat_retention import purge_expired_chat_sessions
 from app.services.rahat_ai.memory import apply_learning_signals, record_topic_discussed
@@ -463,7 +464,7 @@ def chat_with_rahat_ai(
             id=request_id,
             learner_id=current_user.id,
             score=quality.score,
-            event_codes=[event_code, "route_blocked"],
+            event_codes=[event_code, "route_blocked", f"behavior_spec:{BEHAVIOR_SPEC_VERSION}"],
             safety_violation=safety_violation,
         ))
         db.commit()
@@ -531,6 +532,7 @@ def chat_with_rahat_ai(
             _append_chat_session_turn(chat_session, payload.message, answer)
     quality = calculate_internal_score(quality_events)
     audit_codes = list(routed.audit_codes)
+    audit_codes.append(f"behavior_spec:{BEHAVIOR_SPEC_VERSION}")
     if route_name == "blocked":
         audit_codes.append("route_blocked")
     db.add(RahatAIQualityRecord(
