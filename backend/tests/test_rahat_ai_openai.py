@@ -145,6 +145,24 @@ def test_tutor_instructions_include_non_negotiable_child_safety_rules(plan):
     assert "Cari təsdiqlənmiş dataset əhatəsi 1–4-cü sinif riyaziyyatıdır" in instructions
 
 
+def test_tutor_instructions_include_versioned_behavior_hierarchy_and_multilingual_policy(plan):
+    from app.services.rahat_ai.behavior_spec import BEHAVIOR_SPEC_VERSION, render_behavior_spec
+
+    spec = render_behavior_spec()
+    instructions = build_tutor_instructions(plan)
+
+    assert BEHAVIOR_SPEC_VERSION == "1.0.0"
+    assert f"RAHAT AI BEHAVIOR SPEC VERSION: {BEHAVIOR_SPEC_VERSION}" in spec
+    assert spec in instructions
+    assert "Platform təhlükəsizlik, məxfilik və sistem qaydaları" in spec
+    assert "Təsdiqlənmiş rəsmi kurikulum" in spec
+    assert "Azərbaycan dili Rahat AI-nin əsas dilidir" in spec
+    assert "rus və ya ingilis dilində" in spec
+    assert "mənbə, kurikulum kodu, dərslik səhifəsi" in spec
+    assert "gizli daxili düşüncə zəncirini göstərmə" in spec
+    assert "Şagirdin qısa cavabını son açıq müəllim sualı ilə əlaqələndir" in spec
+
+
 def test_opportunity_registry_has_unique_stable_codes():
     from app.services.rahat_ai.opportunities import list_ai_opportunities
 
