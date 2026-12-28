@@ -77,12 +77,15 @@ Yeni backend axını mövcud, server tərəfindən qiymətləndirilmiş cavab c�
 - `POST /api/v1/students/me/recall/reviews`
 - `POST /api/v1/students/me/recall/{review_id}/complete` — vaxtı çatmış sualı cavablandırır və növbəti təkrar hadisəsini yaradır.
 - `GET /api/v1/students/me/recall`
+- `GET /api/v1/classes/{class_id}/recall-analytics` — yalnız həmin sinfin müəllimi üçün son təkrar vəziyyəti və due/scheduled sayları.
 - `DELETE /api/v1/students/me/recall`
 
 ### Hələ tamamlanmayan hissələr
 - Şagird UI-si, due review kartları və bildirişlər.
-- Müəllimin səlahiyyətli sinif üzrə təkrar gedişatını görməsi.
 - Fərqli sual formaları (izah, sərbəst yazı, tətbiq) və müəllim yoxlamalı cavablar üçün recall sübut axını.
 - Pilot nəticələri ilə interval heuristikasının kalibrasiyası.
 
 Bu modul özünüqiymətləndirməni öyrənmə sübutu kimi təqdim etmir. Hazırda yalnız mövcud deterministik cavab yoxlayıcısının nəticəsi ilə əlaqələndirilmiş təkrar planı yaradır.
+
+
+Müəllim analitikası yalnız səlahiyyətli sinifdəki aktiv şagirdlərin son, müddəti bitməmiş təkrar planını göstərir. Xam cavablar və cavab açarları müəllim analitika cavabına daxil edilmir.

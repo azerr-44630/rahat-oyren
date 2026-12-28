@@ -713,3 +713,35 @@ class RecallReviewComplete(BaseModel):
         else:
             raise ValueError("Cavab mətn, ədəd və ya doğru/səhv tipində olmalıdır")
         return self
+
+
+
+class ClassRecallAnalyticsItem(BaseModel):
+    review_id: uuid.UUID
+    snapshot_id: uuid.UUID
+    prompt: str | None = None
+    subject_code: str | None = None
+    topic_code: str | None = None
+    evidence_result: Literal["correct", "incorrect"]
+    applied_rating: Literal["again", "hard", "good", "easy"]
+    interval_days: int
+    consecutive_successes: int
+    reviewed_at: datetime
+    due_at: datetime
+    status: Literal["due", "scheduled"]
+
+
+class ClassRecallAnalyticsStudent(BaseModel):
+    student_id: uuid.UUID
+    student_name: str
+    due_count: int
+    scheduled_count: int
+    items: list[ClassRecallAnalyticsItem]
+
+
+class ClassRecallAnalyticsRead(BaseModel):
+    class_id: uuid.UUID
+    student_count: int
+    due_count: int
+    scheduled_count: int
+    students: list[ClassRecallAnalyticsStudent]
