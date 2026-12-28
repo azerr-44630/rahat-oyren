@@ -591,6 +591,20 @@ def create_recall_review(
     if evidence is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cavab sübutu tapılmadı")
 
+    assignment = db.get(Assignment, evidence.assignment_id)
+    if assignment is None or not assignment.is_published:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
+    classroom = get_class_for_user(assignment.class_id, current_user, db)
+    # Serialize this schedule decision with answer submissions, which lock the
+    # same immutable snapshot row before creating a new attempt.
+    snapshot = db.scalar(
+        select(AssignmentQuestionSnapshot)
+        .where(AssignmentQuestionSnapshot.id == evidence.snapshot_id)
+        .with_for_update()
+    )
+    if snapshot is None or snapshot.assignment_id != assignment.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sual tapılmadı")
+
     latest_evidence = db.scalar(
         select(AnswerAttempt)
         .where(
@@ -610,14 +624,6 @@ def create_recall_review(
             status_code=status.HTTP_409_CONFLICT,
             detail="Müəllim yoxlaması tələb olunan cavab təkrar intervalını dəyişə bilməz",
         )
-
-    assignment = db.get(Assignment, evidence.assignment_id)
-    if assignment is None or not assignment.is_published:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tapşırıq tapılmadı")
-    classroom = get_class_for_user(assignment.class_id, current_user, db)
-    snapshot = db.get(AssignmentQuestionSnapshot, evidence.snapshot_id)
-    if snapshot is None or snapshot.assignment_id != assignment.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sual tapılmadı")
 
     existing_review = db.scalar(
         select(RecallReview.id).where(
