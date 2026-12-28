@@ -381,10 +381,25 @@ class RahatAIMessage(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
 
 
+class RahatAIChatSessionCreate(BaseModel):
+    topic_id: str = Field(min_length=1, max_length=120)
+    confirm_persistent_storage: Literal[True]
+
+
+class RahatAIChatSessionRead(BaseModel):
+    session_id: uuid.UUID
+    topic_id: str
+    messages: list[RahatAIMessage]
+    created_at: datetime
+    expires_at: datetime
+    retention_days: int = 30
+
+
 class RahatAIChatRequest(BaseModel):
     topic_id: str = Field(min_length=1, max_length=120)
     message: str = Field(min_length=1, max_length=3000)
     recent_messages: list[RahatAIMessage] = Field(default_factory=list, max_length=8)
+    session_id: uuid.UUID | None = None
 
 
 class RahatAIPlanRequest(BaseModel):
@@ -434,6 +449,7 @@ class RahatAISourceRead(BaseModel):
 class RahatAIChatResponse(BaseModel):
     answer: str
     topic_id: str
+    session_id: uuid.UUID | None = None
     support_need: str
     explanation_style: str
     use_humor: bool
