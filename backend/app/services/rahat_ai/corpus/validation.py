@@ -6,6 +6,7 @@ from datetime import datetime
 from hashlib import sha256
 from itertools import combinations
 import json
+import re
 from collections.abc import Mapping
 from typing import Iterable
 
@@ -136,6 +137,16 @@ def validate_records(records: Iterable[CorpusRecord]) -> ValidationReport:
                         (record.record_id,),
                     ))
                 if curriculum_status == "verified":
+                    curriculum_subject = record.curriculum_ref.get("subject_code")
+                    if (
+                        not isinstance(curriculum_subject, str)
+                        or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,39}", curriculum_subject)
+                    ):
+                        issues.append(ValidationIssue(
+                            "invalid_curriculum_subject_code",
+                            "verified curriculum_ref.subject_code formatı yanlışdır",
+                            (record.record_id,),
+                        ))
                     required_curriculum_fields = (
                         "subject_code",
                         "standard_code",
