@@ -147,6 +147,8 @@ def generate_routed_tutor_answer(
     message: str,
     recent_messages: list[dict[str, str]],
     grade_level: int | None = None,
+    subject_code: str | None = None,
+    language: str | None = None,
     fallback_generator: Callable[..., str] = generate_tutor_answer,
 ) -> RoutedAnswer:
     """Try local RAG+LM only behind calibrated evidence; otherwise use provider fallback.
@@ -173,6 +175,10 @@ def generate_routed_tutor_answer(
         }
         if grade_level is not None:
             kwargs["grade_level"] = grade_level
+        if subject_code is not None:
+            kwargs["subject_code"] = subject_code
+        if language is not None:
+            kwargs["language"] = language
         if client is not None:
             kwargs["client"] = client
         answer = fallback_generator(**kwargs)
@@ -204,6 +210,10 @@ def generate_routed_tutor_answer(
         return fallback("local_inference_disabled")
     if grade_level is None:
         return fallback("verified_grade_scope_missing")
+    if not subject_code:
+        return fallback("verified_subject_scope_missing")
+    if language not in {"az", "ru", "en"}:
+        return fallback("verified_language_scope_missing")
 
     # The local candidate model currently receives a single question, not a
     # dialogue. For a reply that depends on a prior tutor question (for example
@@ -261,6 +271,8 @@ def generate_routed_tutor_answer(
             message,
             topic_id=topic_id,
             grade_level=grade_level,
+            subject_code=subject_code,
+            language=language,
             top_k=getattr(settings, "rahat_ai_local_top_k", 3),
         )
         if not retrieved:
