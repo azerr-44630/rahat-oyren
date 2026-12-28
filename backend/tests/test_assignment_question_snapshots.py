@@ -8,6 +8,7 @@ from app.deps import hash_password
 from app.main import create_app
 from app.models import (
     Assignment,
+    AnswerAttempt,
     AssignmentQuestionSnapshot,
     ClassMember,
     Classroom,
@@ -66,7 +67,15 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
             email_verified=True,
             is_active=True,
         )
-        db.add_all([org, teacher, reviewer, director, student])
+        outsider = User(
+            email="snapshot.outsider@rahat.test",
+            display_name="Başqa sinif şagirdi",
+            role="student",
+            password_hash=hash_password("OutsiderPassword123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        db.add_all([org, teacher, reviewer, director, student, outsider])
         db.flush()
         classroom = Classroom(
             organization_id=org.id,
@@ -90,6 +99,9 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
             ),
             OrganizationMembership(
                 organization_id=org.id, user_id=student.id, role="student", is_active=True
+            ),
+            OrganizationMembership(
+                organization_id=org.id, user_id=outsider.id, role="student", is_active=True
             ),
             ClassMember(class_id=classroom.id, user_id=student.id, role="student"),
         ])
@@ -119,6 +131,7 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         reviewer_headers = login(client, "snapshot.reviewer@rahat.test", "ReviewerPassword123!")
         director_headers = login(client, "snapshot.director@rahat.test", "DirectorPassword123!")
         student_headers = login(client, "snapshot.student@rahat.test", "StudentPassword123!")
+        outsider_headers = login(client, "snapshot.outsider@rahat.test", "OutsiderPassword123!")
 
         created = client.post(
             "/api/v1/question-bank/items",
@@ -177,6 +190,8 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         )
         assert published.status_code == 200, published.text
 
+        snapshot_id = attached.json()[0]["id"]
+
         learner_view = client.get(
             f"/api/v1/assignments/{assignment_id}/questions",
             headers=student_headers,
@@ -190,7 +205,78 @@ def test_assignment_questions_are_versioned_and_never_expose_answer_keys(tmp_pat
         assert "rights_status" not in learner_question
         assert "review_status" not in learner_question
 
+        teacher_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=teacher_headers,
+            json={"answer": "42"},
+        )
+        assert teacher_answer.status_code == 403
+
+        outsider_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=outsider_headers,
+            json={"answer": "42"},
+        )
+        assert outsider_answer.status_code == 403
+
+        wrong_assignment = client.post(
+            f"/api/v1/assignments/{uuid.uuid4()}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "42"},
+        )
+        assert wrong_assignment.status_code == 404
+
+        first_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "41"},
+        )
+        assert first_answer.status_code == 201, first_answer.text
+        assert first_answer.json()["result_status"] == "incorrect"
+        assert first_answer.json()["attempt_number"] == 1
+        assert "submitted_answer" not in first_answer.json()
+        assert "answer_key" not in first_answer.json()
+
+        second_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "41"},
+        )
+        assert second_answer.status_code == 201, second_answer.text
+        assert second_answer.json()["result_status"] == "incorrect"
+        assert second_answer.json()["attempts_remaining"] == 1
+
+        third_answer = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "42"},
+        )
+        assert third_answer.status_code == 201, third_answer.text
+        assert third_answer.json()["result_status"] == "correct"
+        assert third_answer.json()["attempts_remaining"] == 0
+
+        exhausted = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "42"},
+        )
+        assert exhausted.status_code == 409
+
+        oversized = client.post(
+            f"/api/v1/assignments/{assignment_id}/questions/{snapshot_id}/answer",
+            headers=student_headers,
+            json={"answer": "x" * 2001},
+        )
+        assert oversized.status_code == 422
+
         with client.app.state.session_factory.begin() as db:
+            attempts = db.query(AnswerAttempt).filter_by(
+                snapshot_id=uuid.UUID(snapshot_id)
+            ).all()
+            assert [row.result_status for row in attempts] == [
+                "incorrect", "incorrect", "correct"
+            ]
+            assert [row.attempt_number for row in attempts] == [1, 2, 3]
             item = db.get(QuestionBankItem, uuid.UUID(question_id))
             item.prompt = "Mənbə sualı dəyişdirildi"
             item.answer_key = {"value": 999}

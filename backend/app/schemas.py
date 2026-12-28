@@ -302,6 +302,37 @@ class QuestionBankItemRead(BaseModel):
     created_at: datetime | None = None
 
 
+class AnswerAttemptCreate(BaseModel):
+    answer: Any
+
+    @model_validator(mode="after")
+    def validate_answer_size_and_type(self):
+        value = self.answer
+        if isinstance(value, str):
+            if len(value) > 2000:
+                raise ValueError("Cavab 2000 simvoldan uzun ola bilməz")
+        elif isinstance(value, bool) or value is None:
+            pass
+        elif isinstance(value, int):
+            if abs(value) > 10**15:
+                raise ValueError("Ədədi cavab icazə verilən həddi aşır")
+        elif isinstance(value, float):
+            if not math.isfinite(value) or abs(value) > 10**15:
+                raise ValueError("Ədədi cavab etibarlı deyil")
+        else:
+            raise ValueError("Cavab mətn, ədəd və ya doğru/səhv tipində olmalıdır")
+        return self
+
+
+class AnswerAttemptRead(BaseModel):
+    id: uuid.UUID
+    snapshot_id: uuid.UUID
+    attempt_number: int
+    result_status: Literal["correct", "incorrect", "manual_review"]
+    attempts_remaining: int
+    created_at: datetime
+
+
 class SubmissionCreate(BaseModel):
     content: str | None = Field(default=None, max_length=20000)
     submit: bool = True

@@ -29,6 +29,7 @@ EXPECTED_TABLES = {
     "auth_rate_limit_buckets",
     "question_bank_items",
     "assignment_question_snapshots",
+    "answer_attempts",
 }
 
 
