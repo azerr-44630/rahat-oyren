@@ -36,7 +36,7 @@ async def _run_chat_session_retention_worker(session_factory) -> None:
             if deleted_recall_count:
                 logger.info("Purged %s expired active-recall records", deleted_recall_count)
         except Exception:
-            logger.exception("Rahat AI chat-session retention sweep failed")
+            logger.exception("Learner-data retention sweep failed")
 
 
 def _resolve_settings(settings: Any | None = None) -> Any:
