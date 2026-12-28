@@ -569,6 +569,8 @@ def chat_with_rahat_ai(
                 reviewed_by=item.reviewed_by,
                 reviewed_at=item.reviewed_at,
                 grade_level=item.grade_level,
+                curriculum_standard_code=item.curriculum_standard_code,
+                curriculum_source_reference=item.curriculum_source_reference,
                 retrieval_score=item.retrieval_score,
             )
             for item in routed.sources
