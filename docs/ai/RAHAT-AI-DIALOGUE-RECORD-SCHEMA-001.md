@@ -21,7 +21,6 @@ This schema is for genuine human teacher–student dialogue only. Synthetic or A
 | `topic_code` | string | no | Controlled topic taxonomy. |
 | `language` | enum | yes | `az`, `ru`, or `en`; default `az`. |
 | `learning_outcome_code` | string | no | Official curriculum reference where verified. |
-| `language` | enum | yes | `az`, `ru`, or `en`; default `az`. |
 | `turn_type` | enum | yes | `student_question`, `student_attempt`, `teacher_hint`, `teacher_explanation`, `teacher_correction`, `student_revision`, `teacher_feedback`, `other`. |
 | `consent_ref_student` | opaque string | yes | Verified consent-ledger reference; never embed the signed form or identity. |
 | `consent_ref_teacher` | opaque string | yes | Verified teacher consent-ledger reference. |
@@ -48,7 +47,7 @@ This schema is for genuine human teacher–student dialogue only. Synthetic or A
 Each dialogue v0.1 is a two-party exchange: exactly one pseudonymous student speaker and one pseudonymous teacher speaker. Multi-student classroom discussions require a later schema version.
 
 1. A record without both speaker consent references, school authorization, and separate author-rights references is quarantined.
-2. A record with `rights_status != verified`, `redaction_status != passed`, `pedagogical_review_status != approved`, or `withdrawal_status != active` cannot enter any training manifest.
+2. A record with `consent_status != verified`, `rights_status != verified`, `redaction_status != passed`, `pedagogical_review_status != approved`, or `withdrawal_status != active` cannot enter any training manifest. Every verified status must have its reviewer reference and timezone-aware review timestamp.
 3. No personal identifiers, exact location, exact date of birth, account IDs, contact information, audio/video, or sensitive disclosures are allowed in `text`.
 4. `source_kind` must be one of the two in-platform supervised sources. No imported private chat exports.
 5. Record, dialogue, and speaker IDs must be random UUID v4 values; never use hashes of email, phone, username, or student ID as pseudonyms.
