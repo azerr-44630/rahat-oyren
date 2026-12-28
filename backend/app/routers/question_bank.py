@@ -86,7 +86,7 @@ def list_question_bank_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[QuestionBankItem]:
-    require_org_role(
+    roles = require_org_role(
         organization_id,
         ("director", "deputy", "teacher"),
         current_user,
@@ -96,7 +96,23 @@ def list_question_bank_items(
         QuestionBankItem.organization_id == organization_id
     )
     statement = statement.order_by(QuestionBankItem.created_at.desc())
-    return list(db.scalars(statement).all())
+    items = list(db.scalars(statement).all())
+    return [
+        {
+            **QuestionBankItemRead.model_validate(item).model_dump(),
+            "can_review_pedagogy": (
+                "teacher" in roles
+                and item.created_by != current_user.id
+                and item.review_status == "draft"
+            ),
+            "can_review_rights": (
+                (current_user.role == "admin" or "director" in roles)
+                and item.created_by != current_user.id
+                and item.review_status != "retired"
+            ),
+        }
+        for item in items
+    ]
 
 
 @router.post("/{item_id}/pedagogical-review", response_model=QuestionBankItemRead)
