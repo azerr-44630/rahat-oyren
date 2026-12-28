@@ -108,3 +108,13 @@ def test_question_bank_rejects_out_of_range_grade_levels(grade_level):
             question_type="numeric",
             answer_key={"value": 12},
         )
+
+
+def test_question_bank_preserves_curriculum_learning_outcome_code():
+    payload = QuestionBankItemCreate(
+        **BASE,
+        question_type="numeric",
+        learning_outcome_code="5-1.3.1",
+        answer_key={"value": 12},
+    )
+    assert payload.learning_outcome_code == "5-1.3.1"
