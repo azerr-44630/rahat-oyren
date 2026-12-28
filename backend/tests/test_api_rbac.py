@@ -664,9 +664,9 @@ def test_question_bank_is_org_scoped_and_unreviewed_drafts_are_not_student_acces
 
     payload = {
         "organization_id": org_a_id,
-        "grade_level": 3,
-        "topic_code": "addition",
-        "learning_outcome_code": "MATH-3-ADD",
+        "grade_level": 5,
+        "topic_code": "ordinary-fractions",
+        "learning_outcome_code": "5-1.3.1",
         "question_type": "multiple_choice",
         "prompt": "2 + 3 neçə edir?",
         "options": [
@@ -683,10 +683,11 @@ def test_question_bank_is_org_scoped_and_unreviewed_drafts_are_not_student_acces
     assert created.status_code == 201
     item = created.json()
     assert item["subject_code"] == "az-math"
-    assert item["grade_level"] == 3
+    assert item["grade_level"] == 5
     assert item["review_status"] == "draft"
     assert item["rights_status"] == "review_required"
     assert item["answer_key"] == {"option_id": "B"}
+    assert item["learning_outcome_code"] == "5-1.3.1"
 
     listed = client.get(
         f"/api/v1/question-bank/items?organization_id={org_a_id}",
