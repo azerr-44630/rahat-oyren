@@ -316,6 +316,8 @@ function ClassesTab({ activeOrgId, notify, user }) {
   const [classes, setClasses] = useState([]);
   const [selectedClass, setSelectedClass] = useState(null);
   const [className, setClassName] = useState('');
+  const [classGradeLevel, setClassGradeLevel] = useState('');
+  const [selectedClassGrade, setSelectedClassGrade] = useState('');
   const [classDesc, setClassDesc] = useState('');
   const [teacherId, setTeacherId] = useState('');
   const [joinCode, setJoinCode] = useState('');
@@ -409,6 +411,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
 
   async function loadAssignments(classObj) {
     setSelectedClass(classObj);
+    setSelectedClassGrade(classObj.grade_level ? String(classObj.grade_level) : '');
     setActiveAsg(null);
     setSubmissions([]);
     setMySubmission(null);
@@ -449,15 +452,33 @@ function ClassesTab({ activeOrgId, notify, user }) {
         body: {
           organization_id: activeOrgId,
           name: className,
+          grade_level: classGradeLevel ? Number(classGradeLevel) : null,
           description: classDesc || null,
           teacher_id: teacherId.trim() ? teacherId.trim() : null,
         },
       });
       setClassName('');
+      setClassGradeLevel('');
       setClassDesc('');
       setTeacherId('');
       notify('Sinif yaradıldı', 'ok');
       await loadClasses();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleUpdateClassGrade(e) {
+    e.preventDefault();
+    if (!selectedClass) return;
+    try {
+      const updated = await apiRequest(`/api/v1/classes/${selectedClass.id}`, {
+        method: 'PATCH',
+        body: { grade_level: selectedClassGrade ? Number(selectedClassGrade) : null },
+      });
+      setSelectedClass(updated);
+      setClasses((items) => items.map((item) => (item.id === updated.id ? updated : item)));
+      notify('Sinif səviyyəsi yeniləndi', 'ok');
     } catch (err) {
       notify(err.message, 'error');
     }
@@ -669,6 +690,20 @@ function ClassesTab({ activeOrgId, notify, user }) {
             onChange={(e) => setClassName(e.target.value)}
             placeholder="Sinif adı (məs: 9A Riyaziyyat)"
           />
+          <select value={classGradeLevel} onChange={(e) => setClassGradeLevel(e.target.value)}>
+            <option value="">Sinif səviyyəsi qeyd edilməyib</option>
+            <option value="1">1-ci sinif</option>
+            <option value="2">2-ci sinif</option>
+            <option value="3">3-ci sinif</option>
+            <option value="4">4-ci sinif</option>
+            <option value="5">5-ci sinif</option>
+            <option value="6">6-ci sinif</option>
+            <option value="7">7-ci sinif</option>
+            <option value="8">8-ci sinif</option>
+            <option value="9">9-ci sinif</option>
+            <option value="10">10-ci sinif</option>
+            <option value="11">11-ci sinif</option>
+          </select>
           <input
             value={classDesc}
             onChange={(e) => setClassDesc(e.target.value)}
@@ -836,6 +871,7 @@ function ClassesTab({ activeOrgId, notify, user }) {
               >
                 <div>
                   <strong>{c.name}</strong> <span className="badge">{c.join_code}</span>
+                  <div className="muted small">Sinif səviyyəsi: {c.grade_level ?? 'qeyd edilməyib'}</div>
                   {c.description && <div className="muted small">{c.description}</div>}
                 </div>
                 <button type="button" className="btn-secondary" onClick={() => loadAssignments(c)}>
@@ -863,6 +899,25 @@ function ClassesTab({ activeOrgId, notify, user }) {
             )}
           </div>
 
+          {(user?.role === 'teacher' || user?.role === 'admin') && (
+            <form onSubmit={handleUpdateClassGrade} className="inline-form">
+              <select value={selectedClassGrade} onChange={(e) => setSelectedClassGrade(e.target.value)}>
+                <option value="">Sinif səviyyəsi qeyd edilməyib</option>
+                <option value="1">1-ci sinif</option>
+                <option value="2">2-ci sinif</option>
+                <option value="3">3-ci sinif</option>
+                <option value="4">4-ci sinif</option>
+                <option value="5">5-ci sinif</option>
+                <option value="6">6-ci sinif</option>
+                <option value="7">7-ci sinif</option>
+                <option value="8">8-ci sinif</option>
+                <option value="9">9-ci sinif</option>
+                <option value="10">10-ci sinif</option>
+                <option value="11">11-ci sinif</option>
+              </select>
+              <button type="submit" className="btn-secondary">Sinif səviyyəsini saxla</button>
+            </form>
+          )}
           <form onSubmit={handleAddClassMember} className="inline-form">
             <UserPicker
               value={memberUserId}
