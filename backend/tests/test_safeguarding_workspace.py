@@ -656,7 +656,7 @@ def test_unacknowledged_case_escalates_to_school_lead_queue_after_configured_sla
             dispatch = safeguarding.list_unassigned_safeguarding_cases(school.id, director, db)
             assert len(dispatch) == 1
             assert "learner_id" not in dispatch[0]
-            delivery = process_pending_safeguarding_notifications(db, now=now)
+            delivery = process_pending_safeguarding_notifications(db, now=now + timedelta(seconds=5))
             db.commit()
             assert delivery["sent"] == 2
             assert set(sent) == {
