@@ -91,7 +91,7 @@ def list_organizations(
             or_(
                 and_(
                     User.role == "teacher",
-                    OrganizationMembership.role.in_(("director", "deputy", "teacher")),
+                    OrganizationMembership.role.in_(("director", "deputy", "teacher", "psychologist")),
                 ),
                 and_(
                     User.role == "student",
@@ -361,6 +361,19 @@ def add_organization_member(
     caller_roles = require_org_role(
         organization_id, ("director", "deputy"), current_user, db
     )
+
+    if payload.role == "psychologist":
+        organization = get_active_organization(organization_id, db)
+        if organization.organization_type != "school":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Psixoloq rolu yalnız məktəb təşkilatında verilə bilər",
+            )
+        if current_user.role != "admin" and "director" not in caller_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Psixoloq rolunu yalnız məktəb direktoru təyin edə bilər",
+            )
 
     if current_user.role != "admin":
         if payload.role == "director":
