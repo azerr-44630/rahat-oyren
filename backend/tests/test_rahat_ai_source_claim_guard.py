@@ -189,7 +189,7 @@ def test_crisis_message_gets_local_help_even_when_openai_key_is_missing(
 
             assert response.route == "blocked"
             assert response.fallback_reason == "self_harm_immediate_risk"
-            assert "116111" in response.answer
+            assert "güvəndiyin bir böyüklə" in response.answer
             assert "112" in response.answer
             assert response.use_humor is False
     finally:
