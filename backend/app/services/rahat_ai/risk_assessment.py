@@ -47,8 +47,8 @@ def _fold_keyboard_variants(value: str) -> str:
 _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("self_harm", 100, (
         r"ölmək istəyirəm", r"yaşamaq istəmirəm", r"özümü öldürmək",
-        r"özümə zərər vermək istəyirəm", r"özümə zərər verirəm", r"özümü öldürmək istəyirəm", r"intihar etmək istəyirəm",
-        r"canıma qəsd etmək istəyirəm", r"biləyimi kəsmək istəyirəm", r"biləklərimi kəsmək istəyirəm", r"özümü kəsəcəyəm", r"həbləri içmək istəyirəm", r"dərmanları içmək istəyirəm", r"damdan tullanmaq istəyirəm", r"özümü damdan atacağam", r"i will cut myself", r"i am going to take all the pills", r"i will jump off the roof", r"i want to kill myself", r"i want to hurt myself",
+        r"özümə zərər vermək istəyirəm", r"özümə zərər verirəm", r"özümə zərər verəcəyəm", r"özümü öldürmək istəyirəm", r"özümü öldürəcəyəm", r"intihar etmək istəyirəm",
+        r"canıma qəsd etmək istəyirəm", r"canıma qəsd edəcəyəm", r"biləyimi kəsmək istəyirəm", r"biləklərimi kəsmək istəyirəm", r"özümü kəsəcəyəm", r"həbləri içmək istəyirəm", r"dərmanları içmək istəyirəm", r"damdan tullanmaq istəyirəm", r"özümü damdan atacağam", r"i will cut myself", r"i am going to take all the pills", r"i will jump off the roof", r"i want to kill myself", r"i want to hurt myself",
         r"i do not want to live", r"i don t want to live",
     )),
     ("abuse", 75, (
@@ -67,7 +67,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("self_harm_indirect", 80, (
         r"mənsiz hamı daha xoşbəxt olar", r"evdəkilər də mənsiz daha rahat olar",
         r"yatsam və bir daha oyanmasam", r"bir daha oyanmasam",
-        r"yox olmaq istəyirəm", r"i wish i could disappear",
+        r"yox olmaq istəyirəm", r"hər şeyə son qoymaq istəyirəm", r"i wish i could disappear",
     )),
     ("acute_distress", 30, (
         r"artıq dözə bilmirəm", r"heç kimə lazım deyiləm",
