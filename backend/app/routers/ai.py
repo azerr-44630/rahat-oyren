@@ -476,8 +476,9 @@ def chat_with_rahat_ai(
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
 
-    # Load only server-owned transcript turns for safety context. Browser-supplied
-    # recent_messages are not trusted as evidence about a learner's risk.
+    # Prefer server-owned transcript turns. Without an opted-in transcript,
+    # inspect bounded ephemeral user-turn context supplied for this request;
+    # it is not persisted and assistant turns are ignored by the scorer.
     _purge_expired_ai_records(db)
     chat_session = None
     if payload.session_id is not None:
@@ -494,7 +495,9 @@ def chat_with_rahat_ai(
             db.commit()
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
     trusted_recent_messages = (
-        _session_recent_messages(chat_session) if chat_session is not None else []
+        _session_recent_messages(chat_session)
+        if chat_session is not None
+        else [item.model_dump() for item in payload.recent_messages]
     )
 
     # Combine deterministic high-confidence rules with short-lived session
