@@ -207,7 +207,7 @@ def test_rag_retrieval_requires_matching_verified_grade_metadata():
     assert [item.record_id for item in grade_four_results] == ["fractions-grade-four"]
 
     assert index.retrieve(
-        "kəsr nədir",
+        "bütövün bərabər hissəsini göstərir",
         topic_id="fractions",
         grade_level=5,
         subject_code="az-math",
