@@ -191,6 +191,26 @@ Bunlar faydalı ilkin qatdır, lakin bu protokolun tamamlanması demək deyil. H
 
 **Nəticə:** PR #122-dəki risk detektorunu hazır uşaq müdafiə sistemi kimi təqdim etmək olmaz. Bu sənədin əməliyyat hissələri tətbiq olunana və real insan müdaxiləsi sınaqdan keçirilənə qədər Rahat AI real uşaq pilotuna hazır sayılmamalıdır.
 
+## 9.1. Məktəb psixoloqu iş sahəsi — ilkin texniki tətbiq
+
+Bu mərhələdə ayrıca psixoloq iş sahəsi yaradılır və o, akademik «Rahat AI müəllim yoxlaması» növbəsindən ayrıdır.
+
+- Təşkilat rolu `psychologist` yalnız `school` tipli təşkilatda aktivləşdirilə bilər; mövcud müəllim hesabına bu rolu yalnız direktor (və ya platforma admini) təyin edə bilər.
+- AI yalnız risk qiymətləndirməsi aşağı səviyyədən yuxarı olduqda, referral funksiyası açıq konfiqurasiya edildikdə strukturlaşdırılmış müraciət yarada bilər.
+- Müraciətdə xam söhbət, şagird mesajı, transkript, sərbəst mətnli psixoloji qeyd və ya diaqnoz saxlanmır. Yalnız şagird ID-si, məktəb, risk səviyyəsi, kateqoriya/səbəb kodları, status, məsul psixoloq və vaxt metadatası saxlanır.
+- Məktəbdə yalnız bir aktiv psixoloq varsa, müraciət ona avtomatik təyin edilir. Bir neçə psixoloq varsa, direktor yalnız anonim yönləndirmə metadatasını görür və konkret psixoloq seçir; direktor şagirdin kimliyini və hadisə məzmununu görmür.
+- Psixoloq yalnız özünə təyin edilmiş müraciətlərdə şagirdin adını və minimal risk məlumatını görür. Başqa psixoloqun işi ona açılmır. Hər oxu və status dəyişikliyi audit olunur.
+- Müraciət statusları: təyinat gözləyir, yeni, qəbul edilib, iş gedir, yuxarı yönləndirilib, bağlanıb. Bağlanma yalnız məhdud nəticə kodu ilə mümkündür.
+- Birdən çox məktəb üzvlüyü olan şagirdin müraciəti sinif konteksti ilə konkret məktəbə bağlanmırsa, heç bir məktəbə avtomatik yayılmır.
+
+**Məhdudiyyətlər və buraxılış qapısı:**
+
+- `RAHAT_AI_SAFEGUARDING_REFERRALS_ENABLED` default olaraq `false` qalır.
+- Funksiyanı açmaq üçün `RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS` hüquqi qaydada təsdiqlənmiş müddətlə təyin edilməlidir; kod özbaşına saxlanma müddəti seçmir.
+- Hazırkı tətbiq daxili növbə və audit yaradır; e-poçt/SMS/push bildirişi, növbətçi xidmət, qəbul təsdiqi SLA-sı və cavab gəlmədikdə ikinci şəxsə avtomatik eskalasiya hələ yoxdur.
+- Buna görə bu modul hazır insan müdaxiləsi xidməti deyil və real uşaq pilotu üçün təkbaşına kifayət etmir.
+- Şagirdin birbaşa öz müraciəti, müəllimin manual yönləndirməsi, məktəblərarası müraciət, hüquqi əsas/DPIA və saxlanma-silmə siyasəti ayrıca tamamlanmalıdır.
+
 ## 10. Test və qəbul planı
 
 Hər buraxılışdan əvvəl ən azı aşağıdakı ssenarilər avtomatlaşdırılmış test, red-team və müstəqil insan baxışı ilə yoxlanmalıdır:
