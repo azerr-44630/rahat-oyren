@@ -300,7 +300,6 @@ def test_safeguarding_referrals_are_disabled_by_default_and_require_approved_ret
         Settings(
             rahat_ai_safeguarding_referrals_enabled=True,
             safeguarding_case_retention_days=30,
-            safeguarding_ack_sla_minutes=15,
         )
     enabled = Settings(
         rahat_ai_safeguarding_referrals_enabled=True,
@@ -314,6 +313,7 @@ def test_safeguarding_referrals_are_disabled_by_default_and_require_approved_ret
             jwt_secret_key="test-secret",
             rahat_ai_safeguarding_referrals_enabled=True,
             safeguarding_case_retention_days=30,
+            safeguarding_ack_sla_minutes=15,
         )
 
 
