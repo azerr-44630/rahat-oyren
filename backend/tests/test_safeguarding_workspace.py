@@ -797,16 +797,17 @@ def test_safeguarding_email_delivery_retries_then_marks_provider_acceptance(tmp_
             enqueue_safeguarding_notification(db, case, psychologist.id, "assignment")
             db.commit()
 
-            first = process_pending_safeguarding_notifications(db, now=start)
+            first_now = datetime.now(timezone.utc) + timedelta(seconds=5)
+            first = process_pending_safeguarding_notifications(db, now=first_now)
             db.commit()
             assert first["pending"] == 1
             second = process_pending_safeguarding_notifications(
-                db, now=start + timedelta(minutes=2)
+                db, now=first_now + timedelta(minutes=2)
             )
             db.commit()
             assert second["pending"] == 1
             third = process_pending_safeguarding_notifications(
-                db, now=start + timedelta(minutes=6)
+                db, now=first_now + timedelta(minutes=6)
             )
             db.commit()
             assert third["sent"] == 1
