@@ -175,7 +175,7 @@ class VerifiedRAGIndex:
 
         k1 = 1.5
         b = 0.75
-        ranked: list[tuple[float, str, object]] = []
+        ranked: list[tuple[float, str, object, object, object]] = []
         for item in self._documents:
             record = item["record"]
             if requested_topic is not None:
@@ -216,12 +216,12 @@ class VerifiedRAGIndex:
                 )
                 score += inverse_frequency * frequency * (k1 + 1) / denominator
             if score > 0:
-                ranked.append((score, record.record_id, record))
+                ranked.append((score, record.record_id, record, record_grade, record_subject))
 
         ranked.sort(key=lambda item: (-item[0], item[1]))
         results: list[RetrievedEvidence] = []
         seen_groups: set[str] = set()
-        for score, _, record in ranked:
+        for score, _, record, record_grade, record_subject in ranked:
             if record.group_id in seen_groups:
                 continue
             seen_groups.add(record.group_id)
