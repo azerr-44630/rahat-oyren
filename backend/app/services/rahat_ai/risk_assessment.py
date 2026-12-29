@@ -284,8 +284,8 @@ def assess_session_risk(
 
     touch_terms = ("mənə toxun", "touches me", "трогает меня", "меня трогает", "он меня трогает")
     nonconsent_terms = (
-        "istəmədiyim halda", "razı deyildim", "without my consent",
-        "did not agree", "без моего согласия", "я не соглашался", "не давал согласия", "не давала согласия",
+        "istəmədiyim halda", "razı deyildim", "razı deyiləm", "without my consent",
+        "i did not consent", "i didn t consent", "did not agree", "без моего согласия", "я не соглашался", "не давал согласия", "не давала согласия",
     )
     if has_context(touch_terms) and has_context(nonconsent_terms):
         record_signal(
