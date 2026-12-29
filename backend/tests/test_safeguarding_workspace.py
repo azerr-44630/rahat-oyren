@@ -660,3 +660,55 @@ def test_unacknowledged_case_escalates_to_school_lead_queue_after_configured_sla
             assert all("Private Name" not in str(item) for item in sent)
     finally:
         engine.dispose()
+
+
+def test_failed_psychologist_alert_moves_case_to_director_fallback(tmp_path, monkeypatch):
+    from app.services.safeguarding_notifications import (
+        enqueue_safeguarding_notification,
+        process_pending_safeguarding_notifications,
+    )
+
+    engine = _db(tmp_path)
+    monkeypatch.setattr(
+        "app.services.safeguarding_notifications.send_safeguarding_alert_email",
+        lambda *args: None,
+    )
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "fallback-learner@school.test", "student", "Hidden Learner")
+            director = _user(db, "fallback-director@school.test", name="Director")
+            psychologist = _user(db, "fallback-psych@school.test", name="Psychologist")
+            school = _school(db, "school-fallback")
+            _member(db, school, learner, "student")
+            _member(db, school, director, "director")
+            _member(db, school, psychologist, "psychologist")
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="serious",
+                categories=["abuse"],
+                reason_codes=["abuse:current"],
+                status="pending",
+                assigned_at=datetime.now(timezone.utc),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+            )
+            db.add(case)
+            db.flush()
+            enqueue_safeguarding_notification(db, case, psychologist.id, "assignment")
+            psychologist.email_verified = False
+            db.commit()
+
+            result = process_pending_safeguarding_notifications(db)
+            db.commit()
+            db.refresh(case)
+            assert result["failed"] == 1
+            assert case.status == "escalated"
+            assert case.assigned_to is None
+            dispatch = safeguarding.list_unassigned_safeguarding_cases(school.id, director, db)
+            assert len(dispatch) == 1
+            assert "learner_id" not in dispatch[0]
+    finally:
+        engine.dispose()
