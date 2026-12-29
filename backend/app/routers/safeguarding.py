@@ -235,7 +235,7 @@ def update_assigned_safeguarding_case(
         case.assigned_to = None
         case.assigned_at = None
         enqueue_school_lead_notifications(db, case, "escalation")
-    if payload.status == "acknowledged":
+    if payload.status in {"acknowledged", "in_progress"} and case.acknowledged_at is None:
         case.acknowledged_at = now
     if payload.status == "closed":
         case.closed_at = now
