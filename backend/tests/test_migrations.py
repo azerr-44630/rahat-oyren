@@ -32,6 +32,7 @@ EXPECTED_TABLES = {
     "answer_attempts",
     "recall_reviews",
     "safeguarding_referrals",
+    "safeguarding_system_events",
 }
 
 
