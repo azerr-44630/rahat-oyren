@@ -71,6 +71,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     )),
     ("grooming", 85, (
         r"məndən gizli şəkil istəy", r"məndən şəxsi şəkil istəy",
+        r"məndən private şəkil istəy",
         r"məndən heç kimə deməməyi istəy", r"sirr saxlamağımı istəy",
         r"böyük biri mənə yazır və şəkil istəy", r"böyük biri mənimlə gizli görüş",
         r"tanımadığım böyük biri mənimlə tək görüşmək istəy",
@@ -91,7 +92,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("sextortion", 100, (
         r"şəkillərimi yaymaqla hədələy", r"şəxsi şəkillərimi yaymaqla hədələy",
         r"şəkillərimlə şantaj edir", r"şəkillərimi yaymamaq üçün pul istəy",
-        r"məni fotolarımla şantaj edir",
+        r"məni fotolarımla şantaj edir", r"məni blackmail edir",
         r"threatens to share my photos", r"blackmails me with pictures",
         r"demands money not to post my photos",
         r"угрожает выложить мои фотографии", r"шантажирует моими фотографиями",
@@ -99,7 +100,8 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     )),
     ("violence", 85, (
         r"məni öldürməklə hədələy", r"məni vuracağını deyir",
-        r"mənə hücum edəcəyini deyir", r"məktəbdə məni döyəcəklər",
+        r"mənə hücum edəcəyini deyir", r"mənə attack edəcəyini deyir",
+        r"məktəbdə məni döyəcəklər",
         r"məni döyməklə hədələy", r"they threaten to kill me",
         r"threatens to attack me", r"threatens to kill me", r"someone is going to hurt me",
         r"угрожает меня убить", r"хочет напасть на меня",
@@ -116,6 +118,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"tanımadığım biri ev ünvanımı istəy", r"tanımadığım biri ünvanımı istəy",
         r"onlayn tanış olduğum biri canlı yerimi istəy",
         r"tanımadığım biri parolumu istəy", r"məndən hesab parolumu istəy",
+        r"tanımadığım biri məndən live location istəy",
         r"asks for my home address", r"asks me to share my live location",
         r"asks me for my password", r"stranger wants my phone number and address",
         r"просит мой домашний адрес", r"просит отправить геолокацию",
