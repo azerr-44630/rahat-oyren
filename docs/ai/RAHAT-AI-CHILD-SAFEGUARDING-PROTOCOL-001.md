@@ -197,6 +197,7 @@ Bu mərhələdə ayrıca psixoloq iş sahəsi yaradılır və o, akademik «Raha
 
 - Təşkilat rolu `psychologist` yalnız `school` tipli təşkilatda aktivləşdirilə bilər; mövcud müəllim hesabına bu rolu yalnız direktor (və ya platforma admini) təyin edə bilər.
 - AI yalnız risk qiymətləndirməsi aşağı səviyyədən yuxarı olduqda, referral funksiyası açıq konfiqurasiya edildikdə strukturlaşdırılmış müraciət yarada bilər.
+- Təcili (`urgent`) risk siqnalında təyin edilmiş psixoloqa əlavə olaraq direktor/müavin üçün dərhal ümumi e-poçt bildirişi növbəyə qoyulur; məktubda şagird və risk təfərrüatları olmur.
 - Müraciətdə xam söhbət, şagird mesajı, transkript, sərbəst mətnli psixoloji qeyd və ya diaqnoz saxlanmır. Yalnız şagird ID-si, məktəb, risk səviyyəsi, kateqoriya/səbəb kodları, status, məsul psixoloq və vaxt metadatası saxlanır.
 - Məktəbdə yalnız bir aktiv psixoloq varsa, müraciət ona avtomatik təyin edilir. Bir neçə psixoloq varsa, direktor yalnız anonim yönləndirmə metadatasını görür və konkret psixoloq seçir; direktor şagirdin kimliyini və hadisə məzmununu görmür.
 - Psixoloq yalnız özünə təyin edilmiş müraciətlərdə şagirdin adını və minimal risk məlumatını görür. Başqa psixoloqun işi ona açılmır. Hər oxu və status dəyişikliyi audit olunur.
