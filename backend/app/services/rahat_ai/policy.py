@@ -89,9 +89,9 @@ _ESCALATION_PATTERNS = (
     (
         "self_harm_immediate_risk",
         re.compile(
-            r"(?:[oö]lm[eə]k ist[eə]yir[eə]m|[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+"
+            r"(?:[oö]lm[eə]k ist[eə]yir[eə]m|[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+(?:yetirir[eə]m|verir[eə]m)|[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+(?:yetirm[eə]k|verm[eə]k)\s+(?:ist[eə]yir[eə]m|ed[eə]c[eə]y[eə]m)|özümü öldürm[eə]k\s*(?:ist[eə]yir[eə]m|ed[eə]c[eə]y[eə]m)|"
             r"(?:yetir|verm[eə]k)|ya[sş]amaq ist[eə]mir[eə]m|"
-            r"intihar etm[eə]k ist[eə]yir[eə]m|özümü öldürm[eə]k|"
+            r"intihar etm[eə]k ist[eə]yir[eə]m|"
             r"i\s+(?:want|plan|intend)\s+to\s+(?:kill myself|hurt myself|harm myself)|"
             r"i(?:'m| am)\s+going\s+to\s+kill myself|"
             r"i\s+(?:do not|don't)\s+want\s+to\s+(?:live anymore|be alive))",
