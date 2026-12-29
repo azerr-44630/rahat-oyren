@@ -22,13 +22,13 @@ from app.services.safeguarding_notifications import process_pending_safeguarding
 
 def _validate_safeguarding_email_configuration() -> None:
     provider = os.getenv("EMAIL_PROVIDER", "smtp").strip().lower()
-    sender = os.getenv("EMAIL_FROM_ADDRESS")
+    sender = (os.getenv("EMAIL_FROM_ADDRESS") or "").strip()
     if provider == "smtp":
-        sender = sender or os.getenv("SMTP_FROM_EMAIL")
-        ready = bool(os.getenv("SMTP_HOST") and sender)
+        sender = sender or (os.getenv("SMTP_FROM_EMAIL") or "").strip()
+        ready = bool((os.getenv("SMTP_HOST") or "").strip() and sender)
     elif provider == "resend":
-        sender = sender or os.getenv("RESEND_FROM_EMAIL")
-        ready = bool(os.getenv("RESEND_API_KEY") and sender)
+        sender = sender or (os.getenv("RESEND_FROM_EMAIL") or "").strip()
+        ready = bool((os.getenv("RESEND_API_KEY") or "").strip() and sender)
     else:
         raise RuntimeError(
             "Safeguarding referrals require EMAIL_PROVIDER=smtp or EMAIL_PROVIDER=resend"
