@@ -45,8 +45,9 @@ def _school_for_learner(
     ).all())
     if class_id is not None:
         classroom = db.get(Classroom, class_id)
-        if classroom is not None and classroom.organization_id in memberships:
-            return classroom.organization_id
+        if classroom is None or classroom.organization_id not in memberships:
+            return None
+        return classroom.organization_id
     return memberships[0] if len(memberships) == 1 else None
 
 
