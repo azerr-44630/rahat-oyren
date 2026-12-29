@@ -98,7 +98,7 @@ def test_ai_referral_is_assigned_to_the_only_school_psychologist_and_contains_no
             )
             assert len(visible) == 1
             assert visible[0]["learner_display_name"] == "Aysel"
-            assert visible[0]["learner_id"] == learner.id
+            assert "learner_id" not in visible[0]
 
             with pytest.raises(HTTPException) as denied:
                 safeguarding.list_assigned_safeguarding_cases(
