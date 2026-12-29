@@ -260,3 +260,66 @@ def test_ambiguous_multi_school_membership_does_not_broadcast_referral(tmp_path)
             assert db.scalar(select(SafeguardingReferral)) is None
     finally:
         engine.dispose()
+
+
+def test_safeguarding_referrals_are_disabled_by_default_and_require_approved_retention():
+    from app.config import Settings
+
+    assert Settings().rahat_ai_safeguarding_referrals_enabled is False
+    with pytest.raises(RuntimeError):
+        Settings(rahat_ai_safeguarding_referrals_enabled=True)
+    enabled = Settings(
+        rahat_ai_safeguarding_referrals_enabled=True,
+        safeguarding_case_retention_days=30,
+    )
+    assert enabled.safeguarding_case_retention_days == 30
+
+
+def test_only_school_director_can_assign_psychologist_membership(tmp_path):
+    from app.routers.organizations import add_organization_member
+    from app.schemas import OrganizationMembershipCreate
+    from app.deps import get_active_org_roles
+
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            director = _user(db, "director-role@school.test")
+            ordinary_teacher = _user(db, "teacher-role@school.test")
+            psychologist = _user(db, "psych-role@school.test")
+            school = _school(db, "school-role")
+            center = Organization(name="Center", slug="center-role", organization_type="education_center")
+            db.add(center)
+            db.flush()
+            _member(db, school, director, "director")
+            _member(db, school, ordinary_teacher, "teacher")
+
+            membership = add_organization_member(
+                school.id,
+                OrganizationMembershipCreate(user_id=psychologist.id, role="psychologist"),
+                director,
+                db,
+            )
+            assert membership.role == "psychologist"
+            assert "psychologist" in get_active_org_roles(psychologist.id, school.id, db)
+
+            another = _user(db, "teacher-no-director@school.test")
+            _member(db, school, another, "teacher")
+            with pytest.raises(HTTPException) as denied:
+                add_organization_member(
+                    school.id,
+                    OrganizationMembershipCreate(user_id=ordinary_teacher.id, role="psychologist"),
+                    another,
+                    db,
+                )
+            assert denied.value.status_code == 403
+
+            with pytest.raises(HTTPException) as center_denied:
+                add_organization_member(
+                    center.id,
+                    OrganizationMembershipCreate(user_id=another.id, role="psychologist"),
+                    director,
+                    db,
+                )
+            assert center_denied.value.status_code == 422
+    finally:
+        engine.dispose()
