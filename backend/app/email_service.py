@@ -151,6 +151,7 @@ def send_safeguarding_alert_email(
         "new_referral": "Rahat Öyrən — yeni təhlükəsizlik müraciəti",
         "assignment": "Rahat Öyrən — sizə yeni müraciət təyin edilib",
         "escalation": "Rahat Öyrən — yönləndirmə tələb edən müraciət",
+        "urgent": "Rahat Öyrən — təcili təhlükəsizlik bildirişi",
     }
     explanations = {
         "new_referral": (
@@ -164,6 +165,10 @@ def send_safeguarding_alert_email(
         "escalation": (
             "Məktəbinizin anonim yönləndirmə növbəsində əlavə müdaxilə tələb edən müraciət var. "
             "Rahat Öyrən-də Psixoloq otağı bölməsinə daxil olub növbəni yoxlayın."
+        ),
+        "urgent": (
+            "Məktəbinizdə təcili insan müdaxiləsi tələb edə bilən təhlükəsizlik siqnalı qeydə alınıb. "
+            "Dərhal Rahat Öyrən-də Psixoloq otağı bölməsinə daxil olub yönləndirmə növbəsini yoxlayın."
         ),
     }
     if kind not in subjects:
