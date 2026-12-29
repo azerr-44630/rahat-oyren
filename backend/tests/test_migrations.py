@@ -33,6 +33,7 @@ EXPECTED_TABLES = {
     "recall_reviews",
     "safeguarding_referrals",
     "safeguarding_system_events",
+    "safeguarding_notifications",
 }
 
 
