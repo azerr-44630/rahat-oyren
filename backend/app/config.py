@@ -137,7 +137,7 @@ class Settings:
         if self.rahat_ai_safeguarding_referrals_enabled and self.safeguarding_ack_sla_minutes is None:
             raise RuntimeError("Safeguarding müraciətlərini aktivləşdirmək üçün məktəbin təsdiqlənmiş cavab SLA-sı təyin edilməlidir")
         if self.rahat_ai_safeguarding_referrals_enabled and self.app_env.strip().lower() in {"production", "prod"}:
-            raise RuntimeError("Safeguarding bildirişləri və növbətçi cavab mexanizmi tamamlanmadan production mühitində referral funksiyası aktivləşdirilə bilməz")
+            raise RuntimeError("Təyin edilmiş safeguarding lead, rəhbərlik üçün ikinci səviyyəli eskalasiya və növbətçi cavab mexanizmi təsdiqlənmədən production mühitində referral funksiyası aktivləşdirilə bilməz")
         if not isinstance(self.rahat_ai_local_enabled, bool):
             raise ValueError("RAHAT_AI_LOCAL_ENABLED boolean olmalıdır")
         if self.rahat_ai_local_device not in {"cpu", "cuda", "auto"}:
