@@ -154,7 +154,10 @@ def process_pending_safeguarding_notifications(
     failed = 0
     for notification in pending:
         case = db.get(SafeguardingReferral, notification.referral_id)
-        if case is None or case.expires_at <= current_time or case.status == "closed":
+        case_expiry = case.expires_at if case is not None else None
+        if case_expiry is not None and case_expiry.tzinfo is None:
+            case_expiry = case_expiry.replace(tzinfo=timezone.utc)
+        if case is None or case_expiry <= current_time or case.status == "closed":
             notification.status = "failed"
             notification.last_error = "referral_not_active"
             failed += 1
