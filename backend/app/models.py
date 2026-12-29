@@ -828,6 +828,10 @@ class SafeguardingReferral(Base):
     __tablename__ = "safeguarding_referrals"
     __table_args__ = (
         CheckConstraint(
+            "source IN ('ai_signal')",
+            name="ck_safeguarding_referrals_source",
+        ),
+        CheckConstraint(
             "risk_level IN ('support', 'serious', 'urgent')",
             name="ck_safeguarding_referrals_risk_level",
         ),
