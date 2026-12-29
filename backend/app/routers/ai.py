@@ -52,7 +52,7 @@ from app.services.rahat_ai.openai_service import (
 )
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
-from app.services.rahat_ai.policy import PolicyAction, evaluate_request
+from app.services.rahat_ai.policy import PolicyAction, PolicyDecision, evaluate_request
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
 from app.services.rahat_ai.review_integrity import (
     contains_contact_info,
@@ -78,7 +78,9 @@ def _require_student(user: User) -> None:
         )
 
 
-def _risk_for_safeguarding_referral(risk, policy) -> RiskAssessment:
+def _risk_for_safeguarding_referral(
+    risk: RiskAssessment, policy: PolicyDecision
+) -> RiskAssessment:
     """Preserve explicit current-turn self-harm policy signals in the referral."""
     if (
         policy.action is PolicyAction.ESCALATE
