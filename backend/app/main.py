@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Any
 from urllib.parse import urlsplit
@@ -17,6 +18,27 @@ from app.services.safeguarding_retention import requeue_unstaffed_safeguarding_r
 from app.services.safeguarding_retention import escalate_unacknowledged_safeguarding_referrals
 from app.services.safeguarding_retention import requeue_unstaffed_safeguarding_referrals
 from app.services.safeguarding_notifications import process_pending_safeguarding_notifications
+
+
+def _validate_safeguarding_email_configuration() -> None:
+    provider = os.getenv("EMAIL_PROVIDER", "smtp").strip().lower()
+    sender = (
+        os.getenv("EMAIL_FROM_ADDRESS")
+        or os.getenv("SMTP_FROM_EMAIL")
+        or os.getenv("RESEND_FROM_EMAIL")
+    )
+    if provider == "smtp":
+        ready = bool(os.getenv("SMTP_HOST") and sender)
+    elif provider == "resend":
+        ready = bool(os.getenv("RESEND_API_KEY") and sender)
+    else:
+        raise RuntimeError(
+            "Safeguarding referrals require EMAIL_PROVIDER=smtp or EMAIL_PROVIDER=resend"
+        )
+    if not ready:
+        raise RuntimeError(
+            "Safeguarding referrals require a configured email provider and sender address"
+        )
 
 
 logger = logging.getLogger("rahat_oyren.api")
@@ -144,6 +166,8 @@ def create_app(settings: Any | None = None) -> FastAPI:
     async def lifespan(application: FastAPI):
         retention_task = None
         safeguarding_notification_task = None
+        if getattr(resolved_settings, "rahat_ai_safeguarding_referrals_enabled", False):
+            _validate_safeguarding_email_configuration()
         active_session_factory = getattr(application.state, "session_factory", None)
         if active_session_factory is not None:
             retention_task = asyncio.create_task(
