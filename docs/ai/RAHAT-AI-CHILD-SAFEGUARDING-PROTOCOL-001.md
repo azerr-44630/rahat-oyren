@@ -181,10 +181,10 @@ Bunlar faydalı ilkin qatdır, lakin bu protokolun tamamlanması demək deyil. H
 1. PR #125-də AI risk siqnalı üçün ayrıca referral növbəsi və ümumi e-poçt bildirişi əlavə edilib; funksiya default söndürülüb, e-poçt provayderinin qəbul cavabı inbox-a çatdırılma və ya insanın oxuması demək deyil.
 2. PR #125-də ayrıca referral/status modeli var; sessiyalararası risk trend mexanizmi hələ yoxdur.
 3. Sessiya saxlanması opt-in əsaslıdır; sessiya yoxdursa, API payload-dakı keçmiş mesajlar brauzerdən gəlir və uzunmüddətli etibarlı risk tarixçəsi sayıla bilməz.
-4. Risk cavabına 116111 və 112 istiqamətləndirməsi əlavə edilib; lakin S1/S2/S3 üçün ayrıca cavab şablonları və hadisə üzrə insan eskalasiyası hələ qurulmayıb.
+4. Risk cavabına 116111 və 112 istiqamətləndirməsi əlavə edilib; PR #125-də referral və insan eskalasiya növbəsi var, lakin S1/S2/S3 üzrə ayrıca cavab şablonları və tam sınaqdan keçmiş insan müdaxiləsi hələ yoxdur.
 5. Zorakılıq ehtimalında «valideyn» təhlükəsiz seçim kimi avtomatik təqdim edilməməlidir.
-6. S1/S2/S3 səviyyələri üzrə fərqli cavab şablonları, insan baxışı statusu və bildirişin qəbul təsdiqi tam qurulmayıb; hazırda qeyri-aşağı risklər üçün eyni əsas cavab istifadə olunur.
-7. Grooming, seksual istismar, sextortion, şantaj, laqeydlik və başqa uşağın riskdə olması kimi kateqoriyalar üzrə aşkarlama əhatəsi natamamdır.
+6. Təyin edilmiş psixoloq üçün konfiqurasiya olunan qəbul SLA-sı var; rəhbərlik növbəsi üçün ikinci SLA, insanın faktiki oxuduğunu təsdiqləyən mexanizm və S1/S2/S3 üzrə fərqli cavab şablonları yoxdur.
+7. Grooming, seksual istismar, sextortion, şantaj, laqeydlik, məxfilik istismarı, AI-a emosional asılılıq və başqa uşağın riskdə olması üzrə aşkarlama əhatəsi natamamdır; hazırkı detektor yalnız məhdud nümunələrə əsaslanır.
 8. Azərbaycan dili üçün dialekt, şəkilçi, kod dəyişmə (AZ/RU/EN), məcaz, kinayə, səhv yazılış və kontekst testləri genişləndirilməlidir.
 9. PR #125-də məktəbin konfiqurasiya etdiyi psixoloq qəbul SLA-sı və direktor/müavin fallback növbəsi var; lakin platforma üzrə təyin edilmiş safeguarding lead, onun əvəzedicisi və rəhbərlik növbəsi üçün ikinci SLA hələ təsdiqlənməyib.
 10. Uşaq hüquqları təsir qiymətləndirməsi (Child Rights Impact Assessment), DPIA/məlumatların qorunması təsir qiymətləndirməsi, hüquqi rəy və provayder məlumat ötürmə əsasları tamamlanmalıdır.
