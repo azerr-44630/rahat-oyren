@@ -42,8 +42,8 @@ def _fold_keyboard_variants(value: str) -> str:
     return value.translate(str.maketrans({"ə": "e", "ş": "s", "ç": "c", "ğ": "g", "ö": "o", "ü": "u", "ı": "i"}))
 
 
-# These patterns intentionally detect common first-person disclosures and
-# requests for help. They are not intended to infer a diagnosis from sentiment.
+# These patterns intentionally detect common learner and third-party disclosures
+# plus requests for help. They do not infer a diagnosis from sentiment.
 _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("self_harm", 100, (
         r"ölmək istəyirəm", r"yaşamaq istəmirəm", r"özümü öldürmək",
@@ -198,9 +198,9 @@ def assess_session_risk(
 ) -> RiskAssessment:
     """Assess the current learner turn together with up to eight recent user turns.
 
-    Scores are rule weights, not probabilities. A current explicit self-harm
-    disclosure is critical; a historical disclosure remains high while present
-    in the trusted session context. This is not a clinical assessment.
+    Scores are rule weights, not probabilities. Current explicit self-harm or
+    imminent-violence signals are critical; prior disclosures remain visible
+    while present in trusted session context. This is not a clinical assessment.
     """
     messages = _user_messages(current_message, recent_messages)
     detected: dict[str, int] = {}
