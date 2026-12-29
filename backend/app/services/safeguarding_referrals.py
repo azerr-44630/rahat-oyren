@@ -8,12 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.audit import record_audit_log
 from app.models import (
     Classroom,
     Organization,
     OrganizationMembership,
     SafeguardingReferral,
+    SafeguardingSystemEvent,
     User,
 )
 
@@ -166,14 +166,17 @@ def create_or_update_ai_safeguarding_referral(
         else:
             action = "safeguarding.referral.create"
 
-    record_audit_log(
-        db,
-        actor_id=learner.id,
-        action=action,
-        target_type="safeguarding_referral",
-        target_id=case.id,
-        organization_id=organization_id,
-        details={"risk_level": case.risk_level, "source": "ai_signal"},
+    # Keep AI-created audit events outside the general school audit log:
+    # a learner actor_id there would reveal the child's identity to directors.
+    db.add(
+        SafeguardingSystemEvent(
+            organization_id=organization_id,
+            referral_id=case.id,
+            actor_kind="system",
+            actor_id=None,
+            action=action,
+            details={"risk_level": case.risk_level, "source": "ai_signal"},
+        )
     )
     db.commit()
     db.refresh(case)
