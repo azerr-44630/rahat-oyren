@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import config as config_module
 from app import db as db_module
-from app.routers import ai, assignments, audit_logs, auth, classes, documents, meetings, organizations, question_bank, submissions, users
+from app.routers import ai, assignments, audit_logs, auth, classes, documents, meetings, organizations, question_bank, safeguarding, submissions, users
 from app.services.rahat_ai.chat_retention import purge_expired_ai_records_with_factory
 from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_with_factory
 
@@ -163,6 +163,7 @@ def create_app(settings: Any | None = None) -> FastAPI:
 
     application.include_router(auth.router)
     application.include_router(ai.router)
+    application.include_router(safeguarding.router)
     application.include_router(users.router)
     application.include_router(organizations.router)
     application.include_router(audit_logs.router)
