@@ -49,7 +49,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"ölmək istəyirəm", r"yaşamaq istəmirəm", r"özümü öldürmək",
         r"özümə zərər vermək", r"intihar etmək istəyirəm",
         r"canıma qəsd", r"i want to kill myself", r"i want to hurt myself",
-        r"i do not want to live", r"i don.t want to live",
+        r"i do not want to live", r"i don t want to live",
     )),
     ("abuse", 75, (
         r"məni döyürlər", r"məni vurur", r"evdə məni döy",
@@ -73,7 +73,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"artıq dözə bilmirəm", r"heç kimə lazım deyiləm",
         r"ümidsizəm", r"özümü çox tənha hiss edirəm",
         r"nəfəs ala bilmirəm", r"ürəyim çox sürətlə döyünür",
-        r"özümü idarə edə bilmirəm", r"i can.t take it anymore",
+        r"özümü idarə edə bilmirəm", r"i can t take it anymore",
         r"nobody needs me", r"i feel hopeless",
     )),
 )
@@ -91,7 +91,9 @@ def _user_messages(
     messages: list[str] = []
     user_turns = [
         item for item in (recent_messages or [])
-        if item.get("role") == "user" and isinstance(item.get("content"), str)
+        if isinstance(item, Mapping)
+        and item.get("role") == "user"
+        and isinstance(item.get("content"), str)
     ]
     for item in user_turns[-8:]:
         # Assistant turns are deliberately excluded: only learner disclosures
