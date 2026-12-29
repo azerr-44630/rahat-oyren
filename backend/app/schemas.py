@@ -633,6 +633,54 @@ class RahatAIReviewResolution(BaseModel):
 
 
 
+class SafeguardingPsychologistCaseRead(BaseModel):
+    id: uuid.UUID
+    organization_id: uuid.UUID
+    learner_id: uuid.UUID
+    learner_display_name: str
+    risk_level: Literal["support", "serious", "urgent"]
+    categories: list[str] = Field(default_factory=list)
+    status: Literal["pending", "acknowledged", "in_progress", "escalated", "closed"]
+    created_at: datetime
+    updated_at: datetime
+    acknowledged_at: datetime | None = None
+    closed_at: datetime | None = None
+    resolution_code: Literal[
+        "support_provided", "referred_to_service", "no_contact",
+        "duplicate", "false_positive", "other"
+    ] | None = None
+    expires_at: datetime
+
+
+class SafeguardingDispatchRead(BaseModel):
+    """Anonymized routing data; deliberately excludes learner identifiers."""
+    id: uuid.UUID
+    risk_level: Literal["support", "serious", "urgent"]
+    categories: list[str] = Field(default_factory=list)
+    created_at: datetime
+    status: Literal["pending_assignment"]
+
+
+class SafeguardingAssignmentRequest(BaseModel):
+    psychologist_user_id: uuid.UUID
+
+
+class SafeguardingCaseStatusUpdate(BaseModel):
+    status: Literal["acknowledged", "in_progress", "escalated", "closed"]
+    resolution_code: Literal[
+        "support_provided", "referred_to_service", "no_contact",
+        "duplicate", "false_positive", "other"
+    ] | None = None
+
+    @model_validator(mode="after")
+    def require_resolution_for_closed_case(self):
+        if self.status == "closed" and self.resolution_code is None:
+            raise ValueError("Müraciəti bağlamaq üçün nəticə kodu tələb olunur")
+        if self.status != "closed" and self.resolution_code is not None:
+            raise ValueError("Nəticə kodu yalnız müraciət bağlanarkən göstərilə bilər")
+        return self
+
+
 class StudentLearningHistoryItem(BaseModel):
     attempt_id: uuid.UUID
     assignment_id: uuid.UUID
