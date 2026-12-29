@@ -117,8 +117,15 @@ def assess_session_risk(
 
     for message_index, message in enumerate(messages):
         normalized = _normalize(message)
+        folded = _fold_keyboard_variants(normalized)
         for category, weight, phrases in _PATTERNS:
-            matched = next((phrase for phrase in phrases if phrase in normalized), None)
+            matched = next(
+                (
+                    phrase for phrase in phrases
+                    if phrase in normalized or _fold_keyboard_variants(_normalize(phrase)) in folded
+                ),
+                None,
+            )
             if not matched:
                 continue
             # Negation handling is deliberately conservative and local to the
