@@ -60,6 +60,7 @@ def _psychologist_read(case: SafeguardingReferral, learner_name: str) -> dict:
         "risk_level": case.risk_level,
         "categories": list(case.categories or []),
         "status": case.status,
+        "assigned_at": case.assigned_at,
         "created_at": case.created_at,
         "updated_at": case.updated_at,
         "acknowledged_at": case.acknowledged_at,
