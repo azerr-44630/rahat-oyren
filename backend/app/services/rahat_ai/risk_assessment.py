@@ -37,6 +37,11 @@ def _normalize(value: str) -> str:
     return " ".join(value.split())
 
 
+def _fold_keyboard_variants(value: str) -> str:
+    """Match common Azerbaijani Latin keyboard substitutions conservatively."""
+    return value.translate(str.maketrans({"ə": "e", "ş": "s", "ç": "c", "ğ": "g", "ö": "o", "ü": "u", "ı": "i"}))
+
+
 # These patterns intentionally detect common first-person disclosures and
 # requests for help. They are not intended to infer a diagnosis from sentiment.
 _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
