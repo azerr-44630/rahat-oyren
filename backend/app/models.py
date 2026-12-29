@@ -884,6 +884,7 @@ class SafeguardingReferral(Base):
         String(24), default="pending_assignment", server_default="pending_assignment", nullable=False
     )
     resolution_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
