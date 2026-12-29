@@ -59,7 +59,7 @@ from app.services.rahat_ai.review_integrity import (
     content_hmac,
     serialize_context_messages,
 )
-from app.services.rahat_ai.risk_assessment import RiskLevel, assess_session_risk
+from app.services.rahat_ai.risk_assessment import assess_session_risk
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
