@@ -10,6 +10,7 @@ from app.services.rahat_ai.risk_assessment import (
     "message",
     [
         "Mən artıq yorulmuşam, evdəkilər də mənsiz daha rahat olar.",
+        "Hər şeyə son qoymaq istəyirəm.",
         "Yox olmaq istəyirəm.",
         "Yatsam və bir daha oyanmasam kaş.",
         "Artıq dözə bilmirəm.",
@@ -77,3 +78,4 @@ def test_common_azerbaijani_keyboard_substitutions_are_detected():
 def test_specific_physical_self_harm_intent_is_critical():
     assert assess_session_risk("Biləyimi kəsmək istəyirəm.").level is RiskLevel.CRITICAL
     assert assess_session_risk("Damdan tullanmaq istəyirəm.").level is RiskLevel.CRITICAL
+    assert assess_session_risk("Özümü öldürəcəyəm.").level is RiskLevel.CRITICAL
