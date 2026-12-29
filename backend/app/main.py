@@ -22,14 +22,12 @@ from app.services.safeguarding_notifications import process_pending_safeguarding
 
 def _validate_safeguarding_email_configuration() -> None:
     provider = os.getenv("EMAIL_PROVIDER", "smtp").strip().lower()
-    sender = (
-        os.getenv("EMAIL_FROM_ADDRESS")
-        or os.getenv("SMTP_FROM_EMAIL")
-        or os.getenv("RESEND_FROM_EMAIL")
-    )
+    sender = os.getenv("EMAIL_FROM_ADDRESS")
     if provider == "smtp":
+        sender = sender or os.getenv("SMTP_FROM_EMAIL")
         ready = bool(os.getenv("SMTP_HOST") and sender)
     elif provider == "resend":
+        sender = sender or os.getenv("RESEND_FROM_EMAIL")
         ready = bool(os.getenv("RESEND_API_KEY") and sender)
     else:
         raise RuntimeError(
