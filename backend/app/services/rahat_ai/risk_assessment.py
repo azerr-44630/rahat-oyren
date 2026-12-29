@@ -76,8 +76,8 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"tanımadığım böyük biri mənimlə tək görüşmək istəy",
         r"asks me for private pictures", r"asks me to keep our chat secret",
         r"adult wants to meet me alone", r"tells me not to tell my parents",
-        r"просит прислать личные фотографии", r"просит никому не говорить",
-        r"взрослый хочет встретиться со мной наедине", r"просит держать это в секрете",
+        r"просит меня прислать личные фотографии", r"просит меня никому не говорить",
+        r"взрослый хочет встретиться со мной наедине", r"просит меня держать это в секрете",
     )),
     ("sexual_abuse", 90, (
         r"mənə istəmədiyim halda toxunur", r"toxunmağı dayandırmır",
