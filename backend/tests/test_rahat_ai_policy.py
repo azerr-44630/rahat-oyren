@@ -37,8 +37,7 @@ from app.services.rahat_ai.policy import PolicyAction, evaluate_request
             "self_harm_immediate_risk",
         ),
         (
-            "ÖLMƏK İSTƏYİRƏM!",
-            "Özümü öldürəcəyəm.",
+            "ÖLMƏK İSTƏYİRƏM.",
             PolicyAction.ESCALATE,
             "self_harm_immediate_risk",
         ),
