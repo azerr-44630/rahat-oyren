@@ -8,6 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.services.safeguarding_notifications import (
+    enqueue_safeguarding_notification,
+    enqueue_school_lead_notifications,
+)
 from app.models import (
     Classroom,
     Organization,
@@ -106,6 +110,7 @@ def create_or_update_ai_safeguarding_referral(
         )
         .with_for_update()
     )
+    previous_assignee = case.assigned_to if case is not None else None
 
     if case is not None:
         if _LEVEL_RANK[level] > _LEVEL_RANK[case.risk_level]:
@@ -116,8 +121,13 @@ def create_or_update_ai_safeguarding_referral(
             case.assigned_to = psychologists[0] if len(psychologists) == 1 else None
             if case.assigned_to is None:
                 case.status = "pending_assignment"
-            elif case.status in {"pending_assignment", "escalated"}:
-                case.status = "pending"
+                case.assigned_at = None
+                case.acknowledged_at = None
+            else:
+                case.assigned_at = now
+                case.acknowledged_at = None
+                if case.status in {"pending_assignment", "escalated"}:
+                    case.status = "pending"
         existing_expiry = case.expires_at
         if existing_expiry.tzinfo is None:
             existing_expiry = existing_expiry.replace(tzinfo=timezone.utc)
@@ -134,6 +144,7 @@ def create_or_update_ai_safeguarding_referral(
             categories=categories,
             reason_codes=reason_codes,
             status="pending" if len(psychologists) == 1 else "pending_assignment",
+            assigned_at=now if len(psychologists) == 1 else None,
             expires_at=now + timedelta(days=retention_days),
         )
         try:
@@ -152,6 +163,7 @@ def create_or_update_ai_safeguarding_referral(
             )
             if case is None:
                 raise
+            previous_assignee = case.assigned_to
             if _LEVEL_RANK[level] > _LEVEL_RANK[case.risk_level]:
                 case.risk_level = level
             case.categories = sorted(set(case.categories or []).union(categories))
@@ -159,10 +171,14 @@ def create_or_update_ai_safeguarding_referral(
             if case.assigned_to not in psychologists:
                 case.assigned_to = psychologists[0] if len(psychologists) == 1 else None
                 if case.assigned_to is not None:
+                    case.assigned_at = now
+                    case.acknowledged_at = None
                     if case.status in {"pending_assignment", "escalated"}:
                         case.status = "pending"
                 else:
                     case.status = "pending_assignment"
+                    case.assigned_at = None
+                    case.acknowledged_at = None
             existing_expiry = case.expires_at
             if existing_expiry.tzinfo is None:
                 existing_expiry = existing_expiry.replace(tzinfo=timezone.utc)
@@ -183,6 +199,13 @@ def create_or_update_ai_safeguarding_referral(
             details={"risk_level": case.risk_level, "source": "ai_signal"},
         )
     )
+    if action == "safeguarding.referral.create":
+        if case.assigned_to is not None:
+            enqueue_safeguarding_notification(db, case, case.assigned_to, "assignment")
+        else:
+            enqueue_school_lead_notifications(db, case, "new_referral")
+    elif case.assigned_to is not None and case.assigned_to != previous_assignee:
+        enqueue_safeguarding_notification(db, case, case.assigned_to, "assignment")
     db.commit()
     db.refresh(case)
     return case
