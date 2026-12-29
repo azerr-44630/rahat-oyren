@@ -443,3 +443,47 @@ def test_selected_non_school_class_does_not_fall_back_to_another_school(tmp_path
             assert db.scalar(select(SafeguardingReferral)) is None
     finally:
         engine.dispose()
+
+
+def test_ending_psychologist_membership_requeues_open_cases_without_student_identity(tmp_path):
+    from app.routers.organizations import end_organization_member
+
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "requeue-learner@school.test", "student", "Amina")
+            director = _user(db, "requeue-director@school.test")
+            psychologist = _user(db, "requeue-psych@school.test")
+            school = _school(db, "school-requeue")
+            _member(db, school, learner, "student")
+            _member(db, school, director, "director")
+            psychologist_membership = _member(db, school, psychologist, "psychologist")
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="serious",
+                categories=["bullying"],
+                reason_codes=["bullying:current"],
+                status="in_progress",
+                expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+            )
+            db.add(case)
+            db.commit()
+
+            response = end_organization_member(
+                school.id, psychologist_membership.id, director, db
+            )
+            assert response.status_code == 204
+            db.refresh(case)
+            assert case.assigned_to is None
+            assert case.status == "pending_assignment"
+
+            dispatch = safeguarding.list_unassigned_safeguarding_cases(school.id, director, db)
+            assert len(dispatch) == 1
+            assert dispatch[0]["id"] == case.id
+            assert "learner_id" not in dispatch[0]
+    finally:
+        engine.dispose()
