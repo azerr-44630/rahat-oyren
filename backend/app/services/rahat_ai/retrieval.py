@@ -20,6 +20,8 @@ from app.services.rahat_ai.corpus import (
 
 _TOKEN_RE = re.compile(r"[^\w]+", flags=re.UNICODE)
 _AZ_INFLECTION_SUFFIXES = (
+    "ları", "ləri", "ların", "lərin", "lardan", "lərdən",
+    "lar", "lər", "dan", "dən",
     "nın", "nin", "nun", "nün", "nı", "ni", "nu", "nü",
 )
 
