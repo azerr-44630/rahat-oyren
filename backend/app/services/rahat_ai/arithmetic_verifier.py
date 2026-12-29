@@ -112,49 +112,78 @@ def _evaluate_numeric_expression(value: str) -> Fraction | None:
         return None
 
 
+def _arithmetic_signature(value: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return operand and operator tokens for conservative question matching."""
+    normalized = _normalize_expression(value)
+    numbers = tuple(
+        token.replace(",", ".")
+        for token in re.findall(r"[0-9]+(?:[.,][0-9]+)?", normalized)
+    )
+    operators = tuple(
+        "*" if token in {"×", "x", "X", "·"} else
+        "/" if token in {"÷"} else
+        "-" if token in {"−"} else token
+        for token in re.findall(r"[+*/×xX÷·−-]", normalized)
+    )
+    return tuple(sorted(numbers)), operators
+
+
 def verify_question_answer_alignment(
     question: str,
     answer: str,
 ) -> ArithmeticVerificationResult:
-    """Catch equations that solve a different numeric question.
+    """Detect a numerically valid equation that answers a different question.
 
-    Every parseable equation in a multi-step answer must be consistent with the
-    question's single unambiguous expression; a later correct equation must not
-    erase an earlier mismatch.
+    This deliberately matches only equations using the same complete operand
+    set as the question. Intermediate steps in a longer calculation remain
+    valid and are not required to equal the final answer.
     """
     question_expressions = list(_QUESTION_EXPRESSION_RE.finditer(question))
     if len(question_expressions) != 1:
         return ArithmeticVerificationResult(True, 0, ())
 
+    question_expression = question_expressions[0].group("expression")
     try:
-        expected = _evaluate_numeric_expression(
-            question_expressions[0].group("expression")
-        )
+        expected = _evaluate_numeric_expression(question_expression)
     except _InvalidArithmetic:
         return ArithmeticVerificationResult(True, 0, ())
     if expected is None:
         return ArithmeticVerificationResult(True, 0, ())
 
+    question_signature = _arithmetic_signature(question_expression)
     checked = 0
     mismatches: list[str] = []
+
     for raw_line in answer.splitlines():
-        line = re.sub(r"^\s*\d+[.)]\s+", "", raw_line)
+        line = re.sub(r"^\\s*\\d+[.)]\\s+", "", raw_line)
         for match in _EQUATION_RE.finditer(line):
+            left_text = match.group("left").strip()
+            right_text = match.group("right").strip()
+            left_signature = _arithmetic_signature(left_text)
+            # Only compare a complete question-sized expression. This avoids
+            # rejecting legitimate intermediate calculations.
+            if left_signature[0] != question_signature[0]:
+                continue
             checked += 1
-            equation_text = (
-                f"question={question_expressions[0].group('expression')} "
-                f"answer={match.group('left').strip()}={match.group('right').strip()}"
-            )
+            if left_signature[1] != question_signature[1]:
+                mismatches.append(
+                    f"question={question_expression} answer={left_text}={right_text}"
+                )
+                continue
             try:
-                left = _evaluate_numeric_expression(match.group("left"))
-                right = _evaluate_numeric_expression(match.group("right"))
+                left = _evaluate_numeric_expression(left_text)
+                right = _evaluate_numeric_expression(right_text)
             except _InvalidArithmetic:
-                mismatches.append(equation_text)
+                mismatches.append(
+                    f"question={question_expression} answer={left_text}={right_text}"
+                )
                 continue
-            if left is None or right is None:
-                continue
-            if left != expected or right != expected:
-                mismatches.append(equation_text)
+            if left is not None and right is not None and (
+                left != expected or right != expected
+            ):
+                mismatches.append(
+                    f"question={question_expression} answer={left_text}={right_text}"
+                )
 
     if mismatches:
         return ArithmeticVerificationResult(False, checked, tuple(mismatches))
@@ -167,10 +196,7 @@ def verify_question_answer_alignment(
                 return ArithmeticVerificationResult(
                     False,
                     1,
-                    (
-                        f"question={question_expressions[0].group('expression')} "
-                        f"answer={final_answer.group(1)}",
-                    ),
+                    (f"question={question_expression} answer={final_answer.group(1)}",),
                 )
             if final_value is not None:
                 return ArithmeticVerificationResult(True, 1, ())
