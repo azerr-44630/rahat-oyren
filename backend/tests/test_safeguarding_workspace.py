@@ -324,3 +324,53 @@ def test_only_school_director_can_assign_psychologist_membership(tmp_path):
             assert center_denied.value.status_code == 422
     finally:
         engine.dispose()
+
+
+def test_expired_safeguarding_referrals_are_deleted_by_retention_sweep(tmp_path):
+    from app.services.safeguarding_retention import purge_expired_safeguarding_referrals
+
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "expired-learner@school.test", "student")
+            psychologist = _user(db, "retained-learner-psych@school.test")
+            school = _school(db, "school-retention")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+            now = datetime.now(timezone.utc)
+            expired = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="support",
+                categories=["acute_distress"],
+                reason_codes=["acute_distress:current"],
+                status="pending",
+                expires_at=now - timedelta(seconds=1),
+            )
+            active = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="support",
+                categories=["acute_distress"],
+                reason_codes=["acute_distress:current"],
+                status="closed",
+                resolution_code="support_provided",
+                closed_at=now,
+                expires_at=now + timedelta(days=1),
+            )
+            db.add_all([expired, active])
+            db.commit()
+
+            deleted = purge_expired_safeguarding_referrals(db, now=now)
+            db.commit()
+            assert deleted == 1
+            remaining = list(db.scalars(select(SafeguardingReferral)).all())
+            assert [item.id for item in remaining] == [active.id]
+    finally:
+        engine.dispose()
