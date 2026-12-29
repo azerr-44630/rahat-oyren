@@ -247,8 +247,11 @@ def assess_session_risk(
     normalized_messages = [_normalize(message) for message in messages]
     context = " ".join(normalized_messages)
     current_text = normalized_messages[-1]
-    has_context = lambda terms: any(term in context for term in terms)
-    has_current = lambda terms: any(term in current_text for term in terms)
+    def has_context(terms: tuple[str, ...]) -> bool:
+        return any(term in context for term in terms)
+
+    def has_current(terms: tuple[str, ...]) -> bool:
+        return any(term in current_text for term in terms)
 
     adult_terms = (
         "böyük biri", "yaşca məndən böyük", "older person", "adult",
