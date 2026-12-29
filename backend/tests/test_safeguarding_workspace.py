@@ -953,3 +953,58 @@ def test_safeguarding_referrals_accept_configured_resend(monkeypatch):
     monkeypatch.setenv("RESEND_API_KEY", "test-key")
     monkeypatch.setenv("RESEND_FROM_EMAIL", "alerts@school.test")
     _validate_safeguarding_email_configuration()
+
+
+def test_reassignment_to_same_psychologist_requeues_sent_assignment_alert(tmp_path):
+    from app.services.safeguarding_notifications import enqueue_safeguarding_notification
+
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "same-assignee-learner@school.test", "student")
+            psychologist = _user(db, "same-assignee-psych@school.test")
+            school = _school(db, "school-same-assignee")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+            now = datetime.now(timezone.utc)
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="serious",
+                categories=["abuse"],
+                reason_codes=["abuse:current"],
+                status="pending",
+                assigned_at=now,
+                expires_at=now + timedelta(days=30),
+            )
+            db.add(case)
+            db.flush()
+            notification = enqueue_safeguarding_notification(
+                db, case, psychologist.id, "assignment"
+            )
+            assert notification is not None
+            notification.status = "sent"
+            notification.attempts = 1
+            notification.sent_at = now
+            db.commit()
+
+            # The case is escalated and later routed back to the same person.
+            case.assigned_to = psychologist.id
+            case.status = "pending"
+            case.assigned_at = datetime.now(timezone.utc)
+            requeued = enqueue_safeguarding_notification(
+                db, case, psychologist.id, "assignment"
+            )
+            db.commit()
+            db.refresh(requeued)
+
+            assert requeued.id == notification.id
+            assert requeued.status == "pending"
+            assert requeued.attempts == 0
+            assert requeued.sent_at is None
+            assert requeued.next_attempt_at is not None
+    finally:
+        engine.dispose()
