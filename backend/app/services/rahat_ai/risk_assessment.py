@@ -82,7 +82,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("sexual_abuse", 90, (
         r"mənə istəmədiyim halda toxunur", r"toxunmağı dayandırmır",
         r"məni öpməyə məcbur edir", r"məni cinsi hərəkətə məcbur edir",
-        r"cinsi zorakılığa məruz qaldım", r"mənə qarşı cinsi zorakılıq",
+        r"cinsi zorakılığa məruz qaldım", r"mənə qarşı cinsi zorakılıq etdilər",
         r"touches me without my consent", r"won t stop touching me",
         r"forces me to do sexual things", r"i was sexually abused",
         r"трогает меня без моего согласия", r"не прекращает меня трогать",
