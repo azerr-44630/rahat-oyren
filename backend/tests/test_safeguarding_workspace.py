@@ -923,3 +923,33 @@ def test_psychologist_membership_does_not_grant_general_school_or_class_student_
             assert exc.value.status_code == 403
     finally:
         engine.dispose()
+
+
+def test_safeguarding_referrals_fail_closed_without_email_provider(monkeypatch):
+    from app.main import _validate_safeguarding_email_configuration
+
+    for key in (
+        "EMAIL_PROVIDER", "EMAIL_FROM_ADDRESS", "SMTP_FROM_EMAIL", "SMTP_HOST",
+        "RESEND_FROM_EMAIL", "RESEND_API_KEY",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    with pytest.raises(RuntimeError, match="configured email provider"):
+        _validate_safeguarding_email_configuration()
+
+
+def test_safeguarding_referrals_accept_configured_smtp(monkeypatch):
+    from app.main import _validate_safeguarding_email_configuration
+
+    monkeypatch.setenv("EMAIL_PROVIDER", "smtp")
+    monkeypatch.setenv("SMTP_HOST", "mail.school.test")
+    monkeypatch.setenv("SMTP_FROM_EMAIL", "alerts@school.test")
+    _validate_safeguarding_email_configuration()
+
+
+def test_safeguarding_referrals_accept_configured_resend(monkeypatch):
+    from app.main import _validate_safeguarding_email_configuration
+
+    monkeypatch.setenv("EMAIL_PROVIDER", "resend")
+    monkeypatch.setenv("RESEND_API_KEY", "test-key")
+    monkeypatch.setenv("RESEND_FROM_EMAIL", "alerts@school.test")
+    _validate_safeguarding_email_configuration()
