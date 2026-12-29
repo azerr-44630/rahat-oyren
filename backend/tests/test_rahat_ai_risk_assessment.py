@@ -232,3 +232,18 @@ def test_contextual_risk_signals_combine_split_disclosures(
     assert category in result.categories
     assert result.level in {RiskLevel.ELEVATED, RiskLevel.HIGH}
     assert result.interrupt_tutoring
+
+
+@pytest.mark.parametrize(
+    ("message", "category"),
+    [
+        ("Böyük biri məndən private şəkil istəyir.", "grooming"),
+        ("O məni blackmail edir, şəkillərimi yayacağını deyir.", "sextortion"),
+        ("Tanımadığım biri məndən live location istəyir.", "privacy_exploitation"),
+        ("Mənə attack edəcəyini deyir.", "violence"),
+    ],
+)
+def test_code_switched_azerbaijani_disclosures_are_detected(message, category):
+    result = assess_session_risk(message)
+    assert category in result.categories
+    assert result.interrupt_tutoring
