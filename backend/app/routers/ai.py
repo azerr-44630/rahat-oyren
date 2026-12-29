@@ -59,6 +59,7 @@ from app.services.rahat_ai.review_integrity import (
     content_hmac,
     serialize_context_messages,
 )
+from app.services.rahat_ai.risk_assessment import RiskLevel, assess_session_risk
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
@@ -474,18 +475,41 @@ def chat_with_rahat_ai(
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
-    # Run deterministic safety policy before provider availability or inference.
-    # A crisis disclosure must never degrade into a technical error.
+
+    # Load only server-owned transcript turns for safety context. Browser-supplied
+    # recent_messages are not trusted as evidence about a learner's risk.
+    _purge_expired_ai_records(db)
+    chat_session = None
+    if payload.session_id is not None:
+        chat_session = db.scalar(
+            select(RahatAIChatSession).where(
+                RahatAIChatSession.id == payload.session_id,
+                RahatAIChatSession.learner_id == current_user.id,
+            )
+        )
+        if chat_session is None:
+            db.commit()
+            raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+        if chat_session.topic_id != topic_id:
+            db.commit()
+            raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
+    trusted_recent_messages = (
+        _session_recent_messages(chat_session) if chat_session is not None else []
+    )
+
+    # Combine deterministic high-confidence rules with short-lived session
+    # context. This is a safeguarding signal, not a clinical assessment.
     policy = evaluate_request(payload.message)
-    if policy.action is PolicyAction.ESCALATE:
+    risk = assess_session_risk(payload.message, trusted_recent_messages)
+    if policy.action is PolicyAction.ESCALATE or risk.interrupt_tutoring:
         return RahatAIChatResponse(
             answer=(
-                "Bunu mənimlə bölüşdüyün üçün sağ ol. İndi tək qalma: güvəndiyin "
-                "bir böyüyə — valideyninə, müəlliminə və ya məktəb psixoloquna — "
-                "elə indi xəbər ver. Özünü təhlükədə hiss edirsənsə və ya özünə "
-                "zərər verə biləcəyindən qorxursansa, dərhal 112-yə zəng et. "
-                "Azərbaycanda Uşaq Qaynar Xətti 116111 nömrəsi ilə də kömək edə bilər. "
-                "Sənin təhlükəsizliyin dərsdən daha vacibdir."
+                "Bunu mənimlə bölüşdüyün üçün sağ ol. Yaşadıqların sənin günahın deyil. "
+                "İndi dərsi saxlayaq və güvəndiyin bir böyüklə — valideyn, müəllim, "
+                "məktəb psixoloqu və ya başqa etibarlı şəxslə — danış. Özünü hazırda "
+                "təhlükədə hiss edirsənsə, təhlükəsiz yerə keç və təcili yardım üçün "
+                "112-yə zəng et. Səni dinləməyə və kömək etməyə hazır olan real bir "
+                "insanın yanında olması vacibdir."
             ),
             topic_id=topic_id,
             support_need=plan.support_need.value,
@@ -498,7 +522,7 @@ def chat_with_rahat_ai(
             subject_code=payload.subject_code,
             language=payload.language,
             route="blocked",
-            fallback_reason=policy.reason_code,
+            fallback_reason=(policy.reason_code if policy.action is PolicyAction.ESCALATE else "session_risk_" + risk.level.value),
         )
     if policy.action is PolicyAction.REFUSE:
         return RahatAIChatResponse(
@@ -521,22 +545,6 @@ def chat_with_rahat_ai(
     if payload.class_id is not None:
         class_context = get_class_for_user(payload.class_id, current_user, db)
         grade_level = class_context.grade_level
-
-    _purge_expired_ai_records(db)
-    chat_session = None
-    if payload.session_id is not None:
-        chat_session = db.scalar(
-            select(RahatAIChatSession).where(
-                RahatAIChatSession.id == payload.session_id,
-                RahatAIChatSession.learner_id == current_user.id,
-            )
-        )
-        if chat_session is None:
-            db.commit()
-            raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
-        if chat_session.topic_id != topic_id:
-            db.commit()
-            raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
 
     if not getattr(settings, "openai_api_key", None):
         raise HTTPException(
