@@ -4,6 +4,7 @@ from typing import Any
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.email_service import send_safeguarding_alert_email
@@ -49,7 +50,18 @@ def enqueue_safeguarding_notification(
         attempts=0,
         next_attempt_at=now,
     )
-    db.add(notification)
+    try:
+        with db.begin_nested():
+            db.add(notification)
+            db.flush()
+    except IntegrityError:
+        return db.scalar(
+            select(SafeguardingNotification).where(
+                SafeguardingNotification.referral_id == referral.id,
+                SafeguardingNotification.recipient_user_id == recipient_user_id,
+                SafeguardingNotification.kind == kind,
+            )
+        )
     return notification
 
 
