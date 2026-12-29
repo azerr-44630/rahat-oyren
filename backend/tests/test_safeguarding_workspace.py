@@ -856,3 +856,28 @@ def test_selected_school_class_routes_referral_only_to_that_school(tmp_path):
             assert case.organization_id != school1.id
     finally:
         engine.dispose()
+
+
+def test_explicit_policy_self_harm_signal_cannot_be_lost_by_risk_classifier():
+    from app.routers.ai import _risk_for_safeguarding_referral
+    from app.services.rahat_ai.policy import PolicyAction, PolicyDecision
+    from app.services.rahat_ai.risk_assessment import RiskAssessment, RiskLevel
+
+    classifier_result = RiskAssessment(
+        level=RiskLevel.LOW,
+        categories=(),
+        reason_codes=(),
+        interrupt_tutoring=False,
+        recommend_trusted_adult=False,
+    )
+    policy_result = PolicyDecision(
+        action=PolicyAction.ESCALATE,
+        reason_code="self_harm_immediate_risk",
+    )
+
+    referral_risk = _risk_for_safeguarding_referral(classifier_result, policy_result)
+    assert referral_risk.level is RiskLevel.CRITICAL
+    assert referral_risk.interrupt_tutoring is True
+    assert referral_risk.recommend_trusted_adult is True
+    assert "self_harm" in referral_risk.categories
+    assert "self_harm_immediate_risk" in referral_risk.reason_codes
