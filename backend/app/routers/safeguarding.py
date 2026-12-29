@@ -43,7 +43,7 @@ def _dispatch_read(case: SafeguardingReferral) -> dict:
         "risk_level": case.risk_level,
         "categories": list(case.categories or []),
         "created_at": case.created_at,
-        "status": "pending_assignment",
+        "status": case.status,
     }
 
 
