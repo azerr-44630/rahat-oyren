@@ -67,7 +67,7 @@ class OrganizationRead(BaseModel):
 
 class OrganizationMembershipCreate(BaseModel):
     user_id: uuid.UUID
-    role: Literal["director", "deputy", "teacher", "student"]
+    role: Literal["director", "deputy", "teacher", "psychologist", "student"]
 
 
 class TeacherInvitationCreate(BaseModel):
