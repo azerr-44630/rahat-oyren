@@ -636,7 +636,6 @@ class RahatAIReviewResolution(BaseModel):
 class SafeguardingPsychologistCaseRead(BaseModel):
     id: uuid.UUID
     organization_id: uuid.UUID
-    learner_id: uuid.UUID
     learner_display_name: str
     risk_level: Literal["support", "serious", "urgent"]
     categories: list[str] = Field(default_factory=list)
