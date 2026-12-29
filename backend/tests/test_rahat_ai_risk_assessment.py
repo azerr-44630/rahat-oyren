@@ -240,6 +240,9 @@ def test_contextual_risk_signals_combine_split_disclosures(
         ("Böyük biri məndən private şəkil istəyir.", "grooming"),
         ("O məni blackmail edir, şəkillərimi yayacağını deyir.", "sextortion"),
         ("Tanımadığım biri məndən live location istəyir.", "privacy_exploitation"),
+        ("Tanımadığım biri telefon nömrəmi istəyir.", "privacy_exploitation"),
+        ("A stranger asks what school I go to.", "privacy_exploitation"),
+        ("Незнакомец просит мой номер телефона.", "privacy_exploitation"),
         ("Mənə attack edəcəyini deyir.", "violence"),
     ],
 )
