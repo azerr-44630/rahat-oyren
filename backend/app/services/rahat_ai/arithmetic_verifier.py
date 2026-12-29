@@ -20,7 +20,7 @@ _MAX_EXPRESSION_LENGTH = 100
 _MAX_AST_NODES = 64
 _MAX_INTEGER_BITS = 256
 _QUESTION_EXPRESSION_RE = re.compile(
-    r"(?<![\w.])(?P<expression>[0-9]+(?:[.,][0-9]+)?"
+    r"(?<![\w.])(?P<expression>[-+−]?[0-9]+(?:[.,][0-9]+)?"
     r"(?:\s*[+\-−×xX*/÷·]\s*[0-9]+(?:[.,][0-9]+)?)+)(?![\w.])"
 )
 _FINAL_ANSWER_RE = re.compile(
