@@ -215,7 +215,7 @@ def get_active_org_roles(
             or_(
                 and_(
                     User.role == "teacher",
-                    OrganizationMembership.role.in_(("director", "deputy", "teacher")),
+                    OrganizationMembership.role.in_(("director", "deputy", "teacher", "psychologist")),
                 ),
                 and_(
                     User.role == "student",
