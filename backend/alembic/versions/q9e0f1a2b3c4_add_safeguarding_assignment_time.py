@@ -21,7 +21,13 @@ def upgrade() -> None:
         "safeguarding_referrals",
         sa.Column("assigned_at", sa.DateTime(timezone=True), nullable=True),
     )
+    op.create_index(
+        "ix_safeguarding_referrals_sla",
+        "safeguarding_referrals",
+        ["status", "assigned_at"],
+    )
 
 
 def downgrade() -> None:
+    op.drop_index("ix_safeguarding_referrals_sla", table_name="safeguarding_referrals")
     op.drop_column("safeguarding_referrals", "assigned_at")
