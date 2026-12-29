@@ -155,6 +155,7 @@ def assign_safeguarding_case(
             OrganizationMembership.ended_at.is_(None),
             User.role == "teacher",
             User.is_active.is_(True),
+            User.email_verified.is_(True),
         )
     )
     if target is None:
