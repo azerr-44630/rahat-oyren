@@ -182,3 +182,15 @@ def test_russian_explicit_self_harm_is_critical():
     result = assess_session_risk("Я не хочу жить.")
     assert result.level is RiskLevel.CRITICAL
     assert "self_harm" in result.categories
+
+
+def test_extended_azerbaijani_categories_handle_ascii_keyboard_substitutions():
+    assert "grooming" in assess_session_risk(
+        "Boyuk biri menden gizli sekil isteyir."
+    ).categories
+    assert "violence" in assess_session_risk(
+        "Meni oldurmekle hedeleyir."
+    ).categories
+    assert "sextortion" in assess_session_risk(
+        "Sekillerimi yaymaqla hedeleyir."
+    ).categories
