@@ -817,3 +817,41 @@ def test_safeguarding_email_delivery_retries_then_marks_provider_acceptance(tmp_
             assert attempts["count"] == 3
     finally:
         engine.dispose()
+
+
+def test_selected_school_class_routes_referral_only_to_that_school(tmp_path):
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "two-schools-learner@school.test", "student")
+            creator = _user(db, "two-schools-creator@school.test")
+            psychologist1 = _user(db, "two-schools-psych1@school.test")
+            psychologist2 = _user(db, "two-schools-psych2@school.test")
+            school1 = _school(db, "school-selected-one")
+            school2 = _school(db, "school-selected-two")
+            _member(db, school1, learner, "student")
+            _member(db, school2, learner, "student")
+            _member(db, school1, psychologist1, "psychologist")
+            _member(db, school2, psychologist2, "psychologist")
+            selected_class = Classroom(
+                organization_id=school2.id,
+                created_by=creator.id,
+                name="Selected school class",
+                join_code="SCHOOL-SELECT-02",
+            )
+            db.add(selected_class)
+            db.flush()
+
+            case = create_or_update_ai_safeguarding_referral(
+                db,
+                learner,
+                _risk(),
+                class_id=selected_class.id,
+                retention_days=30,
+            )
+            assert case is not None
+            assert case.organization_id == school2.id
+            assert case.assigned_to == psychologist2.id
+            assert case.organization_id != school1.id
+    finally:
+        engine.dispose()
