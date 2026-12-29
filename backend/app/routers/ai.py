@@ -494,10 +494,12 @@ def chat_with_rahat_ai(
         if chat_session.topic_id != topic_id:
             db.commit()
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
+    # Risk history must be server-owned. Browser-supplied context may still be
+    # used for tutoring continuity later, but cannot establish prior disclosures.
     trusted_recent_messages = (
         _session_recent_messages(chat_session)
         if chat_session is not None
-        else [item.model_dump() for item in payload.recent_messages]
+        else []
     )
 
     # Combine deterministic high-confidence rules with short-lived session
@@ -508,11 +510,12 @@ def chat_with_rahat_ai(
         return RahatAIChatResponse(
             answer=(
                 "Bunu mənimlə bölüşdüyün üçün sağ ol. Yaşadıqların sənin günahın deyil. "
-                "İndi dərsi saxlayaq və güvəndiyin bir böyüklə — valideyn, müəllim, "
-                "məktəb psixoloqu və ya başqa etibarlı şəxslə — danış. Özünü hazırda "
-                "təhlükədə hiss edirsənsə, təhlükəsiz yerə keç və təcili yardım üçün "
-                "112-yə zəng et. Səni dinləməyə və kömək etməyə hazır olan real bir "
-                "insanın yanında olması vacibdir."
+                "İndi dərsi saxlayaq və yanında özünü təhlükəsiz hiss etdiyin bir "
+                "böyüklə — məsələn, müəllim, məktəb psixoloqu, qohum və ya başqa "
+                "etibarlı şəxslə — danış. Valideynlə danışmaq təhlükəsiz deyilsə, "
+                "başqa etibarlı böyüyə müraciət et. Uşaq Qaynar Xəttinə 116111 "
+                "nömrəsi ilə zəng edə bilərsən. Özünü hazırda təhlükədə hiss edirsənsə "
+                "və ya xəsarət almısansa, 112-yə zəng et. Tək qalma."
             ),
             topic_id=topic_id,
             support_need=plan.support_need.value,
