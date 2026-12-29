@@ -200,6 +200,8 @@ Bu mərhələdə ayrıca psixoloq iş sahəsi yaradılır və o, akademik «Raha
 - Müraciətdə xam söhbət, şagird mesajı, transkript, sərbəst mətnli psixoloji qeyd və ya diaqnoz saxlanmır. Yalnız şagird ID-si, məktəb, risk səviyyəsi, kateqoriya/səbəb kodları, status, məsul psixoloq və vaxt metadatası saxlanır.
 - Məktəbdə yalnız bir aktiv psixoloq varsa, müraciət ona avtomatik təyin edilir. Bir neçə psixoloq varsa, direktor yalnız anonim yönləndirmə metadatasını görür və konkret psixoloq seçir; direktor şagirdin kimliyini və hadisə məzmununu görmür.
 - Psixoloq yalnız özünə təyin edilmiş müraciətlərdə şagirdin adını və minimal risk məlumatını görür. Başqa psixoloqun işi ona açılmır. Hər oxu və status dəyişikliyi audit olunur.
+- AI-nin yaratdığı audit hadisələri ayrıca cədvəldə sistem aktoru ilə saxlanır; şagirdin ID-si direktorun görə bildiyi ümumi audit jurnalında `actor_id` kimi görünmür. İnsanların oxu və status dəyişiklikləri ümumi audit jurnalında şagird ID-si olmadan qeydə alınır.
+- Təsdiqlənmiş müddət bitdikdən sonra müraciətlər saatlıq retention prosesi ilə silinir; əlaqəli sistem audit hadisələri müraciətlə birlikdə silinir.
 - Müraciət statusları: təyinat gözləyir, yeni, qəbul edilib, iş gedir, yuxarı yönləndirilib, bağlanıb. Bağlanma yalnız məhdud nəticə kodu ilə mümkündür.
 - Birdən çox məktəb üzvlüyü olan şagirdin müraciəti sinif konteksti ilə konkret məktəbə bağlanmırsa, heç bir məktəbə avtomatik yayılmır.
 
