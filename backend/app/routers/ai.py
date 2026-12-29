@@ -78,6 +78,23 @@ def _require_student(user: User) -> None:
         )
 
 
+def _risk_for_safeguarding_referral(risk, policy) -> RiskAssessment:
+    """Preserve explicit current-turn self-harm policy signals in the referral."""
+    if (
+        policy.action is PolicyAction.ESCALATE
+        and policy.reason_code == "self_harm_immediate_risk"
+        and not risk.interrupt_tutoring
+    ):
+        return RiskAssessment(
+            level=RiskLevel.CRITICAL,
+            categories=tuple(sorted(set(risk.categories) | {"self_harm"})),
+            reason_codes=tuple(sorted(set(risk.reason_codes) | {policy.reason_code})),
+            interrupt_tutoring=True,
+            recommend_trusted_adult=True,
+        )
+    return risk
+
+
 def _require_school_teacher_review_staff(
     organization_id: uuid.UUID,
     current_user: User,
@@ -518,19 +535,7 @@ def chat_with_rahat_ai(
     # context. This is a safeguarding signal, not a clinical assessment.
     policy = evaluate_request(payload.message)
     risk = assess_session_risk(payload.message, trusted_recent_messages)
-    referral_risk = risk
-    if (
-        policy.action is PolicyAction.ESCALATE
-        and policy.reason_code == "self_harm_immediate_risk"
-        and not risk.interrupt_tutoring
-    ):
-        referral_risk = RiskAssessment(
-            level=RiskLevel.CRITICAL,
-            categories=tuple(sorted(set(risk.categories) | {"self_harm"})),
-            reason_codes=tuple(sorted(set(risk.reason_codes) | {policy.reason_code})),
-            interrupt_tutoring=True,
-            recommend_trusted_adult=True,
-        )
+    referral_risk = _risk_for_safeguarding_referral(risk, policy)
     if referral_risk.interrupt_tutoring and getattr(settings, "rahat_ai_safeguarding_referrals_enabled", False):
         retention_days = getattr(settings, "safeguarding_case_retention_days", None)
         if retention_days is not None:
