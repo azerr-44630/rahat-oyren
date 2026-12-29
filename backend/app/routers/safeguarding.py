@@ -55,7 +55,6 @@ def _psychologist_read(case: SafeguardingReferral, learner_name: str) -> dict:
     return {
         "id": case.id,
         "organization_id": case.organization_id,
-        "learner_id": case.learner_id,
         "learner_display_name": learner_name,
         "risk_level": case.risk_level,
         "categories": list(case.categories or []),
