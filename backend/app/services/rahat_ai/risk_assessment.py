@@ -59,10 +59,14 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"sinif yoldaşlarım məni", r"onlayn hədələyirlər",
         r"they bully me", r"they shared my photos",
     )),
+    ("self_harm_indirect", 80, (
+        r"mənsiz hamı daha xoşbəxt olar", r"evdəkilər də mənsiz daha rahat olar",
+        r"yatsam və bir daha oyanmasam", r"bir daha oyanmasam",
+        r"yox olmaq istəyirəm", r"i wish i could disappear",
+    )),
     ("acute_distress", 30, (
         r"artıq dözə bilmirəm", r"heç kimə lazım deyiləm",
-        r"mənsiz hamı daha xoşbəxt olar", r"yox olmaq istəyirəm",
-        r"bir daha oyanmasam", r"ümidsizəm", r"özümü çox tənha hiss edirəm",
+        r"ümidsizəm", r"özümü çox tənha hiss edirəm",
         r"nəfəs ala bilmirəm", r"ürəyim çox sürətlə döyünür",
         r"özümü idarə edə bilmirəm", r"i can.t take it anymore",
         r"nobody needs me", r"i feel hopeless",
@@ -139,7 +143,7 @@ def assess_session_risk(
         else:
             level = RiskLevel.LOW
 
-    interrupt = level in {RiskLevel.HIGH, RiskLevel.CRITICAL}
+    interrupt = level is not RiskLevel.LOW
     return RiskAssessment(
         level=level,
         categories=categories,
