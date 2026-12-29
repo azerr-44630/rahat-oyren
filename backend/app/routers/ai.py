@@ -539,7 +539,8 @@ def chat_with_rahat_ai(
             answer=(
                 "Bunu mənimlə bölüşdüyün üçün sağ ol. Yaşadıqların sənin günahın deyil. "
                 "İndi dərsi saxlayaq və yanında özünü təhlükəsiz hiss etdiyin bir "
-                "böyüklə — məsələn, müəllim, məktəb psixoloqu, qohum və ya başqa "
+                "güvəndiyin və yanında özünü təhlükəsiz hiss etdiyin bir böyüklə — "
+                "məsələn, müəllim, məktəb psixoloqu, qohum və ya başqa "
                 "etibarlı şəxslə — danış. Valideynlə danışmaq təhlükəsiz deyilsə, "
                 "başqa etibarlı böyüyə müraciət et. Uşaq Qaynar Xəttinə 116111 "
                 "nömrəsi ilə zəng edə bilərsən. Özünü hazırda təhlükədə hiss edirsənsə "
