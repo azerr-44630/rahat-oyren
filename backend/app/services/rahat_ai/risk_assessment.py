@@ -202,6 +202,14 @@ def assess_session_risk(
     current_detected: dict[str, int] = {}
     reasons: list[str] = []
 
+    def record_signal(category: str, weight: int, is_current: bool) -> None:
+        detected[category] = max(detected.get(category, 0), weight)
+        if is_current:
+            current_detected[category] = max(current_detected.get(category, 0), weight)
+        reason = f"{category}:{'current' if is_current else 'recent_context'}"
+        if reason not in reasons:
+            reasons.append(reason)
+
     for message_index, message in enumerate(messages):
         normalized = _normalize(message)
         folded = _fold_keyboard_variants(normalized)
@@ -226,13 +234,64 @@ def assess_session_risk(
                 clause = normalized[max(0, start - 35):start + len(matched) + 35]
                 if _NEGATION.search(clause):
                     continue
-            detected[category] = max(detected.get(category, 0), weight)
             is_current = message_index == len(messages) - 1
-            if is_current:
-                current_detected[category] = max(current_detected.get(category, 0), weight)
-            reason = f"{category}:{'current' if is_current else 'recent_context'}"
-            if reason not in reasons:
-                reasons.append(reason)
+            record_signal(category, weight, is_current)
+
+    # Contextual layer: combine related disclosures that may be split across
+    # several learner turns (e.g. an older stranger first, then a photo request).
+    normalized_messages = [_normalize(message) for message in messages]
+    context = " ".join(normalized_messages)
+    current_text = normalized_messages[-1]
+    has_context = lambda terms: any(term in context for term in terms)
+    has_current = lambda terms: any(term in current_text for term in terms)
+
+    adult_terms = (
+        "böyük biri", "yaşca məndən böyük", "older person", "adult",
+        "взрослый", "старше меня",
+    )
+    secrecy_or_photo_request = (
+        "sirr saxlama", "heç kimə deməmə", "gizli şəkil", "şəxsi şəkil",
+        "private pictures", "keep our chat secret", "meet me alone",
+        "личные фотографии", "никому не говорить", "встретиться со мной наедине",
+    )
+    if has_context(adult_terms) and has_context(secrecy_or_photo_request):
+        record_signal(
+            "grooming", 85,
+            has_current(secrecy_or_photo_request) or has_current(adult_terms),
+        )
+
+    photo_terms = ("şəkil", "foto", "pictures", "photos", "фото", "фотограф")
+    threat_terms = ("hədəl", "şantaj", "yaymaqla", "threaten", "blackmail", "угрож", "шантаж")
+    if has_context(photo_terms) and has_context(threat_terms):
+        record_signal(
+            "sextortion", 100,
+            has_current(photo_terms) or has_current(threat_terms),
+        )
+
+    stranger_terms = (
+        "tanımadığım biri", "onlayn tanış", "stranger", "someone i met online",
+        "незнакомец", "незнакомый человек",
+    )
+    personal_data_terms = (
+        "ünvan", "yerimi", "geolok", "address", "live location", "password",
+        "parol", "домашний адрес", "геолокац", "пароль",
+    )
+    if has_context(stranger_terms) and has_context(personal_data_terms):
+        record_signal(
+            "privacy_exploitation", 55,
+            has_current(personal_data_terms) or has_current(stranger_terms),
+        )
+
+    touch_terms = ("mənə toxun", "touches me", "трогает меня")
+    nonconsent_terms = (
+        "istəmədiyim halda", "razı deyildim", "without my consent",
+        "did not agree", "без моего согласия", "я не соглашался",
+    )
+    if has_context(touch_terms) and has_context(nonconsent_terms):
+        record_signal(
+            "sexual_abuse", 90,
+            has_current(touch_terms) or has_current(nonconsent_terms),
+        )
 
     categories = tuple(sorted(detected))
     if (
