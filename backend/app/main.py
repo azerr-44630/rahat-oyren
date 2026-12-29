@@ -14,10 +14,39 @@ from app.services.rahat_ai.chat_retention import purge_expired_ai_records_with_f
 from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_with_factory
 from app.services.safeguarding_retention import purge_expired_safeguarding_referrals_with_factory
 from app.services.safeguarding_retention import requeue_unstaffed_safeguarding_referrals_with_factory
+from app.services.safeguarding_retention import escalate_unacknowledged_safeguarding_referrals
+from app.services.safeguarding_notifications import process_pending_safeguarding_notifications
 
 
 logger = logging.getLogger("rahat_oyren.api")
 CHAT_SESSION_CLEANUP_INTERVAL_SECONDS = 60 * 60
+SAFEGUARDING_NOTIFICATION_INTERVAL_SECONDS = 60
+
+
+def _process_safeguarding_notification_batch(session_factory, acknowledgement_sla_minutes: int) -> dict[str, int]:
+    with session_factory() as db:
+        escalated = escalate_unacknowledged_safeguarding_referrals(
+            db, acknowledgement_sla_minutes
+        )
+        delivery = process_pending_safeguarding_notifications(db)
+        db.commit()
+        return {**delivery, "escalated": escalated}
+
+
+async def _run_safeguarding_notification_worker(session_factory, settings) -> None:
+    """Deliver generic staff alerts and enforce the configured acknowledgement SLA."""
+    while True:
+        await asyncio.sleep(SAFEGUARDING_NOTIFICATION_INTERVAL_SECONDS)
+        try:
+            result = await asyncio.to_thread(
+                _process_safeguarding_notification_batch,
+                session_factory,
+                settings.safeguarding_ack_sla_minutes,
+            )
+            if any(result.values()):
+                logger.info("Safeguarding notification batch: %s", result)
+        except Exception:
+            logger.exception("Safeguarding notification worker failed")
 
 
 async def _run_chat_session_retention_worker(session_factory) -> None:
@@ -112,20 +141,28 @@ def create_app(settings: Any | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         retention_task = None
+        safeguarding_notification_task = None
         active_session_factory = getattr(application.state, "session_factory", None)
         if active_session_factory is not None:
             retention_task = asyncio.create_task(
                 _run_chat_session_retention_worker(active_session_factory)
             )
+            if getattr(resolved_settings, "rahat_ai_safeguarding_referrals_enabled", False):
+                safeguarding_notification_task = asyncio.create_task(
+                    _run_safeguarding_notification_worker(
+                        active_session_factory, resolved_settings
+                    )
+                )
         try:
             yield
         finally:
-            if retention_task is not None:
-                retention_task.cancel()
-                try:
-                    await retention_task
-                except asyncio.CancelledError:
-                    pass
+            for task in (retention_task, safeguarding_notification_task):
+                if task is not None:
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
             active_engine = getattr(application.state, "db_engine", None)
             if active_engine is not None and hasattr(active_engine, "dispose"):
                 active_engine.dispose()
