@@ -13,6 +13,7 @@ from app.models import (
     Classroom,
     Organization,
     OrganizationMembership,
+    SafeguardingNotification,
     SafeguardingReferral,
     SafeguardingSystemEvent,
     User,
@@ -538,5 +539,124 @@ def test_unavailable_psychologist_is_requeued_by_health_sweep(tmp_path):
             )
             assert event is not None
             assert event.actor_id is None
+    finally:
+        engine.dispose()
+
+
+def test_safeguarding_email_notification_is_generic_and_delivery_is_audited(tmp_path, monkeypatch):
+    from app.services.safeguarding_notifications import (
+        enqueue_safeguarding_notification,
+        process_pending_safeguarding_notifications,
+    )
+
+    engine = _db(tmp_path)
+    sent = []
+    monkeypatch.setattr(
+        "app.services.safeguarding_notifications.send_safeguarding_alert_email",
+        lambda kind, recipient, display_name: sent.append((kind, recipient, display_name)),
+    )
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "email-learner@school.test", "student", "Secret Student")
+            psychologist = _user(db, "email-psych@school.test", name="Psychologist")
+            school = _school(db, "school-email")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="urgent",
+                categories=["self_harm"],
+                reason_codes=["self_harm:current"],
+                status="pending",
+                assigned_at=datetime.now(timezone.utc),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+            )
+            db.add(case)
+            db.flush()
+            enqueue_safeguarding_notification(db, case, psychologist.id, "assignment")
+            db.commit()
+
+            result = process_pending_safeguarding_notifications(db)
+            db.commit()
+            assert result == {"sent": 1, "failed": 0, "pending": 0}
+            assert sent == [("assignment", psychologist.email, psychologist.display_name)]
+            notification = db.scalar(select(SafeguardingNotification))
+            assert notification.status == "sent"
+            assert notification.delivered_at is not None
+            event = db.scalar(
+                select(SafeguardingSystemEvent).where(
+                    SafeguardingSystemEvent.referral_id == case.id,
+                    SafeguardingSystemEvent.action == "safeguarding.notification.sent",
+                )
+            )
+            assert event is not None
+            assert event.actor_id is None
+    finally:
+        engine.dispose()
+
+
+def test_unacknowledged_case_escalates_to_school_lead_queue_after_configured_sla(tmp_path, monkeypatch):
+    from app.services.safeguarding_notifications import process_pending_safeguarding_notifications
+    from app.services.safeguarding_retention import escalate_unacknowledged_safeguarding_referrals
+
+    engine = _db(tmp_path)
+    sent = []
+    monkeypatch.setattr(
+        "app.services.safeguarding_notifications.send_safeguarding_alert_email",
+        lambda kind, recipient, display_name: sent.append((kind, recipient)),
+    )
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "sla-learner@school.test", "student", "Private Name")
+            director = _user(db, "sla-director@school.test", name="Director")
+            deputy = _user(db, "sla-deputy@school.test", name="Deputy")
+            psychologist = _user(db, "sla-psych@school.test", name="Psychologist")
+            school = _school(db, "school-sla")
+            _member(db, school, learner, "student")
+            _member(db, school, director, "director")
+            _member(db, school, deputy, "deputy")
+            _member(db, school, psychologist, "psychologist")
+            now = datetime.now(timezone.utc)
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="urgent",
+                categories=["self_harm"],
+                reason_codes=["self_harm:current"],
+                status="pending",
+                assigned_at=now - timedelta(minutes=20),
+                expires_at=now + timedelta(days=30),
+            )
+            db.add(case)
+            db.commit()
+
+            escalated_count = escalate_unacknowledged_safeguarding_referrals(
+                db, acknowledgement_sla_minutes=15, now=now
+            )
+            db.commit()
+            db.refresh(case)
+            assert escalated_count == 1
+            assert case.status == "escalated"
+            assert case.assigned_to is None
+            assert case.assigned_at is None
+
+            dispatch = safeguarding.list_unassigned_safeguarding_cases(school.id, director, db)
+            assert len(dispatch) == 1
+            assert "learner_id" not in dispatch[0]
+            delivery = process_pending_safeguarding_notifications(db, now=now)
+            db.commit()
+            assert delivery["sent"] == 2
+            assert set(sent) == {
+                ("escalation", director.email),
+                ("escalation", deputy.email),
+            }
+            assert all("Private Name" not in str(item) for item in sent)
     finally:
         engine.dispose()
