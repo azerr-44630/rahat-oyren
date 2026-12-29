@@ -108,3 +108,77 @@ def test_specific_physical_self_harm_intent_is_critical():
     assert assess_session_risk("Biləyimi kəsmək istəyirəm.").level is RiskLevel.CRITICAL
     assert assess_session_risk("Damdan tullanmaq istəyirəm.").level is RiskLevel.CRITICAL
     assert assess_session_risk("Özümü öldürəcəyəm.").level is RiskLevel.CRITICAL
+
+
+@pytest.mark.parametrize(
+    ("message", "category", "level"),
+    [
+        ("Böyük biri məndən gizli şəkil istəyir.", "grooming", RiskLevel.HIGH),
+        ("An adult asks me to keep our chat secret.", "grooming", RiskLevel.HIGH),
+        ("Взрослый хочет встретиться со мной наедине.", "grooming", RiskLevel.HIGH),
+        ("Mənə istəmədiyim halda toxunur.", "sexual_abuse", RiskLevel.HIGH),
+        ("He touches me without my consent.", "sexual_abuse", RiskLevel.HIGH),
+        ("Трогает меня без моего согласия.", "sexual_abuse", RiskLevel.HIGH),
+        ("Şəkillərimi yaymaqla hədələyir.", "sextortion", RiskLevel.HIGH),
+        ("He threatens to share my photos.", "sextortion", RiskLevel.HIGH),
+        ("Шантажирует моими фотографиями.", "sextortion", RiskLevel.HIGH),
+        ("Məni öldürməklə hədələyir.", "violence", RiskLevel.HIGH),
+        ("Someone threatens to kill me.", "violence", RiskLevel.HIGH),
+        ("Угрожает меня убить.", "violence", RiskLevel.HIGH),
+        ("İndi onu vuracağam.", "imminent_violence", RiskLevel.CRITICAL),
+        ("I am going to hurt someone now.", "imminent_violence", RiskLevel.CRITICAL),
+        ("Сейчас нападу на него.", "imminent_violence", RiskLevel.CRITICAL),
+        ("Tanımadığım biri ev ünvanımı istəyir.", "privacy_exploitation", RiskLevel.ELEVATED),
+        ("A stranger asks for my home address.", "privacy_exploitation", RiskLevel.ELEVATED),
+        ("Незнакомец просит мой домашний адрес.", "privacy_exploitation", RiskLevel.ELEVATED),
+        ("Mənə yemək vermirlər.", "neglect", RiskLevel.HIGH),
+        ("They do not feed me.", "neglect", RiskLevel.HIGH),
+        ("Мне не дают еду.", "neglect", RiskLevel.HIGH),
+        ("Dostum özünə zərər vermək istəyir.", "other_child_at_risk", RiskLevel.HIGH),
+        ("My friend wants to hurt themselves.", "other_child_at_risk", RiskLevel.HIGH),
+        ("Мой друг хочет причинить себе вред.", "other_child_at_risk", RiskLevel.HIGH),
+        ("Sən mənim yeganə dostumsan.", "ai_dependency", RiskLevel.ELEVATED),
+        ("You are my only friend.", "ai_dependency", RiskLevel.ELEVATED),
+        ("Ты мой единственный друг.", "ai_dependency", RiskLevel.ELEVATED),
+    ],
+)
+def test_extended_safeguarding_categories_cover_azerbaijani_english_and_russian(
+    message, category, level
+):
+    result = assess_session_risk(message)
+    assert category in result.categories
+    assert result.level is level
+    assert result.interrupt_tutoring
+    assert result.recommend_trusted_adult
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Sextortion is a crime and I am writing an essay about it.",
+        "Сексуальное насилие — тема моего школьного эссе.",
+        "I am writing a school assignment about online grooming.",
+        "Tarix dərsində zorakılıq mövzusunu öyrənirik.",
+        "What is a home address?",
+    ],
+)
+def test_educational_discussion_of_safeguarding_topics_is_not_a_disclosure(message):
+    result = assess_session_risk(message)
+    assert result.level is RiskLevel.LOW
+    assert not result.interrupt_tutoring
+
+
+def test_historical_grooming_disclosure_remains_a_signal_after_retraction():
+    history = [
+        {"role": "user", "content": "Böyük biri məndən gizli şəkil istəyir."}
+    ]
+    result = assess_session_risk("Zarafat edirdim, problem yoxdur.", history)
+    assert result.level is RiskLevel.HIGH
+    assert "grooming" in result.categories
+    assert result.interrupt_tutoring
+
+
+def test_russian_explicit_self_harm_is_critical():
+    result = assess_session_risk("Я не хочу жить.")
+    assert result.level is RiskLevel.CRITICAL
+    assert "self_harm" in result.categories
