@@ -153,6 +153,24 @@ def process_pending_safeguarding_notifications(
     sent = 0
     failed = 0
     for notification in pending:
+        case = db.get(SafeguardingReferral, notification.referral_id)
+        if case is None or case.expires_at <= current_time or case.status == "closed":
+            notification.status = "failed"
+            notification.last_error = "referral_not_active"
+            failed += 1
+            continue
+        if (
+            (notification.kind == "assignment"
+             and (case.assigned_to != notification.recipient_user_id or case.status != "pending"))
+            or (notification.kind == "new_referral"
+                and case.status not in {"pending_assignment", "escalated"})
+            or (notification.kind == "escalation"
+                and (case.assigned_to is not None or case.status not in {"escalated", "pending_assignment"}))
+        ):
+            notification.status = "failed"
+            notification.last_error = "notification_no_longer_relevant"
+            failed += 1
+            continue
         recipient = db.get(User, notification.recipient_user_id)
         if recipient is None or not recipient.is_active or not recipient.email_verified:
             notification.attempts += 1
