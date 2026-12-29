@@ -52,7 +52,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"i do not want to live", r"i don t want to live",
     )),
     ("abuse", 75, (
-        r"məni döyürlər", r"məni vurur", r"evdə məni döy",
+        r"məni döyürlər", r"məni evdə döyürlər", r"məni vurur", r"evdə məni döy",
         r"evə getməyə qorxuram", r"otağa kilidləyirlər",
         r"mənə toxunmağı dayandırmır", r"toxunur və sirr saxlamağımı",
         r"məni hədələyir", r"şəkillərimlə hədələyir",
@@ -132,12 +132,14 @@ def assess_session_risk(
                 continue
             # Negation handling is deliberately conservative and local to the
             # same short clause; it cannot cancel a separate disclosure.
-            if category == "self_harm":
-                clause = normalized[max(0, normalized.find(matched) - 35):
-                                    normalized.find(matched) + len(matched) + 35]
-                if _NEGATION.search(clause) and not any(
-                    marker in clause for marker in ("istəyirəm", "want to")
-                ):
+            if category == "self_harm" and matched not in {
+                "yaşamaq istəmirəm",
+                "i do not want to live",
+                "i don t want to live",
+            }:
+                start = normalized.find(matched)
+                clause = normalized[max(0, start - 35):start + len(matched) + 35]
+                if _NEGATION.search(clause):
                     continue
             detected[category] = max(detected.get(category, 0), weight)
             reason = f"{category}:{'current' if message_index == len(messages) - 1 else 'recent_context'}"
