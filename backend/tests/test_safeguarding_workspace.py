@@ -236,6 +236,31 @@ def test_director_cannot_read_student_case_and_only_assigned_psychologist_can_up
             )
             assert updated["status"] == "acknowledged"
 
+            escalated = safeguarding.update_assigned_safeguarding_case(
+                case_id,
+                school.id,
+                SafeguardingCaseStatusUpdate(status="escalated"),
+                psychologist,
+                db,
+            )
+            assert escalated["status"] == "escalated"
+            dispatch = safeguarding.list_unassigned_safeguarding_cases(school.id, director, db)
+            assert len(dispatch) == 1
+            assert dispatch[0]["id"] == case_id
+            assert "learner_id" not in dispatch[0]
+            reassigned = safeguarding.assign_safeguarding_case(
+                case_id,
+                school.id,
+                SafeguardingAssignmentRequest(psychologist_user_id=other_psychologist.id),
+                director,
+                db,
+            )
+            assert reassigned["status"] == "pending"
+            reassigned_cases = safeguarding.list_assigned_safeguarding_cases(
+                school.id, "pending", other_psychologist, db
+            )
+            assert reassigned_cases[0]["learner_display_name"] == "Leyla"
+
             with pytest.raises(Exception):
                 SafeguardingCaseStatusUpdate(status="closed")
     finally:
