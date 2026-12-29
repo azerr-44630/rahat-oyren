@@ -226,7 +226,7 @@ def process_pending_safeguarding_notifications(
         else:
             notification.attempts += 1
             notification.status = "sent"
-            notification.delivered_at = current_time
+            notification.sent_at = current_time
             notification.last_error = None
             sent += 1
             db.add(
