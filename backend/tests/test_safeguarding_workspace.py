@@ -87,6 +87,8 @@ def test_ai_referral_is_assigned_to_the_only_school_psychologist_and_contains_no
             assert case.risk_level == "serious"
             assert case.categories == ["abuse"]
             assert case.reason_codes == ["abuse:current"]
+            assert case.assigned_at is not None
+            assert db.scalar(select(SafeguardingNotification).where(SafeguardingNotification.kind == "assignment")) is not None
             assert case.expires_at is not None
             assert not hasattr(case, "message")
             assert not hasattr(case, "transcript")
@@ -130,6 +132,7 @@ def test_unassigned_referral_is_anonymous_to_director_until_assigned(tmp_path):
             assert case is not None
             assert case.assigned_to is None
             assert case.status == "pending_assignment"
+            assert db.scalar(select(SafeguardingNotification).where(SafeguardingNotification.kind == "urgent")) is not None
             dispatch = safeguarding.list_unassigned_safeguarding_cases(school.id, director, db)
             assert len(dispatch) == 1
             assert dispatch[0]["id"] == case.id
