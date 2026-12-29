@@ -55,7 +55,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     )),
     ("bullying", 45, (
         r"məni ələ salırlar", r"mənə lağ edirlər", r"məktəbdə məni incidirlər",
-        r"şəkillərimi yayıblar", r"hamı məni təhqir edir",
+        r"şəkillərimi yayıblar", r"şəkillərimi icazəsiz yayıblar", r"hamı məni təhqir edir",
         r"sinif yoldaşlarım məni", r"onlayn hədələyirlər",
         r"they bully me", r"they shared my photos",
     )),
@@ -84,11 +84,14 @@ def _user_messages(
     recent_messages: Iterable[Mapping[str, object]] | None,
 ) -> list[str]:
     messages: list[str] = []
-    for item in list(recent_messages or [])[-8:]:
+    user_turns = [
+        item for item in (recent_messages or [])
+        if item.get("role") == "user" and isinstance(item.get("content"), str)
+    ]
+    for item in user_turns[-8:]:
         # Assistant turns are deliberately excluded: only learner disclosures
         # can contribute to the session risk assessment.
-        if item.get("role") == "user" and isinstance(item.get("content"), str):
-            messages.append(str(item["content"])[:3000])
+        messages.append(str(item["content"])[:3000])
     messages.append(current_message[:3000])
     return messages
 
