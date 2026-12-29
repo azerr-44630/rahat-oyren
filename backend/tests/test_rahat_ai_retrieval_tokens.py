@@ -18,3 +18,18 @@ def test_azerbaijani_inflected_word_matches_its_base_form():
     base = _tokens("vurma", language="az")
     assert "vurma" in inflected
     assert "vurma" in base
+
+
+def test_azerbaijani_plural_inflection_matches_base_form():
+    inflected = _tokens("kəsrləri", language="az")
+    assert "kəsr" in inflected
+
+
+def test_azerbaijani_plural_genitive_matches_base_form():
+    inflected = _tokens("kitabların", language="az")
+    assert "kitab" in inflected
+
+
+def test_azerbaijani_ablative_inflection_matches_base_form():
+    inflected = _tokens("riyaziyyatdan", language="az")
+    assert "riyaziyyat" in inflected
