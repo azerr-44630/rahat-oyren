@@ -139,3 +139,95 @@ def send_auth_email(kind: str, recipient: str, display_name: str, raw_token: str
         if username:
             server.login(username, password)
         server.send_message(message)
+
+
+def send_safeguarding_alert_email(
+    kind: str,
+    recipient: str,
+    display_name: str,
+) -> None:
+    """Send a privacy-minimized alert; never include a learner's identity or messages."""
+    subjects = {
+        "new_referral": "Rahat Öyrən — yeni təhlükəsizlik müraciəti",
+        "assignment": "Rahat Öyrən — sizə yeni müraciət təyin edilib",
+        "escalation": "Rahat Öyrən — yönləndirmə tələb edən müraciət",
+    }
+    explanations = {
+        "new_referral": (
+            "Məktəbinizin psixoloq iş sahəsində yeni təhlükəsizlik müraciəti yaradılıb. "
+            "Psixoloq otağı bölməsinə daxil olub sizə göstərilən yönləndirmə addımını yoxlayın."
+        ),
+        "assignment": (
+            "Sizə yeni təhlükəsizlik müraciəti təyin edilib. "
+            "Rahat Öyrən-də Psixoloq otağı bölməsinə daxil olub müraciəti qəbul edin."
+        ),
+        "escalation": (
+            "Məktəbinizin anonim yönləndirmə növbəsində əlavə müdaxilə tələb edən müraciət var. "
+            "Rahat Öyrən-də Psixoloq otağı bölməsinə daxil olub növbəni yoxlayın."
+        ),
+    }
+    if kind not in subjects:
+        raise ValueError("Naməlum safeguarding bildiriş növü")
+
+    provider = (os.getenv("EMAIL_PROVIDER") or "smtp").strip().lower()
+    if provider not in {"smtp", "resend"}:
+        raise ValueError("EMAIL_PROVIDER yalnız 'smtp' və ya 'resend' ola bilər")
+    if provider == "resend":
+        from_email = (
+            os.getenv("EMAIL_FROM_ADDRESS") or os.getenv("RESEND_FROM_EMAIL") or ""
+        ).strip()
+    else:
+        from_email = (
+            os.getenv("EMAIL_FROM_ADDRESS") or os.getenv("SMTP_FROM_EMAIL") or ""
+        ).strip()
+    frontend_url = (os.getenv("FRONTEND_BASE_URL") or "").strip().rstrip("/")
+    if not from_email or not frontend_url:
+        raise RuntimeError("Safeguarding bildirişi üçün göndərən ünvanı və FRONTEND_BASE_URL tələb olunur")
+
+    safe_name = escape(display_name or "Hörmətli əməkdaş")
+    explanation = explanations[kind]
+    text_body = (
+        f"Salam, {display_name or 'Hörmətli əməkdaş'}. {explanation}\n\n"
+        "Uşağın məxfiliyini qorumaq üçün bu e-poçtda şagirdin adı, mesajı, "
+        "risk təfərrüatları və müraciət identifikatoru göstərilmir.\n\n"
+        f"{frontend_url}\n\n"
+        "Əgər bu bildiriş sizin vəzifənizə aid deyilsə, məktəb rəhbərliyi ilə əlaqə saxlayın."
+    )
+    html_body = (
+        f"<p>Salam, {safe_name}.</p><p>{escape(explanation)}</p>"
+        "<p>Uşağın məxfiliyini qorumaq üçün bu e-poçtda şagirdin adı, mesajı, "
+        "risk təfərrüatları və müraciət identifikatoru göstərilmir.</p>"
+        f'<p><a href="{escape(frontend_url, quote=True)}">Rahat Öyrən-i aç</a></p>'
+        "<p>Əgər bu bildiriş sizin vəzifənizə aid deyilsə, məktəb rəhbərliyi ilə əlaqə saxlayın.</p>"
+    )
+
+    if provider == "resend":
+        api_key = (os.getenv("RESEND_API_KEY") or "").strip()
+        if not api_key:
+            raise RuntimeError("RESEND_API_KEY konfiqurasiya edilməyib")
+        _send_with_resend(
+            api_key, from_email, recipient, subjects[kind], text_body, html_body
+        )
+        return
+
+    smtp_host = (os.getenv("SMTP_HOST") or "").strip()
+    if not smtp_host:
+        raise RuntimeError("SMTP_HOST konfiqurasiya edilməyib")
+    message = EmailMessage()
+    message["Subject"] = subjects[kind]
+    message["From"] = from_email
+    message["To"] = recipient
+    message.set_content(text_body)
+    message.add_alternative(html_body, subtype="html")
+    port = int(os.getenv("SMTP_PORT", "587"))
+    username = (os.getenv("SMTP_USERNAME") or "").strip()
+    password = os.getenv("SMTP_PASSWORD") or ""
+    use_starttls = (os.getenv("SMTP_STARTTLS") or "true").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    with smtplib.SMTP(smtp_host, port, timeout=15) as server:
+        if use_starttls:
+            server.starttls(context=ssl.create_default_context())
+        if username:
+            server.login(username, password)
+        server.send_message(message)
