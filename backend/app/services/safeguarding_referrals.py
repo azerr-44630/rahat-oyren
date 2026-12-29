@@ -111,6 +111,7 @@ def create_or_update_ai_safeguarding_referral(
         .with_for_update()
     )
     previous_assignee = case.assigned_to if case is not None else None
+    previous_level = case.risk_level if case is not None else None
 
     if case is not None:
         if _LEVEL_RANK[level] > _LEVEL_RANK[case.risk_level]:
@@ -164,6 +165,7 @@ def create_or_update_ai_safeguarding_referral(
             if case is None:
                 raise
             previous_assignee = case.assigned_to
+            previous_level = case.risk_level
             if _LEVEL_RANK[level] > _LEVEL_RANK[case.risk_level]:
                 case.risk_level = level
             case.categories = sorted(set(case.categories or []).union(categories))
@@ -202,12 +204,17 @@ def create_or_update_ai_safeguarding_referral(
     if action == "safeguarding.referral.create":
         if case.assigned_to is not None:
             enqueue_safeguarding_notification(db, case, case.assigned_to, "assignment")
-        else:
+        if case.risk_level == "urgent":
+            enqueue_school_lead_notifications(db, case, "urgent")
+        elif case.assigned_to is None:
             enqueue_school_lead_notifications(db, case, "new_referral")
-    elif case.assigned_to is not None and case.assigned_to != previous_assignee:
-        enqueue_safeguarding_notification(db, case, case.assigned_to, "assignment")
-    elif previous_assignee is not None and case.assigned_to is None:
-        enqueue_school_lead_notifications(db, case, "escalation")
+    else:
+        if case.risk_level == "urgent" and previous_level != "urgent":
+            enqueue_school_lead_notifications(db, case, "urgent")
+        if case.assigned_to is not None and case.assigned_to != previous_assignee:
+            enqueue_safeguarding_notification(db, case, case.assigned_to, "assignment")
+        elif previous_assignee is not None and case.assigned_to is None:
+            enqueue_school_lead_notifications(db, case, "escalation")
     db.commit()
     db.refresh(case)
     return case
