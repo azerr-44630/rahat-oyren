@@ -9,6 +9,10 @@ from sqlalchemy.orm import Session
 from app.audit import record_audit_log
 from app.deps import get_current_user, get_db, require_org_role
 from app.models import Organization, OrganizationMembership, SafeguardingReferral, User
+from app.services.safeguarding_notifications import (
+    enqueue_safeguarding_notification,
+    enqueue_school_lead_notifications,
+)
 from app.schemas import (
     SafeguardingAssignmentRequest,
     SafeguardingCaseStatusUpdate,
@@ -32,9 +36,9 @@ def _require_dispatcher(organization_id: uuid.UUID, user: User, db: Session) -> 
     # Directors can route an anonymous referral, but cannot see the learner identity.
     if user.role != "teacher":
         raise HTTPException(status_code=403, detail="Yönləndirmə səlahiyyəti yoxdur")
-    roles = require_org_role(organization_id, ("director",), user, db)
-    if "director" not in roles:
-        raise HTTPException(status_code=403, detail="Yönləndirmə səlahiyyəti yalnız məktəb direktorundadır")
+    roles = require_org_role(organization_id, ("director", "deputy"), user, db)
+    if not roles.intersection({"director", "deputy"}):
+        raise HTTPException(status_code=403, detail="Yönləndirmə səlahiyyəti yoxdur")
 
 
 def _dispatch_read(case: SafeguardingReferral) -> dict:
@@ -175,6 +179,9 @@ def assign_safeguarding_case(
         raise HTTPException(status_code=404, detail="Yönləndiriləcək müraciət tapılmadı")
     case.assigned_to = payload.psychologist_user_id
     case.status = "pending"
+    case.assigned_at = datetime.now(timezone.utc)
+    case.acknowledged_at = None
+    enqueue_safeguarding_notification(db, case, payload.psychologist_user_id, "assignment")
     record_audit_log(
         db,
         actor_id=current_user.id,
@@ -225,6 +232,8 @@ def update_assigned_safeguarding_case(
     case.status = payload.status
     if payload.status == "escalated":
         case.assigned_to = None
+        case.assigned_at = None
+        enqueue_school_lead_notifications(db, case, "escalation")
     if payload.status == "acknowledged":
         case.acknowledged_at = now
     if payload.status == "closed":
