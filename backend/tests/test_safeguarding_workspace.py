@@ -888,6 +888,7 @@ def test_psychologist_membership_does_not_grant_general_school_or_class_student_
     from fastapi import HTTPException
 
     from app.deps import get_class_for_user, get_active_org_roles
+    from app.routers.classes import list_classes
 
     engine = _db(tmp_path)
     try:
@@ -916,6 +917,7 @@ def test_psychologist_membership_does_not_grant_general_school_or_class_student_
             db.flush()
 
             assert get_active_org_roles(psychologist.id, school.id, db) == {"psychologist"}
+            assert list_classes(psychologist, db) == []
             with pytest.raises(HTTPException) as exc:
                 get_class_for_user(classroom.id, psychologist, db)
             assert exc.value.status_code == 403
