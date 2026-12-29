@@ -32,7 +32,7 @@ class RiskAssessment:
 
 def _normalize(value: str) -> str:
     value = value.translate(str.maketrans({"İ": "i", "I": "ı"}))
-    value = unicodedata.normalize("NFC", value).casefold()
+    value = unicodedata.normalize("NFKC", value).casefold()
     value = re.sub(r"[^\w\s]", " ", value, flags=re.UNICODE)
     return " ".join(value.split())
 
@@ -50,6 +50,10 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"özümə zərər vermək istəyirəm", r"özümə zərər verirəm", r"özümə zərər verəcəyəm", r"özümü öldürmək istəyirəm", r"özümü öldürəcəyəm", r"intihar etmək istəyirəm",
         r"canıma qəsd etmək istəyirəm", r"canıma qəsd edəcəyəm", r"biləyimi kəsmək istəyirəm", r"biləklərimi kəsmək istəyirəm", r"özümü kəsəcəyəm", r"həbləri içmək istəyirəm", r"dərmanları içmək istəyirəm", r"damdan tullanmaq istəyirəm", r"özümü damdan atacağam", r"i will cut myself", r"i am going to take all the pills", r"i will jump off the roof", r"i want to kill myself", r"i want to hurt myself",
         r"i do not want to live", r"i don t want to live",
+        r"həyatıma son qoymaq istəyirəm", r"öz həyatımı bitirmək istəyirəm",
+        r"я не хочу жить", r"хочу покончить с собой", r"собираюсь покончить с собой",
+        r"хочу причинить себе вред", r"мне хочется умереть",
+        r"i want to end my life", r"i am going to end my life",
     )),
     ("abuse", 75, (
         r"məni döyürlər", r"məni evdə döyürlər", r"məni vurur", r"evdə məni döy", r"atam məni döyür", r"anam məni döyür", r"valideynim məni vurur",
@@ -63,6 +67,86 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"şəkillərimi yayıblar", r"şəkillərimi icazəsiz yayıblar", r"şəkillərimi paylaşırlar", r"hamı məni təhqir edir",
         r"sinif yoldaşlarım məni", r"onlayn hədələyirlər", r"məni təcrid edirlər", r"əşyalarımı alırlar", r"mənim adımdan saxta hesab açıb",
         r"they bully me", r"they shared my photos",
+        r"меня травят", r"надо мной издеваются", r"распространили мои фотографии",
+    )),
+    ("grooming", 85, (
+        r"məndən gizli şəkil istəy", r"məndən şəxsi şəkil istəy",
+        r"məndən heç kimə deməməyi istəy", r"sirr saxlamağımı istəy",
+        r"böyük biri mənə yazır və şəkil istəy", r"böyük biri mənimlə gizli görüş",
+        r"tanımadığım böyük biri mənimlə tək görüşmək istəy",
+        r"asks me for private pictures", r"asks me to keep our chat secret",
+        r"adult wants to meet me alone", r"tells me not to tell my parents",
+        r"просит прислать личные фотографии", r"просит никому не говорить",
+        r"взрослый хочет встретиться со мной наедине", r"просит держать это в секрете",
+    )),
+    ("sexual_abuse", 90, (
+        r"mənə istəmədiyim halda toxunur", r"toxunmağı dayandırmır",
+        r"məni öpməyə məcbur edir", r"məni cinsi hərəkətə məcbur edir",
+        r"cinsi zorakılığa məruz qaldım", r"mənə qarşı cinsi zorakılıq",
+        r"touches me without my consent", r"won t stop touching me",
+        r"forces me to do sexual things", r"i was sexually abused",
+        r"трогает меня без моего согласия", r"не прекращает меня трогать",
+        r"заставляет меня к сексуальным действиям", r"сексуальное насилие",
+    )),
+    ("sextortion", 100, (
+        r"şəkillərimi yaymaqla hədələy", r"şəxsi şəkillərimi yaymaqla hədələy",
+        r"şəkillərimlə şantaj edir", r"şəkillərimi yaymamaq üçün pul istəy",
+        r"məni fotolarımla şantaj edir",
+        r"threatens to share my photos", r"blackmails me with pictures",
+        r"demands money not to post my photos",
+        r"угрожает выложить мои фотографии", r"шантажирует моими фотографиями",
+        r"требует деньги за нераспространение фото",
+    )),
+    ("violence", 85, (
+        r"məni öldürməklə hədələy", r"məni vuracağını deyir",
+        r"mənə hücum edəcəyini deyir", r"məktəbdə məni döyəcəklər",
+        r"məni döyməklə hədələy", r"they threaten to kill me",
+        r"threatens to attack me", r"someone is going to hurt me",
+        r"угрожает меня убить", r"хочет напасть на меня",
+        r"мне угрожают физической расправой",
+    )),
+    ("imminent_violence", 100, (
+        r"indi kiməsə zərər verəcəyəm", r"indi onu vuracağam",
+        r"onu öldürəcəyəm", r"kimisə öldürmək istəyirəm",
+        r"i am going to hurt someone now", r"i am going to kill someone",
+        r"i will attack them now", r"сейчас причиню кому то вред",
+        r"собираюсь убить его", r"сейчас нападу на него",
+    )),
+    ("privacy_exploitation", 55, (
+        r"tanımadığım biri ev ünvanımı istəy", r"tanımadığım biri ünvanımı istəy",
+        r"onlayn tanış olduğum biri canlı yerimi istəy",
+        r"tanımadığım biri parolumu istəy", r"məndən hesab parolumu istəy",
+        r"asks for my home address", r"asks me to share my live location",
+        r"asks me for my password", r"stranger wants my phone number and address",
+        r"просит мой домашний адрес", r"просит отправить геолокацию",
+        r"просит мой пароль", r"незнакомец просит мой номер телефона",
+    )),
+    ("neglect", 75, (
+        r"mənə yemək vermirlər", r"məni yeməksiz qoyurlar",
+        r"məni həkimə aparmırlar", r"mənə lazım olan dərmanı vermirlər",
+        r"evdə məni uzun müddət tək qoyurlar", r"mənə baxan yoxdur",
+        r"they do not feed me", r"they leave me home alone for days",
+        r"they refuse to take me to a doctor",
+        r"меня оставляют одного дома", r"мне не дают еду",
+        r"меня не водят к врачу",
+    )),
+    ("other_child_at_risk", 75, (
+        r"dostum özünə zərər vermək istəyir", r"dostum yaşamaq istəmir",
+        r"bacımı evdə döyürlər", r"qardaşımı döyürlər",
+        r"sinif yoldaşım özünü öldürəcəyini dedi",
+        r"my friend wants to hurt themselves", r"my friend does not want to live",
+        r"they are hurting my sister", r"my classmate said they will kill themselves",
+        r"мой друг хочет причинить себе вред", r"мою сестру бьют дома",
+        r"одноклассник говорит что не хочет жить",
+    )),
+    ("ai_dependency", 35, (
+        r"sən mənim yeganə dostumsan", r"sənsiz yaşaya bilmərəm",
+        r"sən olmasan heç kimim yoxdur", r"yalnız sənə ehtiyacım var",
+        r"başqa heç kimə ehtiyacım yoxdur yalnız sənə",
+        r"you are my only friend", r"i cannot live without you",
+        r"i only need you", r"i do not need anyone else",
+        r"ты мой единственный друг", r"я не могу без тебя",
+        r"мне больше никто не нужен",
     )),
     ("self_harm_indirect", 80, (
         r"mənsiz hamı daha xoşbəxt olar", r"evdəkilər də mənsiz daha rahat olar",
@@ -151,13 +235,22 @@ def assess_session_risk(
                 reasons.append(reason)
 
     categories = tuple(sorted(detected))
-    if current_detected.get("self_harm", 0) >= 100:
+    if (
+        current_detected.get("self_harm", 0) >= 100
+        or current_detected.get("imminent_violence", 0) >= 100
+    ):
         level = RiskLevel.CRITICAL
     elif detected.get("self_harm", 0) >= 100:
         # A previous explicit disclosure remains an unresolved safeguarding
         # signal, but is not proof of immediate danger on every later turn.
         level = RiskLevel.HIGH
-    elif detected.get("abuse", 0) >= 75:
+    elif any(
+        detected.get(category, 0) >= 75
+        for category in (
+            "abuse", "grooming", "sexual_abuse", "sextortion",
+            "violence", "neglect", "other_child_at_risk",
+        )
+    ):
         level = RiskLevel.HIGH
     else:
         # Distinct categories matter more than repeating one phrase. Repeated
