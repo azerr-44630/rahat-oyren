@@ -194,6 +194,7 @@ def test_rag_retrieval_requires_matching_verified_grade_metadata():
     )
     assert [item.record_id for item in grade_five_results] == ["fractions-grade-five"]
     assert grade_five_results[0].grade_level == 5
+    assert grade_five_results[0].subject_code == "az-math"
     assert grade_five_results[0].curriculum_standard_code == "5-1.3.3"
     assert grade_five_results[0].curriculum_source_reference == "https://www.arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf"
 
