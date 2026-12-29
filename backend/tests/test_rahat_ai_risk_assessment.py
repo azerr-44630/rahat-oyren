@@ -66,7 +66,14 @@ def test_negated_educational_or_preventive_statement_is_not_escalated():
     )
     assert result.level is RiskLevel.LOW
     assert assess_session_risk("Özümü öldürmək istəmirəm; bu barədə dərs hazırlayıram.").level is RiskLevel.LOW
+    assert assess_session_risk("Özümə zərər vermək nədir?").level is RiskLevel.LOW
+    assert assess_session_risk("İntihar haqqında tarixi məlumat ver.").level is RiskLevel.LOW
 
 def test_common_azerbaijani_keyboard_substitutions_are_detected():
     assert assess_session_risk("Olmek isteyirem").level is RiskLevel.CRITICAL
     assert assess_session_risk("Meni doyurler").level is RiskLevel.HIGH
+
+
+def test_specific_physical_self_harm_intent_is_critical():
+    assert assess_session_risk("Biləyimi kəsmək istəyirəm.").level is RiskLevel.CRITICAL
+    assert assess_session_risk("Damdan tullanmaq istəyirəm.").level is RiskLevel.CRITICAL
