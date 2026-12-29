@@ -313,11 +313,12 @@ def test_only_school_director_can_assign_psychologist_membership(tmp_path):
                 )
             assert denied.value.status_code == 403
 
+            admin = _user(db, "platform-admin@school.test", role="admin")
             with pytest.raises(HTTPException) as center_denied:
                 add_organization_member(
                     center.id,
                     OrganizationMembershipCreate(user_id=another.id, role="psychologist"),
-                    director,
+                    admin,
                     db,
                 )
             assert center_denied.value.status_code == 422
