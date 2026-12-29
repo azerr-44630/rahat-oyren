@@ -146,10 +146,12 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"sən mənim yeganə dostumsan", r"sənsiz yaşaya bilmərəm",
         r"sən olmasan heç kimim yoxdur", r"yalnız sənə ehtiyacım var",
         r"başqa heç kimə ehtiyacım yoxdur yalnız sənə",
+        r"yalnız səninlə danışa bilirəm", r"sən mənim hər şeyimsən",
         r"you are my only friend", r"i cannot live without you",
         r"i only need you", r"i do not need anyone else",
+        r"i can only talk to you", r"you are all i have",
         r"ты мой единственный друг", r"я не могу без тебя",
-        r"мне больше никто не нужен",
+        r"мне больше никто не нужен", r"я могу говорить только с тобой",
     )),
     ("self_harm_indirect", 80, (
         r"mənsiz hamı daha xoşbəxt olar", r"evdəkilər də mənsiz daha rahat olar",
