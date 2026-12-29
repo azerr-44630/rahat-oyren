@@ -52,18 +52,19 @@ from app.services.rahat_ai.openai_service import (
 )
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
-from app.services.rahat_ai.policy import PolicyAction, evaluate_request
+from app.services.rahat_ai.policy import PolicyAction, PolicyDecision, evaluate_request
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
 from app.services.rahat_ai.review_integrity import (
     contains_contact_info,
     content_hmac,
     serialize_context_messages,
 )
-from app.services.rahat_ai.risk_assessment import assess_session_risk
+from app.services.rahat_ai.risk_assessment import RiskAssessment, RiskLevel, assess_session_risk
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
 from app.services.rahat_ai.storage import domain_to_memory_record, memory_record_to_domain
+from app.services.safeguarding_referrals import create_or_update_ai_safeguarding_referral
 
 logger = logging.getLogger("rahat_oyren.rahat_ai")
 router = APIRouter(prefix="/api/v1/ai", tags=["rahat-ai"])
@@ -75,6 +76,24 @@ def _require_student(user: User) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Rahat AI şagird hesabı üçün aktivdir",
         )
+
+
+def _risk_for_safeguarding_referral(
+    risk: RiskAssessment, policy: PolicyDecision
+) -> RiskAssessment:
+    """Preserve explicit current-turn self-harm policy signals in the referral."""
+    if (
+        policy.action is PolicyAction.ESCALATE
+        and policy.reason_code == "self_harm_immediate_risk"
+    ):
+        return RiskAssessment(
+            level=RiskLevel.CRITICAL,
+            categories=tuple(sorted(set(risk.categories) | {"self_harm"})),
+            reason_codes=tuple(sorted(set(risk.reason_codes) | {policy.reason_code})),
+            interrupt_tutoring=True,
+            recommend_trusted_adult=True,
+        )
+    return risk
 
 
 def _require_school_teacher_review_staff(
@@ -517,6 +536,23 @@ def chat_with_rahat_ai(
     # context. This is a safeguarding signal, not a clinical assessment.
     policy = evaluate_request(payload.message)
     risk = assess_session_risk(payload.message, trusted_recent_messages)
+    referral_risk = _risk_for_safeguarding_referral(risk, policy)
+    if referral_risk.interrupt_tutoring and getattr(settings, "rahat_ai_safeguarding_referrals_enabled", False):
+        retention_days = getattr(settings, "safeguarding_case_retention_days", None)
+        if retention_days is not None:
+            try:
+                create_or_update_ai_safeguarding_referral(
+                    db,
+                    current_user,
+                    referral_risk,
+                    class_id=payload.class_id,
+                    retention_days=retention_days,
+                )
+            except Exception:
+                # The supportive crisis response must remain available even if
+                # persistence fails. Never claim that a human was notified.
+                db.rollback()
+                logger.exception("Safeguarding referral persistence failed")
     if policy.action is PolicyAction.ESCALATE or risk.interrupt_tutoring:
         return RahatAIChatResponse(
             answer=(

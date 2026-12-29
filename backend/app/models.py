@@ -114,7 +114,7 @@ class OrganizationMembership(Base):
     __tablename__ = "organization_memberships"
     __table_args__ = (
         CheckConstraint(
-            "role IN ('director', 'deputy', 'teacher', 'student')",
+            "role IN ('director', 'deputy', 'teacher', 'psychologist', 'student')",
             name="ck_organization_memberships_role",
         ),
         CheckConstraint(
@@ -820,6 +820,162 @@ class RahatAIReviewCase(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SafeguardingReferral(Base):
+    """Minimal AI-triggered safeguarding referral; never stores chat transcripts."""
+
+    __tablename__ = "safeguarding_referrals"
+    __table_args__ = (
+        CheckConstraint(
+            "source IN ('ai_signal')",
+            name="ck_safeguarding_referrals_source",
+        ),
+        CheckConstraint(
+            "risk_level IN ('support', 'serious', 'urgent')",
+            name="ck_safeguarding_referrals_risk_level",
+        ),
+        CheckConstraint(
+            "status IN ('pending_assignment', 'pending', 'acknowledged', 'in_progress', 'closed', 'escalated')",
+            name="ck_safeguarding_referrals_status",
+        ),
+        CheckConstraint(
+            "resolution_code IS NULL OR resolution_code IN ('support_provided', 'referred_to_service', 'no_contact', 'duplicate', 'false_positive', 'other')",
+            name="ck_safeguarding_referrals_resolution",
+        ),
+        Index(
+            "ix_safeguarding_referrals_org_assignee_status",
+            "organization_id",
+            "assigned_to",
+            "status",
+            "created_at",
+        ),
+        Index(
+            "uq_safeguarding_referrals_open_learner_org",
+            "organization_id",
+            "learner_id",
+            unique=True,
+            postgresql_where=text("status IN ('pending_assignment', 'pending', 'acknowledged', 'in_progress', 'escalated')"),
+            sqlite_where=text("status IN ('pending_assignment', 'pending', 'acknowledged', 'in_progress', 'escalated')"),
+        ),
+        Index("ix_safeguarding_referrals_expires", "expires_at"),
+        Index("ix_safeguarding_referrals_sla", "status", "assigned_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    assigned_to: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    source: Mapped[str] = mapped_column(
+        String(24), default="ai_signal", server_default="ai_signal", nullable=False
+    )
+    risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
+    categories: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    reason_codes: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), default="pending_assignment", server_default="pending_assignment", nullable=False
+    )
+    resolution_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SafeguardingSystemEvent(Base):
+    """System-generated safeguarding audit event without learner actor identifiers."""
+
+    __tablename__ = "safeguarding_system_events"
+    __table_args__ = (
+        CheckConstraint(
+            "actor_kind IN ('system', 'psychologist', 'director')",
+            name="ck_safeguarding_system_events_actor_kind",
+        ),
+        Index("ix_safeguarding_system_events_org_created", "organization_id", "created_at"),
+        Index("ix_safeguarding_system_events_referral", "referral_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    referral_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("safeguarding_referrals.id", ondelete="CASCADE"), nullable=False
+    )
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_kind: Mapped[str] = mapped_column(
+        String(16), default="system", server_default="system", nullable=False
+    )
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SafeguardingNotification(Base):
+    """Generic, non-identifying email notification for a safeguarding referral."""
+
+    __tablename__ = "safeguarding_notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('new_referral', 'assignment', 'escalation', 'urgent')",
+            name="ck_safeguarding_notifications_kind",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'sent', 'failed')",
+            name="ck_safeguarding_notifications_status",
+        ),
+        CheckConstraint("attempts >= 0", name="ck_safeguarding_notifications_attempts"),
+        UniqueConstraint(
+            "referral_id",
+            "recipient_user_id",
+            "kind",
+            name="uq_safeguarding_notifications_referral_recipient_kind",
+        ),
+        Index("ix_safeguarding_notifications_due", "status", "next_attempt_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    referral_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("safeguarding_referrals.id", ondelete="CASCADE"), nullable=False
+    )
+    recipient_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), default="pending", server_default="pending", nullable=False
+    )
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_error: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AuthRateLimitBucket(Base):

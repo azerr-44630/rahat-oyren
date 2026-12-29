@@ -19,8 +19,9 @@ from app.deps import (
     require_org_role,
 )
 from app.email_service import send_auth_email
-from app.models import AuthToken, AuditLog, Organization, OrganizationMembership, User
+from app.models import AuthToken, AuditLog, Organization, OrganizationMembership, SafeguardingReferral, User
 from app.rate_limit import consume_rate_limit
+from app.services.safeguarding_notifications import enqueue_school_lead_notifications
 from app.schemas import (
     AuditLogRead,
     OrganizationCreate,
@@ -91,7 +92,7 @@ def list_organizations(
             or_(
                 and_(
                     User.role == "teacher",
-                    OrganizationMembership.role.in_(("director", "deputy", "teacher")),
+                    OrganizationMembership.role.in_(("director", "deputy", "teacher", "psychologist")),
                 ),
                 and_(
                     User.role == "student",
@@ -362,6 +363,19 @@ def add_organization_member(
         organization_id, ("director", "deputy"), current_user, db
     )
 
+    if payload.role == "psychologist":
+        organization = get_active_organization(organization_id, db)
+        if organization.organization_type != "school":
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Psixoloq rolu yalnız məktəb təşkilatında verilə bilər",
+            )
+        if current_user.role != "admin" and "director" not in caller_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Psixoloq rolunu yalnız məktəb direktoru təyin edə bilər",
+            )
+
     if current_user.role != "admin":
         if payload.role == "director":
             raise HTTPException(
@@ -386,6 +400,12 @@ def add_organization_member(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="İstifadəçi tapılmadı və ya aktiv deyil",
+        )
+
+    if payload.role == "psychologist" and not target_user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Psixoloq təyin edilməzdən əvvəl müəllim hesabının e-poçtu təsdiqlənməlidir",
         )
 
     expected_account_role = "student" if payload.role == "student" else "teacher"
@@ -477,6 +497,37 @@ def end_organization_member(
     membership.is_active = False
     membership.ended_at = datetime.now(timezone.utc)
     db.add(membership)
+    if membership.role == "psychologist":
+        open_cases = list(db.scalars(
+            select(SafeguardingReferral)
+            .where(
+                SafeguardingReferral.organization_id == organization_id,
+                SafeguardingReferral.assigned_to == membership.user_id,
+                SafeguardingReferral.status.in_((
+                    "pending", "acknowledged", "in_progress", "escalated"
+                )),
+            )
+            .with_for_update()
+        ).all())
+        for case in open_cases:
+            previous_status = case.status
+            case.assigned_to = None
+            case.assigned_at = None
+            case.acknowledged_at = None
+            case.status = "pending_assignment"
+            enqueue_school_lead_notifications(db, case, "escalation")
+            record_audit_log(
+                db,
+                actor_id=current_user.id,
+                action="safeguarding.referral.unassign",
+                target_type="safeguarding_referral",
+                target_id=case.id,
+                organization_id=organization_id,
+                details={
+                    "reason": "psychologist_membership_ended",
+                    "previous_status": previous_status,
+                },
+            )
     record_audit_log(
         db,
         actor_id=current_user.id,

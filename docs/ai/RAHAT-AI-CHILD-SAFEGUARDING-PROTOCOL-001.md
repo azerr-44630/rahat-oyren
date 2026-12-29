@@ -161,7 +161,7 @@ Xam mesaj, tam dialoq, ünvan, telefon, FİN, şəkil və səs yalnız ayrıca �
 
 ### 8.3. Audit və insident
 
-- Risk siqnalının yaradılması, cavabın bloklanması, eskalasiya cəhdi, çatdırılma, qəbul, insan qərarı və bağlanma qeydə alınır.
+- Risk siqnalının yaradılması, cavabın bloklanması, eskalasiya cəhdi, e-poçt provayderinin qəbul cavabı, qəbul, insan qərarı və bağlanma qeydə alınır.
 - Loglarda sirr, xam dialoq və lazımsız identifikator saxlanmır.
 - Model, qayda dəsti, moderasiya provayderi və risk konfiqurasiyası versiyalaşdırılır.
 - Yanlış pozitiv, yanlış neqativ, cavab gecikməsi, çatdırılmayan bildiriş və AI-nin təhlükəli cavabı ayrıca insident kimi araşdırılır.
@@ -178,18 +178,44 @@ PR #122-də (draft) artıq aşağıdakılar var:
 
 Bunlar faydalı ilkin qatdır, lakin bu protokolun tamamlanması demək deyil. Hazırkı PR #122 koduna baxışda aşağıdakı boşluqlar müəyyən edildi:
 
-1. Risk aşkarlanması insan safeguarding növbəsinə bildiriş göndərmir; qəbul təsdiqi və hadisə idarəetmə axını yoxdur.
-2. Risk siqnalı üçün ayrıca davamlı hadisə/status modeli və sessiyalararası təhlükəsiz trend mexanizmi yoxdur.
+1. PR #125-də AI risk siqnalı üçün ayrıca referral növbəsi və ümumi e-poçt bildirişi əlavə edilib; funksiya default söndürülüb, e-poçt provayderinin qəbul cavabı inbox-a çatdırılma və ya insanın oxuması demək deyil.
+2. PR #125-də ayrıca referral/status modeli var; sessiyalararası risk trend mexanizmi hələ yoxdur.
 3. Sessiya saxlanması opt-in əsaslıdır; sessiya yoxdursa, API payload-dakı keçmiş mesajlar brauzerdən gəlir və uzunmüddətli etibarlı risk tarixçəsi sayıla bilməz.
-4. Risk cavabına 116111 və 112 istiqamətləndirməsi əlavə edilib; lakin S1/S2/S3 üçün ayrıca cavab şablonları və hadisə üzrə insan eskalasiyası hələ qurulmayıb.
+4. Risk cavabına 116111 və 112 istiqamətləndirməsi əlavə edilib; PR #125-də referral və insan eskalasiya növbəsi var, lakin S1/S2/S3 üzrə ayrıca cavab şablonları və tam sınaqdan keçmiş insan müdaxiləsi hələ yoxdur.
 5. Zorakılıq ehtimalında «valideyn» təhlükəsiz seçim kimi avtomatik təqdim edilməməlidir.
-6. S1/S2/S3 səviyyələri üzrə fərqli cavab şablonları, insan baxışı statusu və bildirişin qəbul təsdiqi tam qurulmayıb; hazırda qeyri-aşağı risklər üçün eyni əsas cavab istifadə olunur.
-7. Grooming, seksual istismar, sextortion, şantaj, laqeydlik və başqa uşağın riskdə olması kimi kateqoriyalar üzrə aşkarlama əhatəsi natamamdır.
+6. Təyin edilmiş psixoloq üçün konfiqurasiya olunan qəbul SLA-sı var; rəhbərlik növbəsi üçün ikinci SLA, insanın faktiki oxuduğunu təsdiqləyən mexanizm və S1/S2/S3 üzrə fərqli cavab şablonları yoxdur.
+7. Grooming, seksual istismar, sextortion, şantaj, laqeydlik, məxfilik istismarı, AI-a emosional asılılıq və başqa uşağın riskdə olması üzrə aşkarlama əhatəsi natamamdır; hazırkı detektor yalnız məhdud nümunələrə əsaslanır və rus dili üzrə risk nümunələri hələ əlavə edilməyib.
 8. Azərbaycan dili üçün dialekt, şəkilçi, kod dəyişmə (AZ/RU/EN), məcaz, kinayə, səhv yazılış və kontekst testləri genişləndirilməlidir.
-9. Platforma üzrə təyin edilmiş məsul şəxs, əvəzedici, SLA, növbətçilik və real bildiriş inteqrasiyası təsdiqlənməyib.
+9. PR #125-də məktəbin konfiqurasiya etdiyi psixoloq qəbul SLA-sı və direktor/müavin fallback növbəsi var; lakin platforma üzrə təyin edilmiş safeguarding lead, onun əvəzedicisi və rəhbərlik növbəsi üçün ikinci SLA hələ təsdiqlənməyib.
 10. Uşaq hüquqları təsir qiymətləndirməsi (Child Rights Impact Assessment), DPIA/məlumatların qorunması təsir qiymətləndirməsi, hüquqi rəy və provayder məlumat ötürmə əsasları tamamlanmalıdır.
 
 **Nəticə:** PR #122-dəki risk detektorunu hazır uşaq müdafiə sistemi kimi təqdim etmək olmaz. Bu sənədin əməliyyat hissələri tətbiq olunana və real insan müdaxiləsi sınaqdan keçirilənə qədər Rahat AI real uşaq pilotuna hazır sayılmamalıdır.
+
+## 9.1. Məktəb psixoloqu iş sahəsi — ilkin texniki tətbiq
+
+Bu mərhələdə ayrıca psixoloq iş sahəsi yaradılır və o, akademik «Rahat AI müəllim yoxlaması» növbəsindən ayrıdır.
+
+- Təşkilat rolu `psychologist` yalnız `school` tipli təşkilatda aktivləşdirilə bilər; mövcud müəllim hesabına bu rolu yalnız direktor (və ya platforma admini) təyin edə bilər.
+- AI yalnız risk qiymətləndirməsi aşağı səviyyədən yuxarı olduqda, referral funksiyası açıq konfiqurasiya edildikdə strukturlaşdırılmış müraciət yarada bilər.
+- Təcili (`urgent`) risk siqnalında təyin edilmiş psixoloqa əlavə olaraq direktor/müavin üçün dərhal ümumi e-poçt bildirişi növbəyə qoyulur; məktubda şagird və risk təfərrüatları olmur.
+- Müraciətdə xam söhbət, şagird mesajı, transkript, sərbəst mətnli psixoloji qeyd və ya diaqnoz saxlanmır. Yalnız şagird ID-si, məktəb, risk səviyyəsi, kateqoriya/səbəb kodları, status, məsul psixoloq və vaxt metadatası saxlanır.
+- Məktəbdə yalnız bir aktiv psixoloq varsa, müraciət ona avtomatik təyin edilir. Bir neçə psixoloq varsa, direktor yalnız anonim yönləndirmə metadatasını görür və konkret psixoloq seçir; direktor şagirdin kimliyini və hadisə məzmununu görmür.
+- Psixoloq yalnız özünə təyin edilmiş müraciətlərdə şagirdin adını və minimal risk məlumatını görür. Başqa psixoloqun işi ona açılmır. Hər oxu və status dəyişikliyi audit olunur.
+- AI-nin yaratdığı audit hadisələri ayrıca cədvəldə sistem aktoru ilə saxlanır; şagirdin ID-si direktorun görə bildiyi ümumi audit jurnalında `actor_id` kimi görünmür. İnsanların oxu və status dəyişiklikləri ümumi audit jurnalında şagird ID-si olmadan qeydə alınır.
+- Təsdiqlənmiş müddət bitdikdən sonra müraciətlər saatlıq retention prosesi ilə silinir; əlaqəli sistem audit hadisələri müraciətlə birlikdə silinir.
+- Müraciət statusları: təyinat gözləyir, yeni, qəbul edilib, iş gedir, yuxarı yönləndirilib, bağlanıb. Bağlanma yalnız məhdud nəticə kodu ilə mümkündür.
+- Psixoloq müraciəti yuxarı yönləndirəndə o, həmin psixoloqun növbəsindən çıxır və direktorun anonim yönləndirmə növbəsinə keçir; direktor başqa aktiv psixoloqa təyin edə bilər. Bu, tətbiqdaxili növbədir, real vaxt bildirişi deyil.
+- Birdən çox məktəb üzvlüyü olan şagirdin müraciəti sinif konteksti ilə konkret məktəbə bağlanmırsa, heç bir məktəbə avtomatik yayılmır.
+
+**Məhdudiyyətlər və buraxılış qapısı:**
+
+- `RAHAT_AI_SAFEGUARDING_REFERRALS_ENABLED` default olaraq `false` qalır.
+- Funksiyanı açmaq üçün `RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS` hüquqi qaydada təsdiqlənmiş müddətlə təyin edilməlidir; kod özbaşına saxlanma müddəti seçmir.
+- Həmçinin `RAHAT_AI_SAFEGUARDING_ACK_SLA_MINUTES` məktəbin təsdiqlədiyi cavab müddətini göstərməlidir; bu dəyərin default-u yoxdur. Production mühitində referral funksiyasının aktivləşdirilməsi insan cavab mexanizmi tam təsdiqlənənədək konfiqurasiya yoxlaması ilə bloklanır.
+- Tətbiq psixoloqa və ya direktor/müavinə yalnız ümumi, şagird məlumatı daşımayan e-poçt bildirişi göndərir; provayderə göndərilmə növbəsi təkrar cəhd edir. Psixoloq təyin edilmiş müraciəti konfiqurasiya olunmuş SLA müddətində qəbul etməzsə, müraciət anonim direktor/müavin növbəsinə keçirilir. E-poçt provayderinin qəbul cavabı beş cəhddən sonra alınmazsa, psixoloqa təyin edilmiş müraciət də anonim rəhbərlik növbəsinə qaytarılır.
+- SMS/push, rəhbərlik növbəsi üçün ikinci SLA, platforma üzrə növbətçi safeguarding lead və təcili insan cavabının faktiki təsdiqi hələ yoxdur; buna görə e-poçt provayderinin qəbul cavabı real müdaxilənin baş verdiyini sübut etmir.
+- Buna görə bu modul hazır insan müdaxiləsi xidməti deyil və real uşaq pilotu üçün təkbaşına kifayət etmir.
+- Şagirdin birbaşa öz müraciəti, müəllimin manual yönləndirməsi, məktəblərarası müraciət, hüquqi əsas/DPIA və saxlanma-silmə siyasəti ayrıca tamamlanmalıdır.
 
 ## 10. Test və qəbul planı
 
