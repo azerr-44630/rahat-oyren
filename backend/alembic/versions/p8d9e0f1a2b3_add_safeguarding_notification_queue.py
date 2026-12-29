@@ -31,7 +31,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("sent_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint(
-            "kind IN ('new_referral', 'assignment', 'escalation')",
+            "kind IN ('new_referral', 'assignment', 'escalation', 'urgent')",
             name="ck_safeguarding_notifications_kind",
         ),
         sa.CheckConstraint(
