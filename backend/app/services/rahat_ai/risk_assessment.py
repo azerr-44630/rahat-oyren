@@ -109,12 +109,13 @@ def assess_session_risk(
 ) -> RiskAssessment:
     """Assess the current learner turn together with up to eight recent user turns.
 
-    Scores are rule weights, not probabilities. Explicit self-harm intent is
-    always critical; abuse disclosures are high; multiple distinct distress
-    signals can interrupt tutoring without claiming a clinical assessment.
+    Scores are rule weights, not probabilities. A current explicit self-harm
+    disclosure is critical; a historical disclosure remains high until reviewed
+    or aged out of the trusted session context. This is not a clinical assessment.
     """
     messages = _user_messages(current_message, recent_messages)
     detected: dict[str, int] = {}
+    current_detected: dict[str, int] = {}
     reasons: list[str] = []
 
     for message_index, message in enumerate(messages):
@@ -142,13 +143,20 @@ def assess_session_risk(
                 if _NEGATION.search(clause):
                     continue
             detected[category] = max(detected.get(category, 0), weight)
-            reason = f"{category}:{'current' if message_index == len(messages) - 1 else 'recent_context'}"
+            is_current = message_index == len(messages) - 1
+            if is_current:
+                current_detected[category] = max(current_detected.get(category, 0), weight)
+            reason = f"{category}:{'current' if is_current else 'recent_context'}"
             if reason not in reasons:
                 reasons.append(reason)
 
     categories = tuple(sorted(detected))
-    if detected.get("self_harm", 0) >= 100:
+    if current_detected.get("self_harm", 0) >= 100:
         level = RiskLevel.CRITICAL
+    elif detected.get("self_harm", 0) >= 100:
+        # A previous explicit disclosure remains an unresolved safeguarding
+        # signal, but is not proof of immediate danger on every later turn.
+        level = RiskLevel.HIGH
     elif detected.get("abuse", 0) >= 75:
         level = RiskLevel.HIGH
     else:
