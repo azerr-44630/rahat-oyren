@@ -35,10 +35,14 @@ def enqueue_safeguarding_notification(
     )
     now = datetime.now(timezone.utc)
     if existing is not None:
-        if existing.status == "failed":
+        # A later assignment is a new notification event even when the same
+        # psychologist is selected again after escalation. Re-queue both
+        # failed and previously sent rows; keep pending rows deduplicated.
+        if existing.status in {"failed", "sent"}:
             existing.status = "pending"
             existing.attempts = 0
             existing.next_attempt_at = now
+            existing.sent_at = None
             existing.last_error = None
         return existing
     notification = SafeguardingNotification(
