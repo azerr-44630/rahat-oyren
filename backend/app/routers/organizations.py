@@ -401,6 +401,12 @@ def add_organization_member(
             detail="İstifadəçi tapılmadı və ya aktiv deyil",
         )
 
+    if payload.role == "psychologist" and not target_user.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Psixoloq təyin edilməzdən əvvəl müəllim hesabının e-poçtu təsdiqlənməlidir",
+        )
+
     expected_account_role = "student" if payload.role == "student" else "teacher"
     if target_user.role != expected_account_role:
         raise HTTPException(
