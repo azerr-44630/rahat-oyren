@@ -56,6 +56,8 @@ class Settings:
     rse_timeout_seconds: int = 10
     rahat_ai_local_enabled: bool = False
     rahat_ai_teacher_review_enabled: bool = False
+    rahat_ai_safeguarding_referrals_enabled: bool = False
+    safeguarding_case_retention_days: int | None = None
     rahat_ai_verified_corpus_path: str | None = None
     rahat_ai_tokenizer_path: str | None = None
     rahat_ai_model_dir: str | None = None
@@ -115,6 +117,16 @@ class Settings:
                 raise ValueError("RAHAT_AI_LOCAL_EXACT_MATCH_LR kalibrə edilmiş, 1-dən böyük sonlu rəqəm olmalıdır")
         if not isinstance(self.rahat_ai_teacher_review_enabled, bool):
             raise ValueError("RAHAT_AI_TEACHER_REVIEW_ENABLED boolean olmalıdır")
+        if not isinstance(self.rahat_ai_safeguarding_referrals_enabled, bool):
+            raise ValueError("RAHAT_AI_SAFEGUARDING_REFERRALS_ENABLED boolean olmalıdır")
+        if self.safeguarding_case_retention_days is not None and (
+            isinstance(self.safeguarding_case_retention_days, bool)
+            or not isinstance(self.safeguarding_case_retention_days, int)
+            or not 1 <= self.safeguarding_case_retention_days <= 3650
+        ):
+            raise ValueError("RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS 1–3650 aralığında olmalıdır")
+        if self.rahat_ai_safeguarding_referrals_enabled and self.safeguarding_case_retention_days is None:
+            raise RuntimeError("Safeguarding müraciətlərini aktivləşdirmək üçün hüquqi qaydada təsdiqlənmiş saxlanma müddəti təyin edilməlidir")
         if not isinstance(self.rahat_ai_local_enabled, bool):
             raise ValueError("RAHAT_AI_LOCAL_ENABLED boolean olmalıdır")
         if self.rahat_ai_local_device not in {"cpu", "cuda", "auto"}:
@@ -193,6 +205,20 @@ class Settings:
             os.getenv("RAHAT_AI_TEACHER_REVIEW_ENABLED", "false"),
             name="RAHAT_AI_TEACHER_REVIEW_ENABLED",
         )
+        rahat_ai_safeguarding_referrals_enabled = _parse_bool(
+            os.getenv("RAHAT_AI_SAFEGUARDING_REFERRALS_ENABLED", "false"),
+            name="RAHAT_AI_SAFEGUARDING_REFERRALS_ENABLED",
+        )
+        raw_safeguarding_retention_days = _normalize_optional_str(
+            os.getenv("RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS")
+        )
+        try:
+            safeguarding_case_retention_days = (
+                int(raw_safeguarding_retention_days)
+                if raw_safeguarding_retention_days is not None else None
+            )
+        except ValueError as exc:
+            raise ValueError("RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS tam ədəd olmalıdır") from exc
         rahat_ai_local_enabled = _parse_bool(
             os.getenv("RAHAT_AI_LOCAL_ENABLED", "false"),
             name="RAHAT_AI_LOCAL_ENABLED",
@@ -257,6 +283,8 @@ class Settings:
             rse_timeout_seconds=rse_timeout_seconds,
             rahat_ai_local_enabled=rahat_ai_local_enabled,
             rahat_ai_teacher_review_enabled=rahat_ai_teacher_review_enabled,
+            rahat_ai_safeguarding_referrals_enabled=rahat_ai_safeguarding_referrals_enabled,
+            safeguarding_case_retention_days=safeguarding_case_retention_days,
             rahat_ai_verified_corpus_path=rahat_ai_verified_corpus_path,
             rahat_ai_tokenizer_path=rahat_ai_tokenizer_path,
             rahat_ai_model_dir=rahat_ai_model_dir,
