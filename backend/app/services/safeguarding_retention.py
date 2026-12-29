@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import OrganizationMembership, SafeguardingReferral, SafeguardingSystemEvent, User
+from app.services.safeguarding_notifications import enqueue_school_lead_notifications
 
 
 def purge_expired_safeguarding_referrals(
@@ -55,7 +56,10 @@ def requeue_unstaffed_safeguarding_referrals(
         if assignee is not None and assignee.is_active and assignee.email_verified and membership is not None:
             continue
         case.assigned_to = None
+        case.assigned_at = None
+        case.acknowledged_at = None
         case.status = "pending_assignment"
+        enqueue_school_lead_notifications(db, case, "escalation")
         db.add(
             SafeguardingSystemEvent(
                 organization_id=case.organization_id,
@@ -75,3 +79,39 @@ def requeue_unstaffed_safeguarding_referrals_with_factory(session_factory: Any) 
         count = requeue_unstaffed_safeguarding_referrals(db)
         db.commit()
         return count
+
+
+def escalate_unacknowledged_safeguarding_referrals(
+    db: Session,
+    acknowledgement_sla_minutes: int,
+    now: datetime | None = None,
+) -> int:
+    """Escalate unacknowledged assigned cases to the anonymous school-lead queue."""
+    current_time = now or datetime.now(timezone.utc)
+    deadline = current_time - timedelta(minutes=acknowledgement_sla_minutes)
+    cases = list(db.scalars(
+        select(SafeguardingReferral).where(
+            SafeguardingReferral.status == "pending",
+            SafeguardingReferral.assigned_to.is_not(None),
+            SafeguardingReferral.assigned_at.is_not(None),
+            SafeguardingReferral.acknowledged_at.is_(None),
+            SafeguardingReferral.assigned_at <= deadline,
+            SafeguardingReferral.expires_at > current_time,
+        ).with_for_update(skip_locked=True)
+    ).all())
+    for case in cases:
+        case.assigned_to = None
+        case.assigned_at = None
+        case.status = "escalated"
+        db.add(
+            SafeguardingSystemEvent(
+                organization_id=case.organization_id,
+                referral_id=case.id,
+                actor_kind="system",
+                actor_id=None,
+                action="safeguarding.referral.auto_escalated",
+                details={"reason": "acknowledgement_sla_exceeded"},
+            )
+        )
+        enqueue_school_lead_notifications(db, case, "escalation")
+    return len(cases)
