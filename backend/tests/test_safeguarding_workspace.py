@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.db import Base
 from app.models import (
     AuditLog,
+    Classroom,
     Organization,
     OrganizationMembership,
     SafeguardingReferral,
@@ -374,5 +375,39 @@ def test_expired_safeguarding_referrals_are_deleted_by_retention_sweep(tmp_path)
             assert deleted == 1
             remaining = list(db.scalars(select(SafeguardingReferral)).all())
             assert [item.id for item in remaining] == [active.id]
+    finally:
+        engine.dispose()
+
+
+def test_selected_non_school_class_does_not_fall_back_to_another_school(tmp_path):
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "multi-org-learner@school.test", "student")
+            creator = _user(db, "class-creator@school.test")
+            school = _school(db, "school-multi-org")
+            center = Organization(name="Center Multi", slug="center-multi-org", organization_type="education_center")
+            db.add(center)
+            db.flush()
+            _member(db, school, learner, "student")
+            _member(db, center, learner, "student")
+            selected_class = Classroom(
+                organization_id=center.id,
+                created_by=creator.id,
+                name="Center class",
+                join_code="CENTER-01",
+            )
+            db.add(selected_class)
+            db.flush()
+
+            result = create_or_update_ai_safeguarding_referral(
+                db,
+                learner,
+                _risk(),
+                class_id=selected_class.id,
+                retention_days=30,
+            )
+            assert result is None
+            assert db.scalar(select(SafeguardingReferral)) is None
     finally:
         engine.dispose()
