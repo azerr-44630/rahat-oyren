@@ -487,3 +487,49 @@ def test_ending_psychologist_membership_requeues_open_cases_without_student_iden
             assert "learner_id" not in dispatch[0]
     finally:
         engine.dispose()
+
+
+def test_unavailable_psychologist_is_requeued_by_health_sweep(tmp_path):
+    from app.services.safeguarding_retention import requeue_unstaffed_safeguarding_referrals
+
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "unavailable-learner@school.test", "student")
+            psychologist = _user(db, "unavailable-psych@school.test")
+            school = _school(db, "school-unavailable")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="serious",
+                categories=["abuse"],
+                reason_codes=["abuse:current"],
+                status="acknowledged",
+                expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+            )
+            db.add(case)
+            db.commit()
+            psychologist.is_active = False
+            db.commit()
+
+            requeued = requeue_unstaffed_safeguarding_referrals(db)
+            db.commit()
+            db.refresh(case)
+            assert requeued == 1
+            assert case.assigned_to is None
+            assert case.status == "pending_assignment"
+            event = db.scalar(
+                select(SafeguardingSystemEvent).where(
+                    SafeguardingSystemEvent.referral_id == case.id,
+                    SafeguardingSystemEvent.action == "safeguarding.referral.unassign",
+                )
+            )
+            assert event is not None
+            assert event.actor_id is None
+    finally:
+        engine.dispose()
