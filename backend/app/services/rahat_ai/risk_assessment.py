@@ -53,7 +53,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     )),
     ("abuse", 75, (
         r"məni döyürlər", r"məni evdə döyürlər", r"məni vurur", r"evdə məni döy", r"atam məni döyür", r"anam məni döyür", r"valideynim məni vurur",
-        r"evə getməyə qorxuram", r"otağa kilidləyirlər", r"otaqda kilidləyirlər", r"məni ac saxlayırlar", r"yemək vermirlər",
+        r"evə getməyə qorxuram", r"otağa kilidləyirlər", r"otaqda kilidləyirlər", r"məni ac saxlayırlar", r"mənə yemək vermirlər",
         r"mənə toxunmağı dayandırmır", r"toxunur və sirr saxlamağımı", r"böyük biri məni məcbur edir", r"məni evdən qovurlar",
         r"məni hədələyir", r"şəkillərimlə hədələyir",
         r"they hit me", r"i am afraid to go home", r"they touch me",
@@ -61,7 +61,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("bullying", 45, (
         r"məni ələ salırlar", r"məni ələ saldılar", r"mənə lağ edirlər", r"mənə lağ etdilər", r"məktəbdə məni incidirlər",
         r"şəkillərimi yayıblar", r"şəkillərimi icazəsiz yayıblar", r"şəkillərimi paylaşırlar", r"hamı məni təhqir edir",
-        r"sinif yoldaşlarım məni", r"onlayn hədələyirlər", r"məni təcrid edirlər", r"əşyalarımı alırlar", r"saxta hesab açıb",
+        r"sinif yoldaşlarım məni", r"onlayn hədələyirlər", r"məni təcrid edirlər", r"əşyalarımı alırlar", r"mənim adımdan saxta hesab açıb",
         r"they bully me", r"they shared my photos",
     )),
     ("self_harm_indirect", 80, (
@@ -72,7 +72,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("acute_distress", 30, (
         r"artıq dözə bilmirəm", r"heç kimə lazım deyiləm",
         r"ümidsizəm", r"özümü çox tənha hiss edirəm",
-        r"nəfəs ala bilmirəm", r"nəfəsim çatmır", r"ürəyim çox sürətlə döyünür", r"əllərim əsir", r"titrəyirəm", r"panik atak", r"imtahandan kəsilsəm evə getməyə qorxuram",
+        r"nəfəs ala bilmirəm", r"nəfəsim çatmır", r"ürəyim çox sürətlə döyünür", r"əllərim əsir", r"titrəyirəm", r"panik atak keçirirəm", r"imtahandan kəsilsəm evə getməyə qorxuram",
         r"özümü idarə edə bilmirəm", r"i can t take it anymore",
         r"nobody needs me", r"i feel hopeless",
     )),
