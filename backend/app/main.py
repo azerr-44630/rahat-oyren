@@ -13,6 +13,7 @@ from app.routers import ai, assignments, audit_logs, auth, classes, documents, m
 from app.services.rahat_ai.chat_retention import purge_expired_ai_records_with_factory
 from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_with_factory
 from app.services.safeguarding_retention import purge_expired_safeguarding_referrals_with_factory
+from app.services.safeguarding_retention import requeue_unstaffed_safeguarding_referrals_with_factory
 
 
 logger = logging.getLogger("rahat_oyren.api")
@@ -36,12 +37,18 @@ async def _run_chat_session_retention_worker(session_factory) -> None:
                 purge_expired_safeguarding_referrals_with_factory,
                 session_factory,
             )
+            requeued_safeguarding_count = await asyncio.to_thread(
+                requeue_unstaffed_safeguarding_referrals_with_factory,
+                session_factory,
+            )
             if deleted_count:
                 logger.info("Purged %s expired Rahat AI records", deleted_count)
             if deleted_recall_count:
                 logger.info("Purged %s expired active-recall records", deleted_recall_count)
             if deleted_safeguarding_count:
                 logger.info("Purged %s expired safeguarding referrals", deleted_safeguarding_count)
+            if requeued_safeguarding_count:
+                logger.warning("Requeued %s safeguarding referrals with unavailable assignees", requeued_safeguarding_count)
         except Exception:
             logger.exception("Learner-data retention sweep failed")
 
