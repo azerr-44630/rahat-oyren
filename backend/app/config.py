@@ -127,6 +127,8 @@ class Settings:
             raise ValueError("RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS 1–3650 aralığında olmalıdır")
         if self.rahat_ai_safeguarding_referrals_enabled and self.safeguarding_case_retention_days is None:
             raise RuntimeError("Safeguarding müraciətlərini aktivləşdirmək üçün hüquqi qaydada təsdiqlənmiş saxlanma müddəti təyin edilməlidir")
+        if self.rahat_ai_safeguarding_referrals_enabled and self.app_env.strip().lower() in {"production", "prod"}:
+            raise RuntimeError("Safeguarding bildirişləri və növbətçi cavab mexanizmi tamamlanmadan production mühitində referral funksiyası aktivləşdirilə bilməz")
         if not isinstance(self.rahat_ai_local_enabled, bool):
             raise ValueError("RAHAT_AI_LOCAL_ENABLED boolean olmalıdır")
         if self.rahat_ai_local_device not in {"cpu", "cuda", "auto"}:
