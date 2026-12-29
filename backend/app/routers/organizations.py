@@ -19,7 +19,7 @@ from app.deps import (
     require_org_role,
 )
 from app.email_service import send_auth_email
-from app.models import AuthToken, AuditLog, Organization, OrganizationMembership, User
+from app.models import AuthToken, AuditLog, Organization, OrganizationMembership, SafeguardingReferral, User
 from app.rate_limit import consume_rate_limit
 from app.schemas import (
     AuditLogRead,
@@ -496,6 +496,34 @@ def end_organization_member(
     membership.is_active = False
     membership.ended_at = datetime.now(timezone.utc)
     db.add(membership)
+    if membership.role == "psychologist":
+        open_cases = list(db.scalars(
+            select(SafeguardingReferral)
+            .where(
+                SafeguardingReferral.organization_id == organization_id,
+                SafeguardingReferral.assigned_to == membership.user_id,
+                SafeguardingReferral.status.in_((
+                    "pending", "acknowledged", "in_progress", "escalated"
+                )),
+            )
+            .with_for_update()
+        ).all())
+        for case in open_cases:
+            previous_status = case.status
+            case.assigned_to = None
+            case.status = "pending_assignment"
+            record_audit_log(
+                db,
+                actor_id=current_user.id,
+                action="safeguarding.referral.unassign",
+                target_type="safeguarding_referral",
+                target_id=case.id,
+                organization_id=organization_id,
+                details={
+                    "reason": "psychologist_membership_ended",
+                    "previous_status": previous_status,
+                },
+            )
     record_audit_log(
         db,
         actor_id=current_user.id,
