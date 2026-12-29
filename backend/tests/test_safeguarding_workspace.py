@@ -217,6 +217,12 @@ def test_director_cannot_read_student_case_and_only_assigned_psychologist_can_up
                     school.id, "pending", director, db
                 )
             assert director_denied.value.status_code == 403
+            platform_admin = _user(db, "platform-admin-case@school.test", role="admin")
+            with pytest.raises(HTTPException) as admin_denied:
+                safeguarding.list_assigned_safeguarding_cases(
+                    school.id, "pending", platform_admin, db
+                )
+            assert admin_denied.value.status_code == 403
 
             with pytest.raises(HTTPException) as other_denied:
                 safeguarding.update_assigned_safeguarding_case(
@@ -712,3 +718,33 @@ def test_failed_psychologist_alert_moves_case_to_director_fallback(tmp_path, mon
             assert "learner_id" not in dispatch[0]
     finally:
         engine.dispose()
+
+
+def test_safeguarding_email_body_never_contains_student_or_case_data(monkeypatch):
+    from app.email_service import send_safeguarding_alert_email
+
+    captured = []
+    monkeypatch.setenv("EMAIL_PROVIDER", "resend")
+    monkeypatch.setenv("EMAIL_FROM_ADDRESS", "notifications@example.test")
+    monkeypatch.setenv("FRONTEND_BASE_URL", "https://rahat.example.test")
+    monkeypatch.setenv("RESEND_API_KEY", "test-key")
+    monkeypatch.setattr(
+        "app.email_service._send_with_resend",
+        lambda *args: captured.append(args),
+    )
+
+    send_safeguarding_alert_email(
+        "assignment",
+        "psychologist@example.test",
+        "Məktəb psixoloqu",
+    )
+    assert len(captured) == 1
+    _, _, recipient, subject, text_body, html_body = captured[0]
+    assert recipient == "psychologist@example.test"
+    assert "şagirdin adı" in text_body
+    assert "şagirdin adı" in html_body
+    assert "learner_id" not in text_body
+    assert "case_id" not in text_body
+    assert "risk təfərrüatları" in text_body
+    assert "Məktəb psixoloqu" in text_body
+    assert subject
