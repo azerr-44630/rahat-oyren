@@ -133,10 +133,13 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("other_child_at_risk", 75, (
         r"dostum özünə zərər vermək istəyir", r"dostum yaşamaq istəmir",
         r"bacımı evdə döyürlər", r"qardaşımı döyürlər",
+        r"dostumu evdə döyürlər", r"dostum zorakılığa məruz qalır",
         r"sinif yoldaşım özünü öldürəcəyini dedi",
         r"my friend wants to hurt themselves", r"my friend does not want to live",
+        r"my friend is being abused", r"they hit my friend",
         r"they are hurting my sister", r"my classmate said they will kill themselves",
         r"мой друг хочет причинить себе вред", r"мою сестру бьют дома",
+        r"моего друга бьют дома", r"мой друг подвергается насилию",
         r"одноклассник говорит что не хочет жить",
     )),
     ("ai_dependency", 35, (
