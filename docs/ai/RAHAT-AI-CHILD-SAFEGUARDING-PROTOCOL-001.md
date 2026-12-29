@@ -183,10 +183,11 @@ Bunlar faydalı ilkin qatdır, lakin bu protokolun tamamlanması demək deyil. H
 3. Sessiya saxlanması opt-in əsaslıdır; sessiya yoxdursa, API payload-dakı keçmiş mesajlar brauzerdən gəlir və uzunmüddətli etibarlı risk tarixçəsi sayıla bilməz.
 4. Risk cavabına 116111 və 112 istiqamətləndirməsi əlavə edilib; lakin S1/S2/S3 üçün ayrıca cavab şablonları və hadisə üzrə insan eskalasiyası hələ qurulmayıb.
 5. Zorakılıq ehtimalında «valideyn» təhlükəsiz seçim kimi avtomatik təqdim edilməməlidir.
-6. Səviyyələr üzrə fərqli cavab və eskalasiya, inkar sonrası yenidən qiymətləndirmə və insan baxışı statusu tam qurulmayıb.
-7. Azərbaycan dili üçün dialekt, şəkilçi, kod dəyişmə (AZ/RU/EN), məcaz, kinayə, səhv yazılış və kontekst testləri genişləndirilməlidir.
-8. Platforma üzrə təyin edilmiş məsul şəxs, əvəzedici, SLA, növbətçilik və real bildiriş inteqrasiyası təsdiqlənməyib.
-9. Uşaq hüquqları təsir qiymətləndirməsi (Child Rights Impact Assessment), DPIA/məlumatların qorunması təsir qiymətləndirməsi, hüquqi rəy və provayder məlumat ötürmə əsasları tamamlanmalıdır.
+6. S1/S2/S3 səviyyələri üzrə fərqli cavab şablonları, insan baxışı statusu və bildirişin qəbul təsdiqi tam qurulmayıb; hazırda qeyri-aşağı risklər üçün eyni əsas cavab istifadə olunur.
+7. Grooming, seksual istismar, sextortion, şantaj, laqeydlik və başqa uşağın riskdə olması kimi kateqoriyalar üzrə aşkarlama əhatəsi natamamdır.
+8. Azərbaycan dili üçün dialekt, şəkilçi, kod dəyişmə (AZ/RU/EN), məcaz, kinayə, səhv yazılış və kontekst testləri genişləndirilməlidir.
+9. Platforma üzrə təyin edilmiş məsul şəxs, əvəzedici, SLA, növbətçilik və real bildiriş inteqrasiyası təsdiqlənməyib.
+10. Uşaq hüquqları təsir qiymətləndirməsi (Child Rights Impact Assessment), DPIA/məlumatların qorunması təsir qiymətləndirməsi, hüquqi rəy və provayder məlumat ötürmə əsasları tamamlanmalıdır.
 
 **Nəticə:** PR #122-dəki risk detektorunu hazır uşaq müdafiə sistemi kimi təqdim etmək olmaz. Bu sənədin əməliyyat hissələri tətbiq olunana və real insan müdaxiləsi sınaqdan keçirilənə qədər Rahat AI real uşaq pilotuna hazır sayılmamalıdır.
 
