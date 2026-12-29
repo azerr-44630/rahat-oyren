@@ -15,6 +15,7 @@ from app.services.rahat_ai.recall_retention import purge_expired_recall_reviews_
 from app.services.safeguarding_retention import purge_expired_safeguarding_referrals_with_factory
 from app.services.safeguarding_retention import requeue_unstaffed_safeguarding_referrals_with_factory
 from app.services.safeguarding_retention import escalate_unacknowledged_safeguarding_referrals
+from app.services.safeguarding_retention import requeue_unstaffed_safeguarding_referrals
 from app.services.safeguarding_notifications import process_pending_safeguarding_notifications
 
 
@@ -25,12 +26,13 @@ SAFEGUARDING_NOTIFICATION_INTERVAL_SECONDS = 60
 
 def _process_safeguarding_notification_batch(session_factory, acknowledgement_sla_minutes: int) -> dict[str, int]:
     with session_factory() as db:
+        requeued = requeue_unstaffed_safeguarding_referrals(db)
         escalated = escalate_unacknowledged_safeguarding_referrals(
             db, acknowledgement_sla_minutes
         )
         delivery = process_pending_safeguarding_notifications(db)
         db.commit()
-        return {**delivery, "escalated": escalated}
+        return {**delivery, "requeued": requeued, "escalated": escalated}
 
 
 async def _run_safeguarding_notification_worker(session_factory, settings) -> None:
