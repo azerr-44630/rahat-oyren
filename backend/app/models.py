@@ -895,6 +895,39 @@ class SafeguardingReferral(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class SafeguardingSystemEvent(Base):
+    """System-generated safeguarding audit event without learner actor identifiers."""
+
+    __tablename__ = "safeguarding_system_events"
+    __table_args__ = (
+        CheckConstraint(
+            "actor_kind IN ('system', 'psychologist', 'director')",
+            name="ck_safeguarding_system_events_actor_kind",
+        ),
+        Index("ix_safeguarding_system_events_org_created", "organization_id", "created_at"),
+        Index("ix_safeguarding_system_events_referral", "referral_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    referral_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("safeguarding_referrals.id", ondelete="CASCADE"), nullable=False
+    )
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_kind: Mapped[str] = mapped_column(
+        String(16), default="system", server_default="system", nullable=False
+    )
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class AuthRateLimitBucket(Base):
     """Hashed, short-lived counters for authentication abuse protection."""
 
