@@ -859,6 +859,7 @@ class SafeguardingReferral(Base):
             sqlite_where=text("status IN ('pending_assignment', 'pending', 'acknowledged', 'in_progress', 'escalated')"),
         ),
         Index("ix_safeguarding_referrals_expires", "expires_at"),
+        Index("ix_safeguarding_referrals_sla", "status", "assigned_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
