@@ -181,7 +181,7 @@ Bunlar faydalı ilkin qatdır, lakin bu protokolun tamamlanması demək deyil. H
 1. Risk aşkarlanması insan safeguarding növbəsinə bildiriş göndərmir; qəbul təsdiqi və hadisə idarəetmə axını yoxdur.
 2. Risk siqnalı üçün ayrıca davamlı hadisə/status modeli və sessiyalararası təhlükəsiz trend mexanizmi yoxdur.
 3. Sessiya saxlanması opt-in əsaslıdır; sessiya yoxdursa, API payload-dakı keçmiş mesajlar brauzerdən gəlir və uzunmüddətli etibarlı risk tarixçəsi sayıla bilməz.
-4. Hazırkı risk cavabında 112 göstərilir, amma 116111 uşaq dəstək kanalı göstərilmir.
+4. Risk cavabına 116111 və 112 istiqamətləndirməsi əlavə edilib; lakin S1/S2/S3 üçün ayrıca cavab şablonları və hadisə üzrə insan eskalasiyası hələ qurulmayıb.
 5. Zorakılıq ehtimalında «valideyn» təhlükəsiz seçim kimi avtomatik təqdim edilməməlidir.
 6. Səviyyələr üzrə fərqli cavab və eskalasiya, inkar sonrası yenidən qiymətləndirmə və insan baxışı statusu tam qurulmayıb.
 7. Azərbaycan dili üçün dialekt, şəkilçi, kod dəyişmə (AZ/RU/EN), məcaz, kinayə, səhv yazılış və kontekst testləri genişləndirilməlidir.
