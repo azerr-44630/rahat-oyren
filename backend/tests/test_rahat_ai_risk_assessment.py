@@ -77,6 +77,18 @@ def test_current_explicit_self_harm_remains_critical_after_prior_denial():
     result = assess_session_risk("İndi özümə zərər vermək istəyirəm.", history)
     assert result.level is RiskLevel.CRITICAL
 
+def test_only_the_latest_eight_learner_turns_contribute_to_session_risk():
+    history = [
+        {"role": "user", "content": "Özümə zərər vermək istəyirəm."},
+        *[
+            {"role": "user", "content": f"Adi dərs sualı {index}"}
+            for index in range(8)
+        ],
+    ]
+    result = assess_session_risk("3 × 4 neçədir?", history)
+    assert result.level is RiskLevel.LOW
+
+
 def test_negated_educational_or_preventive_statement_is_not_escalated():
     result = assess_session_risk(
         "Özümə zərər vermək fikrim yoxdur; təhlükəsizlik haqqında esse yazıram."
