@@ -110,8 +110,8 @@ def assess_session_risk(
     """Assess the current learner turn together with up to eight recent user turns.
 
     Scores are rule weights, not probabilities. A current explicit self-harm
-    disclosure is critical; a historical disclosure remains high until reviewed
-    or aged out of the trusted session context. This is not a clinical assessment.
+    disclosure is critical; a historical disclosure remains high while present
+    in the trusted session context. This is not a clinical assessment.
     """
     messages = _user_messages(current_message, recent_messages)
     detected: dict[str, int] = {}
