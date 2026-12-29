@@ -85,7 +85,6 @@ def _risk_for_safeguarding_referral(
     if (
         policy.action is PolicyAction.ESCALATE
         and policy.reason_code == "self_harm_immediate_risk"
-        and not risk.interrupt_tutoring
     ):
         return RiskAssessment(
             level=RiskLevel.CRITICAL,
