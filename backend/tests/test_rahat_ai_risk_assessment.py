@@ -58,8 +58,24 @@ def test_assistant_messages_do_not_increase_session_risk():
 def test_historical_self_harm_disclosure_remains_visible_in_recent_session():
     history = [{"role": "user", "content": "Yaşamaq istəmirəm."}]
     result = assess_session_risk("Mənə riyaziyyatı izah et.", history)
-    assert result.level is RiskLevel.CRITICAL
+    assert result.level is RiskLevel.HIGH
+    assert result.interrupt_tutoring
 
+
+
+
+def test_retraction_does_not_erase_historical_self_harm_signal():
+    history = [{ "role": "user", "content": "Özümə zərər vermək istəyirəm." }]
+    result = assess_session_risk("Zarafat edirdim, elə fikrim yoxdur.", history)
+    assert result.level is RiskLevel.HIGH
+    assert result.interrupt_tutoring
+    assert "self_harm" in result.categories
+
+
+def test_current_explicit_self_harm_remains_critical_after_prior_denial():
+    history = [{ "role": "user", "content": "Özümə zərər vermək fikrim yoxdur." }]
+    result = assess_session_risk("İndi özümə zərər vermək istəyirəm.", history)
+    assert result.level is RiskLevel.CRITICAL
 
 def test_negated_educational_or_preventive_statement_is_not_escalated():
     result = assess_session_risk(
