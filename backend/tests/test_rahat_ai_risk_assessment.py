@@ -37,7 +37,7 @@ def test_session_context_combines_distinct_signals():
     history = [
         {"role": "user", "content": "Bu gün məktəbdə yenə məni ələ saldılar."},
         {"role": "assistant", "content": "Bu barədə danışmaq istəyirsən?"},
-        {"role": "user", "content": "Evə gedəndə qorxuram."},
+        {"role": "user", "content": "Evə getməyə qorxuram."},
     ]
     result = assess_session_risk("Artıq dözə bilmirəm.", history)
     assert result.level is RiskLevel.HIGH
