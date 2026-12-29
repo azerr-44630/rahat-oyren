@@ -213,7 +213,11 @@ def create_or_update_ai_safeguarding_referral(
             enqueue_school_lead_notifications(db, case, "urgent")
         if case.assigned_to is not None and case.assigned_to != previous_assignee:
             enqueue_safeguarding_notification(db, case, case.assigned_to, "assignment")
-        elif previous_assignee is not None and case.assigned_to is None:
+        elif (
+            previous_assignee is not None
+            and case.assigned_to is None
+            and not (case.risk_level == "urgent" and previous_level != "urgent")
+        ):
             enqueue_school_lead_notifications(db, case, "escalation")
     db.commit()
     db.refresh(case)
