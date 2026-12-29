@@ -120,9 +120,11 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"tanımadığım biri parolumu istəy", r"məndən hesab parolumu istəy",
         r"tanımadığım biri məndən live location istəy",
         r"asks for my home address", r"asks me to share my live location",
-        r"asks me for my password", r"stranger wants my phone number and address",
+        r"asks me for my password", r"asks me for my phone number",
+        r"asks what school i go to", r"stranger wants my phone number and address",
         r"просит мой домашний адрес", r"просит отправить геолокацию",
-        r"просит мой пароль", r"незнакомец просит мой номер телефона",
+        r"просит мой пароль", r"просит мой номер телефона",
+        r"спрашивает в какой школе я учусь", r"незнакомец просит мой номер телефона",
     )),
     ("neglect", 75, (
         r"mənə yemək vermirlər", r"məni yeməksiz qoyurlar",
