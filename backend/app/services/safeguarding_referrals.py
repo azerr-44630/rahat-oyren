@@ -1,0 +1,172 @@
+"""Privacy-minimizing creation of AI-triggered school safeguarding referrals."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.audit import record_audit_log
+from app.models import (
+    Classroom,
+    Organization,
+    OrganizationMembership,
+    SafeguardingReferral,
+    User,
+)
+
+
+_OPEN_STATUSES = (
+    "pending_assignment", "pending", "acknowledged", "in_progress", "escalated"
+)
+_LEVEL_RANK = {"support": 1, "serious": 2, "urgent": 3}
+
+
+def _school_for_learner(
+    db: Session,
+    learner: User,
+    class_id: uuid.UUID | None,
+) -> uuid.UUID | None:
+    """Resolve one school only; never fan a child's referral out across schools."""
+    memberships = list(db.scalars(
+        select(OrganizationMembership.organization_id)
+        .join(Organization, Organization.id == OrganizationMembership.organization_id)
+        .where(
+            OrganizationMembership.user_id == learner.id,
+            OrganizationMembership.role == "student",
+            OrganizationMembership.is_active.is_(True),
+            OrganizationMembership.ended_at.is_(None),
+            Organization.organization_type == "school",
+            Organization.is_active.is_(True),
+        )
+        .distinct()
+    ).all())
+    if class_id is not None:
+        classroom = db.get(Classroom, class_id)
+        if classroom is not None and classroom.organization_id in memberships:
+            return classroom.organization_id
+    return memberships[0] if len(memberships) == 1 else None
+
+
+def _active_psychologists(db: Session, organization_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(db.scalars(
+        select(OrganizationMembership.user_id)
+        .join(User, User.id == OrganizationMembership.user_id)
+        .where(
+            OrganizationMembership.organization_id == organization_id,
+            OrganizationMembership.role == "psychologist",
+            OrganizationMembership.is_active.is_(True),
+            OrganizationMembership.ended_at.is_(None),
+            User.role == "teacher",
+            User.is_active.is_(True),
+        )
+        .order_by(OrganizationMembership.joined_at, OrganizationMembership.user_id)
+    ).all())
+
+
+def create_or_update_ai_safeguarding_referral(
+    db: Session,
+    learner: User,
+    risk,
+    *,
+    class_id: uuid.UUID | None,
+    retention_days: int,
+) -> SafeguardingReferral | None:
+    """Persist only structured risk metadata after the safeguarding flag is enabled.
+
+    No learner message, transcript, free-text explanation, diagnosis, or model
+    output is stored. Ambiguous multi-school membership is deliberately not
+    broadcast; an explicitly selected class can resolve the school.
+    """
+    organization_id = _school_for_learner(db, learner, class_id)
+    if organization_id is None:
+        return None
+
+    level_value = getattr(risk.level, "value", str(risk.level))
+    level = (
+        "urgent" if level_value == "critical"
+        else "serious" if level_value == "high"
+        else "support"
+    )
+    categories = sorted({str(value)[:60] for value in (risk.categories or []) if value})
+    reason_codes = sorted({str(value)[:100] for value in (risk.reason_codes or []) if value})
+    psychologists = _active_psychologists(db, organization_id)
+    now = datetime.now(timezone.utc)
+
+    case = db.scalar(
+        select(SafeguardingReferral)
+        .where(
+            SafeguardingReferral.organization_id == organization_id,
+            SafeguardingReferral.learner_id == learner.id,
+            SafeguardingReferral.status.in_(_OPEN_STATUSES),
+            SafeguardingReferral.expires_at > now,
+        )
+        .with_for_update()
+    )
+
+    if case is not None:
+        if _LEVEL_RANK[level] > _LEVEL_RANK[case.risk_level]:
+            case.risk_level = level
+        case.categories = sorted(set(case.categories or []).union(categories))
+        case.reason_codes = sorted(set(case.reason_codes or []).union(reason_codes))
+        if case.assigned_to is None and len(psychologists) == 1:
+            case.assigned_to = psychologists[0]
+            if case.status == "pending_assignment":
+                case.status = "pending"
+        case.expires_at = max(case.expires_at, now + timedelta(days=retention_days))
+        action = "safeguarding.referral.update"
+    else:
+        case = SafeguardingReferral(
+            organization_id=organization_id,
+            learner_id=learner.id,
+            created_by=learner.id,
+            assigned_to=psychologists[0] if len(psychologists) == 1 else None,
+            source="ai_signal",
+            risk_level=level,
+            categories=categories,
+            reason_codes=reason_codes,
+            status="pending" if len(psychologists) == 1 else "pending_assignment",
+            expires_at=now + timedelta(days=retention_days),
+        )
+        try:
+            with db.begin_nested():
+                db.add(case)
+                db.flush()
+        except IntegrityError:
+            case = db.scalar(
+                select(SafeguardingReferral)
+                .where(
+                    SafeguardingReferral.organization_id == organization_id,
+                    SafeguardingReferral.learner_id == learner.id,
+                    SafeguardingReferral.status.in_(_OPEN_STATUSES),
+                    SafeguardingReferral.expires_at > now,
+                )
+                .with_for_update()
+            )
+            if case is None:
+                raise
+            if _LEVEL_RANK[level] > _LEVEL_RANK[case.risk_level]:
+                case.risk_level = level
+            case.categories = sorted(set(case.categories or []).union(categories))
+            case.reason_codes = sorted(set(case.reason_codes or []).union(reason_codes))
+            if case.assigned_to is None and len(psychologists) == 1:
+                case.assigned_to = psychologists[0]
+                case.status = "pending"
+            action = "safeguarding.referral.update"
+        else:
+            action = "safeguarding.referral.create"
+
+    record_audit_log(
+        db,
+        actor_id=learner.id,
+        action=action,
+        target_type="safeguarding_referral",
+        target_id=case.id,
+        organization_id=organization_id,
+        details={"risk_level": case.risk_level, "source": "ai_signal"},
+    )
+    db.commit()
+    db.refresh(case)
+    return case
