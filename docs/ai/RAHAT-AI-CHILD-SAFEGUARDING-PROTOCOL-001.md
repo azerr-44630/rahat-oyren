@@ -210,7 +210,9 @@ Bu mərhələdə ayrıca psixoloq iş sahəsi yaradılır və o, akademik «Raha
 
 - `RAHAT_AI_SAFEGUARDING_REFERRALS_ENABLED` default olaraq `false` qalır.
 - Funksiyanı açmaq üçün `RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS` hüquqi qaydada təsdiqlənmiş müddətlə təyin edilməlidir; kod özbaşına saxlanma müddəti seçmir.
-- Hazırkı tətbiq daxili növbə və audit yaradır; e-poçt/SMS/push bildirişi, növbətçi xidmət, qəbul təsdiqi SLA-sı və cavab gəlmədikdə ikinci şəxsə avtomatik eskalasiya hələ yoxdur.
+- Həmçinin `RAHAT_AI_SAFEGUARDING_ACK_SLA_MINUTES` məktəbin təsdiqlədiyi cavab müddətini göstərməlidir; bu dəyərin default-u yoxdur. Production mühitində referral funksiyasının aktivləşdirilməsi insan cavab mexanizmi tam təsdiqlənənədək konfiqurasiya yoxlaması ilə bloklanır.
+- Tətbiq psixoloqa və ya direktor/müavinə yalnız ümumi, şagird məlumatı daşımayan e-poçt bildirişi göndərir; çatdırılma növbəsi təkrar cəhd edir. Psixoloq təyin edilmiş müraciəti konfiqurasiya olunmuş SLA müddətində qəbul etməzsə, müraciət anonim direktor/müavin növbəsinə keçirilir. E-poçt çatdırılması beş cəhddən sonra uğursuz olarsa, psixoloqa təyin edilmiş müraciət də anonim rəhbərlik növbəsinə qaytarılır.
+- SMS/push, rəhbərlik növbəsi üçün ikinci SLA, platforma üzrə növbətçi safeguarding lead və təcili insan cavabının faktiki təsdiqi hələ yoxdur; buna görə e-poçt göndərilməsi real müdaxilənin baş verdiyini sübut etmir.
 - Buna görə bu modul hazır insan müdaxiləsi xidməti deyil və real uşaq pilotu üçün təkbaşına kifayət etmir.
 - Şagirdin birbaşa öz müraciəti, müəllimin manual yönləndirməsi, məktəblərarası müraciət, hüquqi əsas/DPIA və saxlanma-silmə siyasəti ayrıca tamamlanmalıdır.
 
