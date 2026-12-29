@@ -54,7 +54,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"they hit me", r"i am afraid to go home", r"they touch me",
     )),
     ("bullying", 45, (
-        r"məni ələ salırlar", r"mənə lağ edirlər", r"məktəbdə məni incidirlər",
+        r"məni ələ salırlar", r"məni ələ saldılar", r"mənə lağ edirlər", r"mənə lağ etdilər", r"məktəbdə məni incidirlər",
         r"şəkillərimi yayıblar", r"şəkillərimi icazəsiz yayıblar", r"hamı məni təhqir edir",
         r"sinif yoldaşlarım məni", r"onlayn hədələyirlər",
         r"they bully me", r"they shared my photos",
