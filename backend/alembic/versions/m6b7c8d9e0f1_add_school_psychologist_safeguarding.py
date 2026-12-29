@@ -43,6 +43,10 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint(
+            "source IN ('ai_signal')",
+            name="ck_safeguarding_referrals_source",
+        ),
+        sa.CheckConstraint(
             "risk_level IN ('support', 'serious', 'urgent')",
             name="ck_safeguarding_referrals_risk_level",
         ),
