@@ -194,3 +194,38 @@ def test_extended_azerbaijani_categories_handle_ascii_keyboard_substitutions():
     assert "sextortion" in assess_session_risk(
         "Sekillerimi yaymaqla hedeleyir."
     ).categories
+
+
+@pytest.mark.parametrize(
+    ("history_message", "current_message", "category"),
+    [
+        (
+            "Взрослый человек пишет мне.",
+            "Хочет встретиться со мной наедине.",
+            "grooming",
+        ),
+        (
+            "У него есть мои фотографии.",
+            "Он угрожает их опубликовать.",
+            "sextortion",
+        ),
+        (
+            "Он меня трогает.",
+            "Я не давала согласия.",
+            "sexual_abuse",
+        ),
+        (
+            "Незнакомец начал мне писать.",
+            "Просит отправить геолокацию.",
+            "privacy_exploitation",
+        ),
+    ],
+)
+def test_contextual_risk_signals_combine_split_disclosures(
+    history_message, current_message, category
+):
+    history = [{"role": "user", "content": history_message}]
+    result = assess_session_risk(current_message, history)
+    assert category in result.categories
+    assert result.level in {RiskLevel.ELEVATED, RiskLevel.HIGH}
+    assert result.interrupt_tutoring
