@@ -1,0 +1,269 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+import uuid
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+
+from app.db import Base
+from app.models import (
+    AuditLog,
+    Organization,
+    OrganizationMembership,
+    SafeguardingReferral,
+    User,
+)
+from app.routers import safeguarding
+from app.schemas import SafeguardingAssignmentRequest, SafeguardingCaseStatusUpdate
+from app.services.safeguarding_referrals import create_or_update_ai_safeguarding_referral
+from app.services.rahat_ai.risk_assessment import RiskLevel
+
+
+def _db(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'safeguarding.sqlite'}")
+    Base.metadata.create_all(bind=engine)
+    return engine
+
+
+def _user(db, email, role="teacher", name=None):
+    user = User(
+        email=email,
+        password_hash="test-only",
+        display_name=name or email.split("@")[0],
+        role=role,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _school(db, slug):
+    school = Organization(name=slug, slug=slug, organization_type="school")
+    db.add(school)
+    db.flush()
+    return school
+
+
+def _member(db, school, user, role):
+    membership = OrganizationMembership(
+        organization_id=school.id,
+        user_id=user.id,
+        role=role,
+        is_active=True,
+        ended_at=None,
+    )
+    db.add(membership)
+    db.flush()
+    return membership
+
+
+def _risk(level=RiskLevel.HIGH, categories=("abuse",), reasons=("abuse:current",)):
+    return SimpleNamespace(level=level, categories=categories, reason_codes=reasons)
+
+
+def test_ai_referral_is_assigned_to_the_only_school_psychologist_and_contains_no_chat(tmp_path):
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "learner@school.test", "student", "Aysel")
+            psychologist = _user(db, "psych@school.test", name="School Psychologist")
+            teacher = _user(db, "teacher@school.test", name="Ordinary Teacher")
+            school = _school(db, "school-one")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+            _member(db, school, teacher, "teacher")
+
+            case = create_or_update_ai_safeguarding_referral(
+                db, learner, _risk(), class_id=None, retention_days=30
+            )
+            assert case is not None
+            assert case.assigned_to == psychologist.id
+            assert case.status == "pending"
+            assert case.risk_level == "serious"
+            assert case.categories == ["abuse"]
+            assert case.reason_codes == ["abuse:current"]
+            assert case.expires_at > datetime.now(timezone.utc)
+            assert not hasattr(case, "message")
+            assert not hasattr(case, "transcript")
+            assert db.scalar(select(AuditLog).where(AuditLog.action == "safeguarding.referral.create"))
+
+            visible = safeguarding.list_assigned_safeguarding_cases(
+                school.id, "pending", psychologist, db
+            )
+            assert len(visible) == 1
+            assert visible[0]["learner_display_name"] == "Aysel"
+            assert visible[0]["learner_id"] == learner.id
+
+            with pytest.raises(HTTPException) as denied:
+                safeguarding.list_assigned_safeguarding_cases(
+                    school.id, "pending", teacher, db
+                )
+            assert denied.value.status_code == 403
+    finally:
+        engine.dispose()
+
+
+def test_unassigned_referral_is_anonymous_to_director_until_assigned(tmp_path):
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "learner2@school.test", "student", "Nigar")
+            director = _user(db, "director@school.test", name="Director")
+            psychologist1 = _user(db, "psych1@school.test", name="Psychologist 1")
+            psychologist2 = _user(db, "psych2@school.test", name="Psychologist 2")
+            school = _school(db, "school-two")
+            _member(db, school, learner, "student")
+            _member(db, school, director, "director")
+            _member(db, school, psychologist1, "psychologist")
+            _member(db, school, psychologist2, "psychologist")
+
+            case = create_or_update_ai_safeguarding_referral(
+                db, learner, _risk(RiskLevel.CRITICAL, ("self_harm",), ("self_harm:current",)),
+                class_id=None, retention_days=7,
+            )
+            assert case is not None
+            assert case.assigned_to is None
+            assert case.status == "pending_assignment"
+            dispatch = safeguarding.list_unassigned_safeguarding_cases(school.id, director, db)
+            assert len(dispatch) == 1
+            assert dispatch[0]["id"] == case.id
+            assert "learner_id" not in dispatch[0]
+            assert "learner_display_name" not in dispatch[0]
+
+            assigned = safeguarding.assign_safeguarding_case(
+                case.id,
+                school.id,
+                SafeguardingAssignmentRequest(psychologist_user_id=psychologist1.id),
+                director,
+                db,
+            )
+            assert assigned["status"] == "pending"
+
+            assert safeguarding.list_assigned_safeguarding_cases(
+                school.id, "pending", psychologist2, db
+            ) == []
+            assigned_cases = safeguarding.list_assigned_safeguarding_cases(
+                school.id, "pending", psychologist1, db
+            )
+            assert len(assigned_cases) == 1
+            assert assigned_cases[0]["learner_display_name"] == "Nigar"
+    finally:
+        engine.dispose()
+
+
+def test_referral_updates_existing_open_case_without_duplicate_or_downgrade(tmp_path):
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "learner3@school.test", "student")
+            psychologist = _user(db, "psych3@school.test")
+            school = _school(db, "school-three")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+
+            first = create_or_update_ai_safeguarding_referral(
+                db, learner, _risk(RiskLevel.ELEVATED, ("acute_distress",)),
+                class_id=None, retention_days=14,
+            )
+            second = create_or_update_ai_safeguarding_referral(
+                db, learner, _risk(RiskLevel.CRITICAL, ("self_harm",), ("self_harm:current",)),
+                class_id=None, retention_days=14,
+            )
+            assert first.id == second.id
+            assert second.risk_level == "urgent"
+            assert set(second.categories) == {"acute_distress", "self_harm"}
+            assert len(list(db.scalars(select(SafeguardingReferral)).all())) == 1
+    finally:
+        engine.dispose()
+
+
+def test_director_cannot_read_student_case_and_only_assigned_psychologist_can_update(tmp_path):
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "learner4@school.test", "student", "Leyla")
+            director = _user(db, "director4@school.test")
+            psychologist = _user(db, "psych4@school.test")
+            other_psychologist = _user(db, "psych5@school.test")
+            school = _school(db, "school-four")
+            _member(db, school, learner, "student")
+            _member(db, school, director, "director")
+            _member(db, school, psychologist, "psychologist")
+            _member(db, school, other_psychologist, "psychologist")
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="serious",
+                categories=["bullying"],
+                reason_codes=["bullying:current"],
+                status="pending",
+                expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+            )
+            db.add(case)
+            db.commit()
+            case_id = case.id
+
+            with pytest.raises(HTTPException) as director_denied:
+                safeguarding.list_assigned_safeguarding_cases(
+                    school.id, "pending", director, db
+                )
+            assert director_denied.value.status_code == 403
+
+            with pytest.raises(HTTPException) as other_denied:
+                safeguarding.update_assigned_safeguarding_case(
+                    case_id,
+                    school.id,
+                    SafeguardingCaseStatusUpdate(status="acknowledged"),
+                    other_psychologist,
+                    db,
+                )
+            assert other_denied.value.status_code == 404
+
+            updated = safeguarding.update_assigned_safeguarding_case(
+                case_id,
+                school.id,
+                SafeguardingCaseStatusUpdate(status="acknowledged"),
+                psychologist,
+                db,
+            )
+            assert updated["status"] == "acknowledged"
+
+            with pytest.raises(HTTPException) as close_without_code:
+                safeguarding.update_assigned_safeguarding_case(
+                    case_id,
+                    school.id,
+                    SafeguardingCaseStatusUpdate(status="closed"),
+                    psychologist,
+                    db,
+                )
+            assert close_without_code.value.status_code == 422
+    finally:
+        engine.dispose()
+
+
+def test_ambiguous_multi_school_membership_does_not_broadcast_referral(tmp_path):
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "learner5@school.test", "student")
+            school1 = _school(db, "school-five-a")
+            school2 = _school(db, "school-five-b")
+            psychologist1 = _user(db, "psych6@school.test")
+            psychologist2 = _user(db, "psych7@school.test")
+            _member(db, school1, learner, "student")
+            _member(db, school2, learner, "student")
+            _member(db, school1, psychologist1, "psychologist")
+            _member(db, school2, psychologist2, "psychologist")
+
+            result = create_or_update_ai_safeguarding_referral(
+                db, learner, _risk(), class_id=None, retention_days=30
+            )
+            assert result is None
+            assert db.scalar(select(SafeguardingReferral)) is None
+    finally:
+        engine.dispose()
