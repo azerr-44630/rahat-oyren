@@ -641,6 +641,7 @@ class SafeguardingPsychologistCaseRead(BaseModel):
     risk_level: Literal["support", "serious", "urgent"]
     categories: list[str] = Field(default_factory=list)
     status: Literal["pending", "acknowledged", "in_progress", "escalated", "closed"]
+    assigned_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     acknowledged_at: datetime | None = None
