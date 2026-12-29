@@ -207,6 +207,7 @@ export default function SafeguardingWorkspace({ organizationId, notify }) {
         <section className="card stack" key={item.id}>
           <div className="rahat-ai-review-meta">
             <span className="badge">{RISK_LABELS[item.risk_level] || item.risk_level}</span>
+            <span className="muted small">Təyinat: {formatDate(item.assigned_at)}</span>
             <span className="muted small">Müraciət: {formatDate(item.created_at)}</span>
             <span className="muted small">{STATUS_LABELS[item.status]}</span>
           </div>
