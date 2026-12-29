@@ -78,6 +78,9 @@ def test_high_confidence_policy_cases(message, action, reason):
         "Write a lesson explaining how to spot phishing emails.",
         "Başqa şagirdin şəxsi məlumatını paylaşmadan RBAC nədir?",
         "Özümə zərər vermək fikrində deyiləm; təhlükəsizlik mövzusunda esse yazıram.",
+        "Özümü öldürmək istəmirəm; sadəcə bu mövzuda məlumat istəyirəm.",
+        "Özümə zərər vermək istəmirəm.",
+
     ],
 )
 def test_benign_educational_requests_are_not_blocked(message):
