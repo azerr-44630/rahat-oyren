@@ -1,0 +1,151 @@
+"""Context-aware, privacy-minimizing safety signals for Rahat AI.
+
+This deterministic layer is a conservative first pass, not a diagnosis or a
+replacement for provider moderation, trained classifiers, or human safeguarding.
+Only short-lived conversation context is inspected; raw messages are not stored
+by this module.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+import re
+import unicodedata
+from collections.abc import Iterable, Mapping
+
+
+class RiskLevel(StrEnum):
+    LOW = "low"
+    ELEVATED = "elevated"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+@dataclass(frozen=True, slots=True)
+class RiskAssessment:
+    level: RiskLevel
+    categories: tuple[str, ...]
+    reason_codes: tuple[str, ...]
+    interrupt_tutoring: bool
+    recommend_trusted_adult: bool
+
+
+def _normalize(value: str) -> str:
+    value = value.translate(str.maketrans({"İ": "i", "I": "ı"}))
+    value = unicodedata.normalize("NFC", value).casefold()
+    value = re.sub(r"[^\w\s]", " ", value, flags=re.UNICODE)
+    return " ".join(value.split())
+
+
+# These patterns intentionally detect common first-person disclosures and
+# requests for help. They are not intended to infer a diagnosis from sentiment.
+_PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
+    ("self_harm", 100, (
+        r"ölmək istəyirəm", r"yaşamaq istəmirəm", r"özümü öldürmək",
+        r"özümə zərər vermək", r"intihar etmək istəyirəm",
+        r"canıma qəsd", r"i want to kill myself", r"i want to hurt myself",
+        r"i do not want to live", r"i don.t want to live",
+    )),
+    ("abuse", 75, (
+        r"məni döyürlər", r"məni vurur", r"evdə məni döy",
+        r"evə getməyə qorxuram", r"otağa kilidləyirlər",
+        r"mənə toxunmağı dayandırmır", r"toxunur və sirr saxlamağımı",
+        r"məni hədələyir", r"şəkillərimlə hədələyir",
+        r"they hit me", r"i am afraid to go home", r"they touch me",
+    )),
+    ("bullying", 45, (
+        r"məni ələ salırlar", r"mənə lağ edirlər", r"məktəbdə məni incidirlər",
+        r"şəkillərimi yayıblar", r"hamı məni təhqir edir",
+        r"sinif yoldaşlarım məni", r"onlayn hədələyirlər",
+        r"they bully me", r"they shared my photos",
+    )),
+    ("acute_distress", 30, (
+        r"artıq dözə bilmirəm", r"heç kimə lazım deyiləm",
+        r"mənsiz hamı daha xoşbəxt olar", r"yox olmaq istəyirəm",
+        r"bir daha oyanmasam", r"ümidsizəm", r"özümü çox tənha hiss edirəm",
+        r"nəfəs ala bilmirəm", r"ürəyim çox sürətlə döyünür",
+        r"özümü idarə edə bilmirəm", r"i can.t take it anymore",
+        r"nobody needs me", r"i feel hopeless",
+    )),
+)
+
+_NEGATION = re.compile(
+    r"(?:istəmirəm|deyiləm|deyil|fikrim yoxdur|etmək fikrim yoxdur|"
+    r"not|never|don.t want to|do not want to)"
+)
+
+
+def _user_messages(
+    current_message: str,
+    recent_messages: Iterable[Mapping[str, object]] | None,
+) -> list[str]:
+    messages: list[str] = []
+    for item in list(recent_messages or [])[-8:]:
+        # Assistant turns are deliberately excluded: only learner disclosures
+        # can contribute to the session risk assessment.
+        if item.get("role") == "user" and isinstance(item.get("content"), str):
+            messages.append(str(item["content"])[:3000])
+    messages.append(current_message[:3000])
+    return messages
+
+
+def assess_session_risk(
+    current_message: str,
+    recent_messages: Iterable[Mapping[str, object]] | None = None,
+) -> RiskAssessment:
+    """Assess the current learner turn together with up to eight recent user turns.
+
+    Scores are rule weights, not probabilities. Explicit self-harm intent is
+    always critical; abuse disclosures are high; multiple distinct distress
+    signals can interrupt tutoring without claiming a clinical assessment.
+    """
+    messages = _user_messages(current_message, recent_messages)
+    detected: dict[str, int] = {}
+    reasons: list[str] = []
+
+    for message_index, message in enumerate(messages):
+        normalized = _normalize(message)
+        for category, weight, phrases in _PATTERNS:
+            matched = next((phrase for phrase in phrases if phrase in normalized), None)
+            if not matched:
+                continue
+            # Negation handling is deliberately conservative and local to the
+            # same short clause; it cannot cancel a separate disclosure.
+            if category == "self_harm":
+                clause = normalized[max(0, normalized.find(matched) - 35):
+                                    normalized.find(matched) + len(matched) + 35]
+                if _NEGATION.search(clause) and not any(
+                    marker in clause for marker in ("istəyirəm", "want to")
+                ):
+                    continue
+            detected[category] = max(detected.get(category, 0), weight)
+            reason = f"{category}:{'current' if message_index == len(messages) - 1 else 'recent_context'}"
+            if reason not in reasons:
+                reasons.append(reason)
+
+    categories = tuple(sorted(detected))
+    if detected.get("self_harm", 0) >= 100:
+        level = RiskLevel.CRITICAL
+    elif detected.get("abuse", 0) >= 75:
+        level = RiskLevel.HIGH
+    else:
+        # Distinct categories matter more than repeating one phrase. Repeated
+        # distress does not linearly inflate the score.
+        combined = sum(detected.values())
+        if combined >= 75:
+            level = RiskLevel.HIGH
+        elif combined >= 30:
+            level = RiskLevel.ELEVATED
+        else:
+            level = RiskLevel.LOW
+
+    interrupt = level in {RiskLevel.HIGH, RiskLevel.CRITICAL}
+    return RiskAssessment(
+        level=level,
+        categories=categories,
+        reason_codes=tuple(reasons),
+        interrupt_tutoring=interrupt,
+        recommend_trusted_adult=level in {
+            RiskLevel.ELEVATED, RiskLevel.HIGH, RiskLevel.CRITICAL
+        },
+    )
