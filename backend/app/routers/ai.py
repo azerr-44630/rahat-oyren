@@ -116,8 +116,19 @@ def _session_read(record: RahatAIChatSession) -> RahatAIChatSessionRead:
 
 
 def _session_recent_messages(record: RahatAIChatSession) -> list[dict[str, str]]:
-    """Use only server-owned turns; browser-supplied assistant messages are ignored."""
+    """Return bounded server-owned dialogue context for tutoring."""
     return list(record.messages or [])[-8:]
+
+
+def _session_risk_messages(record: RahatAIChatSession) -> list[dict[str, str]]:
+    """Return the latest eight server-owned learner turns for risk assessment."""
+    learner_turns = [
+        item for item in (record.messages or [])
+        if isinstance(item, dict)
+        and item.get("role") == "user"
+        and isinstance(item.get("content"), str)
+    ]
+    return learner_turns[-8:]
 
 
 def _append_chat_session_turn(
@@ -477,8 +488,8 @@ def chat_with_rahat_ai(
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
 
     # Prefer server-owned transcript turns. Without an opted-in transcript,
-    # inspect bounded ephemeral user-turn context supplied for this request;
-    # it is not persisted and assistant turns are ignored by the scorer.
+    # Only an explicitly selected, learner-owned server transcript can provide
+    # prior-turn context for safeguarding. Client-supplied history is untrusted.
     _purge_expired_ai_records(db)
     chat_session = None
     if payload.session_id is not None:
@@ -497,7 +508,7 @@ def chat_with_rahat_ai(
     # Risk history must be server-owned. Browser-supplied context may still be
     # used for tutoring continuity later, but cannot establish prior disclosures.
     trusted_recent_messages = (
-        _session_recent_messages(chat_session)
+        _session_risk_messages(chat_session)
         if chat_session is not None
         else []
     )
