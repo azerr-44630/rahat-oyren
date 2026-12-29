@@ -296,9 +296,16 @@ def test_safeguarding_referrals_are_disabled_by_default_and_require_approved_ret
     assert Settings().rahat_ai_safeguarding_referrals_enabled is False
     with pytest.raises(RuntimeError):
         Settings(rahat_ai_safeguarding_referrals_enabled=True)
+    with pytest.raises(RuntimeError, match="SLA"):
+        Settings(
+            rahat_ai_safeguarding_referrals_enabled=True,
+            safeguarding_case_retention_days=30,
+            safeguarding_ack_sla_minutes=15,
+        )
     enabled = Settings(
         rahat_ai_safeguarding_referrals_enabled=True,
         safeguarding_case_retention_days=30,
+        safeguarding_ack_sla_minutes=15,
     )
     assert enabled.safeguarding_case_retention_days == 30
     with pytest.raises(RuntimeError, match="production mühitində"):
