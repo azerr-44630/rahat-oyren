@@ -881,3 +881,42 @@ def test_explicit_policy_self_harm_signal_cannot_be_lost_by_risk_classifier():
     assert referral_risk.recommend_trusted_adult is True
     assert "self_harm" in referral_risk.categories
     assert "self_harm_immediate_risk" in referral_risk.reason_codes
+
+
+def test_psychologist_membership_does_not_grant_general_school_or_class_student_access(tmp_path):
+    from fastapi import HTTPException
+
+    from app.deps import get_class_for_user, get_active_org_roles
+
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "psych-access-learner@school.test", "student")
+            creator = _user(db, "psych-access-creator@school.test")
+            psychologist = _user(db, "psych-access-psychologist@school.test")
+            school = _school(db, "psych-access-school")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+            classroom = Classroom(
+                organization_id=school.id,
+                created_by=creator.id,
+                name="Private class",
+                join_code="PSYCH-ACCESS-01",
+            )
+            db.add(classroom)
+            db.flush()
+            db.add(
+                ClassMember(
+                    class_id=classroom.id,
+                    user_id=learner.id,
+                    role="student",
+                )
+            )
+            db.flush()
+
+            assert get_active_org_roles(psychologist.id, school.id, db) == {"psychologist"}
+            with pytest.raises(HTTPException) as exc:
+                get_class_for_user(classroom.id, psychologist, db)
+            assert exc.value.status_code == 403
+    finally:
+        engine.dispose()
