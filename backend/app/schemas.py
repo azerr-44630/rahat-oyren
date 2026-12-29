@@ -658,7 +658,7 @@ class SafeguardingDispatchRead(BaseModel):
     risk_level: Literal["support", "serious", "urgent"]
     categories: list[str] = Field(default_factory=list)
     created_at: datetime
-    status: Literal["pending_assignment", "pending"]
+    status: Literal["pending_assignment", "pending", "escalated"]
 
 
 class SafeguardingAssignmentRequest(BaseModel):
