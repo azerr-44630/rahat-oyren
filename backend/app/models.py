@@ -928,6 +928,54 @@ class SafeguardingSystemEvent(Base):
     )
 
 
+class SafeguardingNotification(Base):
+    """Generic, non-identifying email notification for a safeguarding referral."""
+
+    __tablename__ = "safeguarding_notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('new_referral', 'assignment', 'escalation')",
+            name="ck_safeguarding_notifications_kind",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'sent', 'failed')",
+            name="ck_safeguarding_notifications_status",
+        ),
+        CheckConstraint("attempts >= 0", name="ck_safeguarding_notifications_attempts"),
+        UniqueConstraint(
+            "referral_id",
+            "recipient_user_id",
+            "kind",
+            name="uq_safeguarding_notifications_referral_recipient_kind",
+        ),
+        Index("ix_safeguarding_notifications_due", "status", "next_attempt_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    referral_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("safeguarding_referrals.id", ondelete="CASCADE"), nullable=False
+    )
+    recipient_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), default="pending", server_default="pending", nullable=False
+    )
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_error: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class AuthRateLimitBucket(Base):
     """Hashed, short-lived counters for authentication abuse protection."""
 
