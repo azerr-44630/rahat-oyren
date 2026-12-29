@@ -116,7 +116,7 @@ def create_or_update_ai_safeguarding_referral(
             case.assigned_to = psychologists[0] if len(psychologists) == 1 else None
             if case.assigned_to is None:
                 case.status = "pending_assignment"
-            elif case.status == "pending_assignment":
+            elif case.status in {"pending_assignment", "escalated"}:
                 case.status = "pending"
         existing_expiry = case.expires_at
         if existing_expiry.tzinfo is None:
@@ -158,7 +158,11 @@ def create_or_update_ai_safeguarding_referral(
             case.reason_codes = sorted(set(case.reason_codes or []).union(reason_codes))
             if case.assigned_to not in psychologists:
                 case.assigned_to = psychologists[0] if len(psychologists) == 1 else None
-                case.status = "pending" if case.assigned_to is not None else "pending_assignment"
+                if case.assigned_to is not None:
+                    if case.status in {"pending_assignment", "escalated"}:
+                        case.status = "pending"
+                else:
+                    case.status = "pending_assignment"
             existing_expiry = case.expires_at
             if existing_expiry.tzinfo is None:
                 existing_expiry = existing_expiry.replace(tzinfo=timezone.utc)
