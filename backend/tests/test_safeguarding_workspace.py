@@ -13,6 +13,7 @@ from app.models import (
     Organization,
     OrganizationMembership,
     SafeguardingReferral,
+    SafeguardingSystemEvent,
     User,
 )
 from app.routers import safeguarding
@@ -87,7 +88,8 @@ def test_ai_referral_is_assigned_to_the_only_school_psychologist_and_contains_no
             assert case.expires_at is not None
             assert not hasattr(case, "message")
             assert not hasattr(case, "transcript")
-            assert db.scalar(select(AuditLog).where(AuditLog.action == "safeguarding.referral.create"))
+            assert db.scalar(select(SafeguardingSystemEvent).where(SafeguardingSystemEvent.action == "safeguarding.referral.create"))
+            assert db.scalar(select(AuditLog).where(AuditLog.action == "safeguarding.referral.create")) is None
 
             visible = safeguarding.list_assigned_safeguarding_cases(
                 school.id, "pending", psychologist, db
