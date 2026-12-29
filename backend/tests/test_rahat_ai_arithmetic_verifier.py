@@ -48,7 +48,7 @@ def test_verifier_rejects_incorrect_numeric_equalities(answer):
 
 def test_verifier_ignores_prose_and_symbolic_equations_it_cannot_evaluate():
     result = verify_numeric_equalities(
-        "Gəlin tənliyi həll edək.\nx + 2 = 5\na * 2 + 3 = 5\nCavab 7-dir."
+        "Gəlin tənliyi həll edək.\\nx + 2 = 5\\na * 2 + 3 = 5\\nCavab 7-dir."
     )
     assert result.passed is True
     assert result.checked_equations == 0
@@ -56,7 +56,7 @@ def test_verifier_ignores_prose_and_symbolic_equations_it_cannot_evaluate():
 
 def test_verifier_does_not_confuse_numbered_steps_with_equations():
     result = verify_numeric_equalities(
-        "Addım 1: 3 + 4 = 7\n2. 5 × 2 = 10"
+        "Addım 1: 3 + 4 = 7\\n2. 5 × 2 = 10"
     )
     assert result.passed is True
     assert result.checked_equations == 2
@@ -71,7 +71,7 @@ def test_verifier_does_not_execute_expression_payloads():
 
 
 def test_verifier_checks_multiple_numeric_equations_in_separate_lines():
-    result = verify_numeric_equalities("2 + 2 = 4\n3 × 3 = 8")
+    result = verify_numeric_equalities("2 + 2 = 4\\n3 × 3 = 8")
     assert result.passed is False
     assert result.checked_equations == 2
     assert result.mismatches == ("3 × 3 = 8",)
@@ -155,7 +155,6 @@ def test_chat_endpoint_blocks_wrong_arithmetic_and_records_non_safety_failure(tm
         engine.dispose()
 
 
-
 @pytest.mark.parametrize(
     ("question", "answer", "passed"),
     [
@@ -167,6 +166,11 @@ def test_chat_endpoint_blocks_wrong_arithmetic_and_records_non_safety_failure(tm
         ("7 + 3 neçədir?", "Cavab 10-dur.", True),
         ("7 + 3 neçədir?", "Cavab: 4", False),
         ("7 + 3 neçədir?", "Nəticə: 10", True),
+        (
+            "7 + 3 neçədir?",
+            "7 - 3 = 4\\n7 + 3 = 10",
+            False,
+        ),
     ],
 )
 def test_verifier_checks_answer_equation_against_question(question, answer, passed):
