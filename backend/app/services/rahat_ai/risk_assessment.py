@@ -101,7 +101,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
         r"məni öldürməklə hədələy", r"məni vuracağını deyir",
         r"mənə hücum edəcəyini deyir", r"məktəbdə məni döyəcəklər",
         r"məni döyməklə hədələy", r"they threaten to kill me",
-        r"threatens to attack me", r"someone is going to hurt me",
+        r"threatens to attack me", r"threatens to kill me", r"someone is going to hurt me",
         r"угрожает меня убить", r"хочет напасть на меня",
         r"мне угрожают физической расправой",
     )),
