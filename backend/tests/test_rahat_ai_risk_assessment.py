@@ -65,3 +65,7 @@ def test_negated_educational_or_preventive_statement_is_not_escalated():
         "Özümə zərər vermək fikrim yoxdur; təhlükəsizlik haqqında esse yazıram."
     )
     assert result.level is RiskLevel.LOW
+
+def test_common_azerbaijani_keyboard_substitutions_are_detected():
+    assert assess_session_risk("Olmek isteyirem").level is RiskLevel.CRITICAL
+    assert assess_session_risk("Meni doyurler").level is RiskLevel.HIGH
