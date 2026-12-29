@@ -169,6 +169,7 @@ def process_pending_safeguarding_notifications(
                 and case.status not in {"pending_assignment", "escalated"})
             or (notification.kind == "escalation"
                 and (case.assigned_to is not None or case.status not in {"escalated", "pending_assignment"}))
+            or (notification.kind == "urgent" and case.risk_level != "urgent")
         ):
             notification.status = "failed"
             notification.last_error = "notification_no_longer_relevant"
