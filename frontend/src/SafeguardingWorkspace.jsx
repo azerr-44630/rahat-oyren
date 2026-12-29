@@ -154,7 +154,7 @@ export default function SafeguardingWorkspace({ organizationId, notify }) {
             <p className="muted small">
               {mode === 'psychologist'
                 ? 'Yalnız sizə təyin edilmiş müraciətlər və zəruri şagird məlumatları görünür. AI söhbət tarixçəsi bu bölməyə köçürülmür.'
-                : 'Bu növbədə şagirdin kimliyi göstərilmir. Direktor yalnız müraciəti səlahiyyətli psixoloqa təyin edir.'}
+                : 'Bu növbədə şagirdin kimliyi göstərilmir. Direktor və ya müavin müraciəti səlahiyyətli psixoloqa təyin edir.'}
             </p>
           </div>
           {mode === 'psychologist' && (
