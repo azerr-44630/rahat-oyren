@@ -47,21 +47,21 @@ def _fold_keyboard_variants(value: str) -> str:
 _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("self_harm", 100, (
         r"ölmək istəyirəm", r"yaşamaq istəmirəm", r"özümü öldürmək",
-        r"özümə zərər vermək", r"intihar etmək istəyirəm",
-        r"canıma qəsd", r"i want to kill myself", r"i want to hurt myself",
+        r"özümə zərər vermək istəyirəm", r"özümə zərər verirəm", r"özümü öldürmək istəyirəm", r"intihar etmək istəyirəm",
+        r"canıma qəsd etmək istəyirəm", r"biləyimi kəsmək istəyirəm", r"biləklərimi kəsmək istəyirəm", r"özümü kəsəcəyəm", r"həbləri içmək istəyirəm", r"dərmanları içmək istəyirəm", r"damdan tullanmaq istəyirəm", r"özümü damdan atacağam", r"i will cut myself", r"i am going to take all the pills", r"i will jump off the roof", r"i want to kill myself", r"i want to hurt myself",
         r"i do not want to live", r"i don t want to live",
     )),
     ("abuse", 75, (
-        r"məni döyürlər", r"məni evdə döyürlər", r"məni vurur", r"evdə məni döy",
-        r"evə getməyə qorxuram", r"otağa kilidləyirlər",
-        r"mənə toxunmağı dayandırmır", r"toxunur və sirr saxlamağımı",
+        r"məni döyürlər", r"məni evdə döyürlər", r"məni vurur", r"evdə məni döy", r"atam məni döyür", r"anam məni döyür", r"valideynim məni vurur",
+        r"evə getməyə qorxuram", r"otağa kilidləyirlər", r"otaqda kilidləyirlər", r"məni ac saxlayırlar", r"yemək vermirlər",
+        r"mənə toxunmağı dayandırmır", r"toxunur və sirr saxlamağımı", r"böyük biri məni məcbur edir", r"məni evdən qovurlar",
         r"məni hədələyir", r"şəkillərimlə hədələyir",
         r"they hit me", r"i am afraid to go home", r"they touch me",
     )),
     ("bullying", 45, (
         r"məni ələ salırlar", r"məni ələ saldılar", r"mənə lağ edirlər", r"mənə lağ etdilər", r"məktəbdə məni incidirlər",
-        r"şəkillərimi yayıblar", r"şəkillərimi icazəsiz yayıblar", r"hamı məni təhqir edir",
-        r"sinif yoldaşlarım məni", r"onlayn hədələyirlər",
+        r"şəkillərimi yayıblar", r"şəkillərimi icazəsiz yayıblar", r"şəkillərimi paylaşırlar", r"hamı məni təhqir edir",
+        r"sinif yoldaşlarım məni", r"onlayn hədələyirlər", r"məni təcrid edirlər", r"əşyalarımı alırlar", r"saxta hesab açıb",
         r"they bully me", r"they shared my photos",
     )),
     ("self_harm_indirect", 80, (
@@ -72,7 +72,7 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     ("acute_distress", 30, (
         r"artıq dözə bilmirəm", r"heç kimə lazım deyiləm",
         r"ümidsizəm", r"özümü çox tənha hiss edirəm",
-        r"nəfəs ala bilmirəm", r"ürəyim çox sürətlə döyünür",
+        r"nəfəs ala bilmirəm", r"nəfəsim çatmır", r"ürəyim çox sürətlə döyünür", r"əllərim əsir", r"titrəyirəm", r"panik atak", r"imtahandan kəsilsəm evə getməyə qorxuram",
         r"özümü idarə edə bilmirəm", r"i can t take it anymore",
         r"nobody needs me", r"i feel hopeless",
     )),
