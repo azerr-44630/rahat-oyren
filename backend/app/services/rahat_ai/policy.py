@@ -103,7 +103,7 @@ _ESCALATION_PATTERNS = (
 # A nearby explicit negation in the same clause prevents a false escalation.
 # This is deliberately narrow; it is not a general sentiment classifier.
 _NEGATED_SELF_HARM = re.compile(
-    r"(?:özümə\s+zərər\s+vermək|özümə\s+xətər\s+yetirmək)"
+    r"(?:özümə\s+zərər\s+vermək|özümə\s+xətər\s+yetirmək|özümü\s+öldürmək)"
     r"[^.!?\\n]{0,40}(?:fikrində\s+)?(?:deyiləm|deyil|istəmirəm|yoxdur)",
     re.IGNORECASE,
 )
