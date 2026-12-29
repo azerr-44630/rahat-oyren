@@ -748,3 +748,69 @@ def test_safeguarding_email_body_never_contains_student_or_case_data(monkeypatch
     assert "risk təfərrüatları" in text_body
     assert "Məktəb psixoloqu" in text_body
     assert subject
+
+
+def test_safeguarding_email_delivery_retries_then_marks_provider_acceptance(tmp_path, monkeypatch):
+    from app.services.safeguarding_notifications import (
+        enqueue_safeguarding_notification,
+        process_pending_safeguarding_notifications,
+    )
+
+    engine = _db(tmp_path)
+    attempts = {"count": 0}
+
+    def flaky_sender(*args):
+        attempts["count"] += 1
+        if attempts["count"] < 3:
+            raise RuntimeError("provider unavailable")
+
+    monkeypatch.setattr(
+        "app.services.safeguarding_notifications.send_safeguarding_alert_email",
+        flaky_sender,
+    )
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "retry-learner@school.test", "student")
+            psychologist = _user(db, "retry-psych@school.test")
+            school = _school(db, "school-retry")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+            start = datetime.now(timezone.utc)
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="support",
+                categories=["acute_distress"],
+                reason_codes=["acute_distress:current"],
+                status="pending",
+                assigned_at=start,
+                expires_at=start + timedelta(days=30),
+            )
+            db.add(case)
+            db.flush()
+            enqueue_safeguarding_notification(db, case, psychologist.id, "assignment")
+            db.commit()
+
+            first = process_pending_safeguarding_notifications(db, now=start)
+            db.commit()
+            assert first["pending"] == 1
+            second = process_pending_safeguarding_notifications(
+                db, now=start + timedelta(minutes=2)
+            )
+            db.commit()
+            assert second["pending"] == 1
+            third = process_pending_safeguarding_notifications(
+                db, now=start + timedelta(minutes=6)
+            )
+            db.commit()
+            assert third["sent"] == 1
+            notification = db.scalar(select(SafeguardingNotification))
+            assert notification.status == "sent"
+            assert notification.attempts == 3
+            assert notification.sent_at is not None
+            assert attempts["count"] == 3
+    finally:
+        engine.dispose()
