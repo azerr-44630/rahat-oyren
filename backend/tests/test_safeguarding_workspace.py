@@ -276,6 +276,13 @@ def test_safeguarding_referrals_are_disabled_by_default_and_require_approved_ret
         safeguarding_case_retention_days=30,
     )
     assert enabled.safeguarding_case_retention_days == 30
+    with pytest.raises(RuntimeError, match="production mühitində"):
+        Settings(
+            app_env="production",
+            jwt_secret_key="test-secret",
+            rahat_ai_safeguarding_referrals_enabled=True,
+            safeguarding_case_retention_days=30,
+        )
 
 
 def test_only_school_director_can_assign_psychologist_membership(tmp_path):
