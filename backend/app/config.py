@@ -58,6 +58,7 @@ class Settings:
     rahat_ai_teacher_review_enabled: bool = False
     rahat_ai_safeguarding_referrals_enabled: bool = False
     safeguarding_case_retention_days: int | None = None
+    safeguarding_ack_sla_minutes: int | None = None
     rahat_ai_verified_corpus_path: str | None = None
     rahat_ai_tokenizer_path: str | None = None
     rahat_ai_model_dir: str | None = None
@@ -127,6 +128,14 @@ class Settings:
             raise ValueError("RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS 1–3650 aralığında olmalıdır")
         if self.rahat_ai_safeguarding_referrals_enabled and self.safeguarding_case_retention_days is None:
             raise RuntimeError("Safeguarding müraciətlərini aktivləşdirmək üçün hüquqi qaydada təsdiqlənmiş saxlanma müddəti təyin edilməlidir")
+        if self.safeguarding_ack_sla_minutes is not None and (
+            isinstance(self.safeguarding_ack_sla_minutes, bool)
+            or not isinstance(self.safeguarding_ack_sla_minutes, int)
+            or not 1 <= self.safeguarding_ack_sla_minutes <= 1440
+        ):
+            raise ValueError("RAHAT_AI_SAFEGUARDING_ACK_SLA_MINUTES 1–1440 aralığında olmalıdır")
+        if self.rahat_ai_safeguarding_referrals_enabled and self.safeguarding_ack_sla_minutes is None:
+            raise RuntimeError("Safeguarding müraciətlərini aktivləşdirmək üçün məktəbin təsdiqlənmiş cavab SLA-sı təyin edilməlidir")
         if self.rahat_ai_safeguarding_referrals_enabled and self.app_env.strip().lower() in {"production", "prod"}:
             raise RuntimeError("Safeguarding bildirişləri və növbətçi cavab mexanizmi tamamlanmadan production mühitində referral funksiyası aktivləşdirilə bilməz")
         if not isinstance(self.rahat_ai_local_enabled, bool):
@@ -221,6 +230,16 @@ class Settings:
             )
         except ValueError as exc:
             raise ValueError("RAHAT_AI_SAFEGUARDING_CASE_RETENTION_DAYS tam ədəd olmalıdır") from exc
+        raw_safeguarding_ack_sla = _normalize_optional_str(
+            os.getenv("RAHAT_AI_SAFEGUARDING_ACK_SLA_MINUTES")
+        )
+        try:
+            safeguarding_ack_sla_minutes = (
+                int(raw_safeguarding_ack_sla)
+                if raw_safeguarding_ack_sla is not None else None
+            )
+        except ValueError as exc:
+            raise ValueError("RAHAT_AI_SAFEGUARDING_ACK_SLA_MINUTES tam ədəd olmalıdır") from exc
         rahat_ai_local_enabled = _parse_bool(
             os.getenv("RAHAT_AI_LOCAL_ENABLED", "false"),
             name="RAHAT_AI_LOCAL_ENABLED",
@@ -287,6 +306,7 @@ class Settings:
             rahat_ai_teacher_review_enabled=rahat_ai_teacher_review_enabled,
             rahat_ai_safeguarding_referrals_enabled=rahat_ai_safeguarding_referrals_enabled,
             safeguarding_case_retention_days=safeguarding_case_retention_days,
+            safeguarding_ack_sla_minutes=safeguarding_ack_sla_minutes,
             rahat_ai_verified_corpus_path=rahat_ai_verified_corpus_path,
             rahat_ai_tokenizer_path=rahat_ai_tokenizer_path,
             rahat_ai_model_dir=rahat_ai_model_dir,
