@@ -59,7 +59,7 @@ from app.services.rahat_ai.review_integrity import (
     content_hmac,
     serialize_context_messages,
 )
-from app.services.rahat_ai.risk_assessment import assess_session_risk
+from app.services.rahat_ai.risk_assessment import RiskAssessment, RiskLevel, assess_session_risk
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
@@ -518,14 +518,27 @@ def chat_with_rahat_ai(
     # context. This is a safeguarding signal, not a clinical assessment.
     policy = evaluate_request(payload.message)
     risk = assess_session_risk(payload.message, trusted_recent_messages)
-    if risk.interrupt_tutoring and getattr(settings, "rahat_ai_safeguarding_referrals_enabled", False):
+    referral_risk = risk
+    if (
+        policy.action is PolicyAction.ESCALATE
+        and policy.reason_code == "self_harm_immediate_risk"
+        and not risk.interrupt_tutoring
+    ):
+        referral_risk = RiskAssessment(
+            level=RiskLevel.CRITICAL,
+            categories=tuple(sorted(set(risk.categories) | {"self_harm"})),
+            reason_codes=tuple(sorted(set(risk.reason_codes) | {policy.reason_code})),
+            interrupt_tutoring=True,
+            recommend_trusted_adult=True,
+        )
+    if referral_risk.interrupt_tutoring and getattr(settings, "rahat_ai_safeguarding_referrals_enabled", False):
         retention_days = getattr(settings, "safeguarding_case_retention_days", None)
         if retention_days is not None:
             try:
                 create_or_update_ai_safeguarding_referral(
                     db,
                     current_user,
-                    risk,
+                    referral_risk,
                     class_id=payload.class_id,
                     retention_days=retention_days,
                 )
