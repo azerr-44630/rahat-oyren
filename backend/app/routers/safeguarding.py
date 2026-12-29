@@ -115,7 +115,7 @@ def list_unassigned_safeguarding_cases(
         .where(
             SafeguardingReferral.organization_id == organization_id,
             SafeguardingReferral.assigned_to.is_(None),
-            SafeguardingReferral.status == "pending_assignment",
+            SafeguardingReferral.status.in_(("pending_assignment", "escalated")),
             SafeguardingReferral.expires_at > now,
         )
         .order_by(SafeguardingReferral.created_at.asc())
@@ -166,7 +166,7 @@ def assign_safeguarding_case(
             SafeguardingReferral.id == case_id,
             SafeguardingReferral.organization_id == organization_id,
             SafeguardingReferral.assigned_to.is_(None),
-            SafeguardingReferral.status == "pending_assignment",
+            SafeguardingReferral.status.in_(("pending_assignment", "escalated")),
             SafeguardingReferral.expires_at > datetime.now(timezone.utc),
         )
         .with_for_update()
@@ -223,6 +223,8 @@ def update_assigned_safeguarding_case(
         raise HTTPException(status_code=409, detail="Bu müraciət üçün status keçidi icazəli deyil")
     now = datetime.now(timezone.utc)
     case.status = payload.status
+    if payload.status == "escalated":
+        case.assigned_to = None
     if payload.status == "acknowledged":
         case.acknowledged_at = now
     if payload.status == "closed":
