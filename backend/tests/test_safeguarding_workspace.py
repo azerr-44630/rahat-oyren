@@ -586,7 +586,7 @@ def test_safeguarding_email_notification_is_generic_and_delivery_is_audited(tmp_
             assert sent == [("assignment", psychologist.email, psychologist.display_name)]
             notification = db.scalar(select(SafeguardingNotification))
             assert notification.status == "sent"
-            assert notification.delivered_at is not None
+            assert notification.sent_at is not None
             event = db.scalar(
                 select(SafeguardingSystemEvent).where(
                     SafeguardingSystemEvent.referral_id == case.id,
