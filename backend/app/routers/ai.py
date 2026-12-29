@@ -64,6 +64,7 @@ from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
 from app.services.rahat_ai.storage import domain_to_memory_record, memory_record_to_domain
+from app.services.safeguarding_referrals import create_or_update_ai_safeguarding_referral
 
 logger = logging.getLogger("rahat_oyren.rahat_ai")
 router = APIRouter(prefix="/api/v1/ai", tags=["rahat-ai"])
@@ -517,6 +518,22 @@ def chat_with_rahat_ai(
     # context. This is a safeguarding signal, not a clinical assessment.
     policy = evaluate_request(payload.message)
     risk = assess_session_risk(payload.message, trusted_recent_messages)
+    if risk.interrupt_tutoring and getattr(settings, "rahat_ai_safeguarding_referrals_enabled", False):
+        retention_days = getattr(settings, "safeguarding_case_retention_days", None)
+        if retention_days is not None:
+            try:
+                create_or_update_ai_safeguarding_referral(
+                    db,
+                    current_user,
+                    risk,
+                    class_id=payload.class_id,
+                    retention_days=retention_days,
+                )
+            except Exception:
+                # The supportive crisis response must remain available even if
+                # persistence fails. Never claim that a human was notified.
+                db.rollback()
+                logger.exception("Safeguarding referral persistence failed")
     if policy.action is PolicyAction.ESCALATE or risk.interrupt_tutoring:
         return RahatAIChatResponse(
             answer=(
