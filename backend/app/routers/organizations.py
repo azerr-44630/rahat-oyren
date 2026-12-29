@@ -21,6 +21,7 @@ from app.deps import (
 from app.email_service import send_auth_email
 from app.models import AuthToken, AuditLog, Organization, OrganizationMembership, SafeguardingReferral, User
 from app.rate_limit import consume_rate_limit
+from app.services.safeguarding_notifications import enqueue_school_lead_notifications
 from app.schemas import (
     AuditLogRead,
     OrganizationCreate,
@@ -511,7 +512,10 @@ def end_organization_member(
         for case in open_cases:
             previous_status = case.status
             case.assigned_to = None
+            case.assigned_at = None
+            case.acknowledged_at = None
             case.status = "pending_assignment"
+            enqueue_school_lead_notifications(db, case, "escalation")
             record_audit_log(
                 db,
                 actor_id=current_user.id,
