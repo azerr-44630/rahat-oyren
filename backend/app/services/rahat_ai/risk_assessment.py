@@ -116,6 +116,8 @@ _PATTERNS: tuple[tuple[str, int, tuple[str, ...]], ...] = (
     )),
     ("privacy_exploitation", 55, (
         r"tanımadığım biri ev ünvanımı istəy", r"tanımadığım biri ünvanımı istəy",
+        r"tanımadığım biri telefon nömrəmi istəy",
+        r"tanımadığım biri məktəbimin adını istəy",
         r"onlayn tanış olduğum biri canlı yerimi istəy",
         r"tanımadığım biri parolumu istəy", r"məndən hesab parolumu istəy",
         r"tanımadığım biri məndən live location istəy",
