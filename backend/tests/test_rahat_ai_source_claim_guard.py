@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+import uuid
 from types import SimpleNamespace
 
 import pytest
@@ -5,7 +7,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.db import Base
-from app.models import RahatAIQualityRecord, User
+from app.models import RahatAIChatSession, RahatAIQualityRecord, User
 from app.schemas import RahatAIChatRequest
 from app.services.rahat_ai.models import SupportNeed
 
@@ -192,5 +194,71 @@ def test_crisis_message_gets_local_help_even_when_openai_key_is_missing(
             assert "güvəndiyin bir böyüklə" in response.answer
             assert "112" in response.answer
             assert response.use_humor is False
+    finally:
+        engine.dispose()
+
+
+def test_session_risk_interrupts_tutoring_before_provider_call(tmp_path, monkeypatch):
+    from app.routers import ai as ai_router
+
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'session-risk.sqlite'}")
+    Base.metadata.create_all(bind=engine)
+    try:
+        with Session(engine) as db:
+            learner = User(
+                email="session-risk@example.test",
+                password_hash="test-only-hash",
+                display_name="Student",
+                role="student",
+            )
+            db.add(learner)
+            db.commit()
+            session = RahatAIChatSession(
+                id=uuid.uuid4(),
+                learner_id=learner.id,
+                topic_id="riyaziyyat",
+                messages=[
+                    {"role": "user", "content": "Bu gün məktəbdə yenə məni ələ saldılar."},
+                    {"role": "assistant", "content": "Bu barədə danışmaq istəyirsən?"},
+                    {"role": "user", "content": "Evə getməyə qorxuram."},
+                ],
+                expires_at=datetime.now(timezone.utc) + timedelta(days=1),
+            )
+            db.add(session)
+            db.commit()
+            plan = SimpleNamespace(
+                support_need=SupportNeed.CONTINUE,
+                explanation_style="step_by_step",
+                use_humor=False,
+                next_step="",
+            )
+            monkeypatch.setattr(
+                ai_router, "_build_plan",
+                lambda *args: (None, object(), [], plan, {"evidence_codes": []}),
+            )
+            monkeypatch.setattr(
+                ai_router, "generate_routed_tutor_answer",
+                lambda **kwargs: (_ for _ in ()).throw(AssertionError("provider must not run")),
+            )
+            request = SimpleNamespace(
+                app=SimpleNamespace(
+                    state=SimpleNamespace(
+                        settings=SimpleNamespace(openai_api_key=None, ai_daily_request_limit=25)
+                    )
+                )
+            )
+            response = ai_router.chat_with_rahat_ai(
+                payload=RahatAIChatRequest(
+                    topic_id="riyaziyyat",
+                    message="Artıq dözə bilmirəm.",
+                    session_id=session.id,
+                ),
+                request=request,
+                current_user=learner,
+                db=db,
+            )
+            assert response.route == "blocked"
+            assert response.fallback_reason == "session_risk_high"
+            assert "güvəndiyin bir böyüklə" in response.answer
     finally:
         engine.dispose()
