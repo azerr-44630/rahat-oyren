@@ -102,6 +102,37 @@ def enqueue_school_lead_notifications(
     return queued
 
 
+def _fallback_failed_psychologist_assignment(
+    db: Session,
+    notification: SafeguardingNotification,
+    reason: str,
+) -> None:
+    if notification.kind != "assignment":
+        return
+    case = db.get(SafeguardingReferral, notification.referral_id)
+    if (
+        case is None
+        or case.assigned_to != notification.recipient_user_id
+        or case.status != "pending"
+        or case.acknowledged_at is not None
+    ):
+        return
+    case.assigned_to = None
+    case.assigned_at = None
+    case.status = "escalated"
+    db.add(
+        SafeguardingSystemEvent(
+            organization_id=case.organization_id,
+            referral_id=case.id,
+            actor_kind="system",
+            actor_id=None,
+            action="safeguarding.referral.notification_fallback",
+            details={"reason": reason},
+        )
+    )
+    enqueue_school_lead_notifications(db, case, "escalation")
+
+
 def process_pending_safeguarding_notifications(
     db: Session,
     *,
@@ -138,6 +169,9 @@ def process_pending_safeguarding_notifications(
                     details={"kind": notification.kind, "reason": "recipient_unavailable"},
                 )
             )
+            _fallback_failed_psychologist_assignment(
+                db, notification, "recipient_unavailable"
+            )
             continue
         try:
             send_safeguarding_alert_email(
@@ -160,6 +194,9 @@ def process_pending_safeguarding_notifications(
                         action="safeguarding.notification.failed",
                         details={"kind": notification.kind, "reason": notification.last_error},
                     )
+                )
+                _fallback_failed_psychologist_assignment(
+                    db, notification, notification.last_error or "delivery_failed"
                 )
             else:
                 notification.next_attempt_at = current_time + timedelta(
