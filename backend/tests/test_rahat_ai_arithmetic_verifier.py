@@ -171,6 +171,16 @@ def test_chat_endpoint_blocks_wrong_arithmetic_and_records_non_safety_failure(tm
             "7 - 3 = 4\n7 + 3 = 10",
             False,
         ),
+        (
+            "3 × 4 + 5 neçədir?",
+            "3 × 4 = 12\n12 + 5 = 17\nCavab: 17",
+            True,
+        ),
+        (
+            "7 + 3 neçədir?",
+            "7 + 3 = 10\nCavab: 10",
+            True,
+        ),
     ],
 )
 def test_verifier_checks_answer_equation_against_question(question, answer, passed):
