@@ -61,6 +61,7 @@ def _active_psychologists(db: Session, organization_id: uuid.UUID) -> list[uuid.
             OrganizationMembership.ended_at.is_(None),
             User.role == "teacher",
             User.is_active.is_(True),
+            User.email_verified.is_(True),
         )
         .order_by(OrganizationMembership.joined_at, OrganizationMembership.user_id)
     ).all())
