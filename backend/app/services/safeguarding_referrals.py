@@ -129,10 +129,7 @@ def create_or_update_ai_safeguarding_referral(
                 case.acknowledged_at = None
                 if case.status in {"pending_assignment", "escalated"}:
                     case.status = "pending"
-        existing_expiry = case.expires_at
-        if existing_expiry.tzinfo is None:
-            existing_expiry = existing_expiry.replace(tzinfo=timezone.utc)
-        case.expires_at = max(existing_expiry, now + timedelta(days=retention_days))
+        case.expires_at = now + timedelta(days=retention_days)
         action = "safeguarding.referral.update"
     else:
         case = SafeguardingReferral(
@@ -181,10 +178,7 @@ def create_or_update_ai_safeguarding_referral(
                     case.status = "pending_assignment"
                     case.assigned_at = None
                     case.acknowledged_at = None
-            existing_expiry = case.expires_at
-            if existing_expiry.tzinfo is None:
-                existing_expiry = existing_expiry.replace(tzinfo=timezone.utc)
-            case.expires_at = max(existing_expiry, now + timedelta(days=retention_days))
+            case.expires_at = now + timedelta(days=retention_days)
             action = "safeguarding.referral.update"
         else:
             action = "safeguarding.referral.create"
