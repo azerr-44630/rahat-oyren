@@ -936,7 +936,7 @@ class SafeguardingNotification(Base):
     __tablename__ = "safeguarding_notifications"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('new_referral', 'assignment', 'escalation')",
+            "kind IN ('new_referral', 'assignment', 'escalation', 'urgent')",
             name="ck_safeguarding_notifications_kind",
         ),
         CheckConstraint(
