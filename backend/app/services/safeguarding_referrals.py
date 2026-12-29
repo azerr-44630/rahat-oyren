@@ -101,7 +101,6 @@ def create_or_update_ai_safeguarding_referral(
             SafeguardingReferral.organization_id == organization_id,
             SafeguardingReferral.learner_id == learner.id,
             SafeguardingReferral.status.in_(_OPEN_STATUSES),
-            SafeguardingReferral.expires_at > now,
         )
         .with_for_update()
     )
@@ -111,11 +110,16 @@ def create_or_update_ai_safeguarding_referral(
             case.risk_level = level
         case.categories = sorted(set(case.categories or []).union(categories))
         case.reason_codes = sorted(set(case.reason_codes or []).union(reason_codes))
-        if case.assigned_to is None and len(psychologists) == 1:
-            case.assigned_to = psychologists[0]
-            if case.status == "pending_assignment":
+        if case.assigned_to not in psychologists:
+            case.assigned_to = psychologists[0] if len(psychologists) == 1 else None
+            if case.assigned_to is None:
+                case.status = "pending_assignment"
+            elif case.status == "pending_assignment":
                 case.status = "pending"
-        case.expires_at = max(case.expires_at, now + timedelta(days=retention_days))
+        existing_expiry = case.expires_at
+        if existing_expiry.tzinfo is None:
+            existing_expiry = existing_expiry.replace(tzinfo=timezone.utc)
+        case.expires_at = max(existing_expiry, now + timedelta(days=retention_days))
         action = "safeguarding.referral.update"
     else:
         case = SafeguardingReferral(
@@ -141,7 +145,6 @@ def create_or_update_ai_safeguarding_referral(
                     SafeguardingReferral.organization_id == organization_id,
                     SafeguardingReferral.learner_id == learner.id,
                     SafeguardingReferral.status.in_(_OPEN_STATUSES),
-                    SafeguardingReferral.expires_at > now,
                 )
                 .with_for_update()
             )
@@ -151,9 +154,13 @@ def create_or_update_ai_safeguarding_referral(
                 case.risk_level = level
             case.categories = sorted(set(case.categories or []).union(categories))
             case.reason_codes = sorted(set(case.reason_codes or []).union(reason_codes))
-            if case.assigned_to is None and len(psychologists) == 1:
-                case.assigned_to = psychologists[0]
-                case.status = "pending"
+            if case.assigned_to not in psychologists:
+                case.assigned_to = psychologists[0] if len(psychologists) == 1 else None
+                case.status = "pending" if case.assigned_to is not None else "pending_assignment"
+            existing_expiry = case.expires_at
+            if existing_expiry.tzinfo is None:
+                existing_expiry = existing_expiry.replace(tzinfo=timezone.utc)
+            case.expires_at = max(existing_expiry, now + timedelta(days=retention_days))
             action = "safeguarding.referral.update"
         else:
             action = "safeguarding.referral.create"
