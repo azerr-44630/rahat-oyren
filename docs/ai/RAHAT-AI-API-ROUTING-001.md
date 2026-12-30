@@ -127,3 +127,21 @@ A successful local candidate carries `moderation_mode:provider_verified`. The ex
 Provider fallback now applies one total deadline across each provider's input moderation, generation and output moderation calls. Each provider attempt is bounded by the smaller of its per-provider budget and the remaining total budget. SDK automatic retries are disabled; failover to the next configured provider is the explicit retry path. A process-local tenant/provider circuit breaker supports closed/open/half-open with one probe and ignores non-retryable client errors.
 
 **Important remaining limitations:** circuit state is not shared across workers or instances; local inference and the local route's first moderation call are not yet covered by one request-wide deadline; quota refund is not idempotent per request; no live secondary-provider contract test or full timeout/circuit/quota/audit integration test has passed. These are release blockers tracked in Issues #130 and #131.
+
+
+## Request-idempotent quota accounting
+
+The chat endpoint accepts the optional `Idempotency-Key` header (1–128 characters). The frontend supplies a stable key when the learner retries the same message within the active component session. The database uniqueness boundary is `(learner_id, idempotency_key)`; the internal `request_id` remains the response/quality-record identifier.
+
+A reservation is created before provider execution. The ledger and UTC daily aggregate counter are changed in the same database transaction. The aggregate counter is incremented only if it is below the configured daily limit. Duplicate keys return HTTP 409 with the existing request ID/state and do not invoke a provider again.
+
+State transitions are conditional:
+- `reserved → committed` after a provider answer has been generated and recorded.
+- `reserved → refunded` for provider/configuration/safety failure paths.
+- A terminal state cannot be transitioned again. Refund decrements the aggregate counter in the same transaction and floors it at zero.
+
+PostgreSQL transactions use `lock_timeout=1500ms` and `statement_timeout=5000ms` for quota operations.
+
+**User-visible limitation:** a duplicate request currently returns HTTP 409 rather than replaying the original answer. If the provider succeeded but the HTTP response was lost, a learner may not see the answer even though the provider was called and quota committed. The ledger deliberately does not persist answer text. A privacy-compatible recovery design remains required.
+
+**Operational limitations:** a process crash can leave a reservation in `reserved` until the UTC day changes; no lease/reaper exists yet. Idempotency keys are not currently expired or partitioned, so ledger retention and growth need a policy. The frontend key currently survives retries only while the component remains mounted. PostgreSQL race tests exercise 40 concurrent reservations, same-key races, commit/refund races and lock timeout; these tests are release evidence only after final CI passes.
