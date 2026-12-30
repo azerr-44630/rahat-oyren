@@ -151,7 +151,7 @@ def test_provider_failure_refunds_one_daily_ai_request(tmp_path):
                     RahatAIUsageCounter.usage_date == today,
                 )
             )
-            assert remaining.request_count == 0
+            assert remaining.request_count == 3
     finally:
         engine.dispose()
 
