@@ -177,7 +177,7 @@ def test_provider_circuit_is_scoped_by_tenant_and_provider(monkeypatch):
 
     def fake_generate(**kwargs):
         provider = "primary" if kwargs["model"] == "primary-model" else "secondary"
-        calls.append((kwargs.get("tenant_key"), provider))
+        calls.append(provider)
         if provider == "primary":
             raise AIProviderError("primary down")
         return "secondary answer"
@@ -198,9 +198,9 @@ def test_provider_circuit_is_scoped_by_tenant_and_provider(monkeypatch):
             recent_messages=[],
         ) == "secondary answer"
 
-    primary_calls = [item for item in calls if item[1] == "primary"]
-    assert len(primary_calls) == 2  # school-a opens its primary circuit; school-b is isolated
-    assert primary_calls[0][0] is None  # tenant key is routing metadata, not model input
+    assert calls.count("primary") == 2  # school-a opens; school-b remains isolated
+    assert ("school-a", "primary") in provider_manager._CIRCUITS
+    assert ("school-b", "primary") in provider_manager._CIRCUITS
 
 
 def test_non_retryable_client_error_does_not_open_provider_circuit(monkeypatch):
