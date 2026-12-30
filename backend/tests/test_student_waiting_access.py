@@ -99,7 +99,7 @@ def test_student_without_school_membership_can_use_chat_route_with_stubbed_provi
         lambda db, user, daily_limit: None,
     )
     monkeypatch.setattr(
-        "app.routers.ai.generate_tutor_answer",
+        "app.routers.ai.generate_with_provider_fallback",
         lambda **kwargs: "Gəlin vurma cədvəlini addım-addım öyrənək.",
     )
 
