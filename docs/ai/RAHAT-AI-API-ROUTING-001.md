@@ -145,3 +145,17 @@ PostgreSQL transactions use `lock_timeout=1500ms` and `statement_timeout=5000ms`
 **User-visible limitation:** a duplicate request currently returns HTTP 409 rather than replaying the original answer. If the provider succeeded but the HTTP response was lost, a learner may not see the answer even though the provider was called and quota committed. The ledger deliberately does not persist answer text. A privacy-compatible recovery design remains required.
 
 **Operational limitations:** a process crash can leave a reservation in `reserved` until the UTC day changes; no lease/reaper exists yet. Idempotency keys are not currently expired or partitioned, so ledger retention and growth need a policy. The frontend stores the key plus a SHA-256 message/topic fingerprint (not message text) in sessionStorage when Web Crypto and storage are available; fallback protection is limited to the mounted component. PostgreSQL race tests exercise 40 concurrent reservations, same-key races, commit/refund races and lock timeout; these tests are release evidence only after final CI passes.
+
+
+### Latest verification evidence — 2026-12-30
+
+Final tested commit `5628724da5fbaa8b12c6c23866ed375268ce607d` passed:
+- 399 backend tests on each Python 3.11, 3.12 and 3.13 (10 warnings per run).
+- Frontend Node 22 build.
+- Tokenizer tooling tests.
+- PostgreSQL backup/restore smoke test.
+- Security scans and Compose configuration.
+
+The first CI attempts exposed test maintenance gaps (old quota mocks) and an invalid local-moderation test fixture (a plain object was passed where a LearningMemory instance is required). Those were corrected, then the final commit passed. The 399-test result is branch-specific and must not be conflated with the earlier 512-test result from another commit/branch.
+
+No production migration/deployment, live secondary-provider contract test, or real learner pilot is claimed.
