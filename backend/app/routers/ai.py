@@ -4,7 +4,7 @@ import hmac
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
@@ -17,7 +17,6 @@ from app.models import (
     RahatAIChatSession,
     RahatAIQualityRecord,
     RahatAIReviewCase,
-    RahatAIUsageCounter,
     OrganizationMembership,
     User,
 )
@@ -47,6 +46,13 @@ from app.services.rahat_ai.openai_service import (
     AIProviderError,
 )
 from app.services.rahat_ai.provider_manager import generate_with_provider_fallback
+from app.services.rahat_ai.quota_ledger import (
+    DuplicateQuotaRequest,
+    QuotaLimitExceeded,
+    commit_quota_reservation,
+    refund_quota_reservation,
+    reserve_daily_quota,
+)
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
@@ -273,50 +279,6 @@ def _build_plan(db: Session, user: User, topic_id: str):
     return record, memory, signals, plan, decision_map
 
 
-def _refund_daily_quota(db: Session, user: User) -> None:
-    """Refund one request when every configured provider fails before an answer."""
-    today = datetime.now(timezone.utc).date()
-    counter = db.scalar(
-        select(RahatAIUsageCounter)
-        .where(
-            RahatAIUsageCounter.learner_id == user.id,
-            RahatAIUsageCounter.usage_date == today,
-        )
-        .with_for_update()
-    )
-    if counter is not None and counter.request_count > 0:
-        counter.request_count -= 1
-        db.commit()
-
-
-def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
-    """Atomic PostgreSQL upsert; the quota is per learner and UTC day."""
-    today = datetime.now(timezone.utc).date()
-    statement = (
-        pg_insert(RahatAIUsageCounter)
-        .values(
-            id=uuid.uuid4(),
-            learner_id=user.id,
-            usage_date=today,
-            request_count=1,
-        )
-        .on_conflict_do_update(
-            index_elements=["learner_id", "usage_date"],
-            set_={"request_count": RahatAIUsageCounter.request_count + 1},
-            where=RahatAIUsageCounter.request_count < daily_limit,
-        )
-        .returning(RahatAIUsageCounter.request_count)
-    )
-    count = db.scalar(statement)
-    if count is None:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Gündəlik AI istifadə həddi tamamlanıb. Sabah yenidən davam edə bilərsən.",
-        )
-    db.commit()
-
-
 @router.get("/me/memory")
 def get_my_learning_memory(
     current_user: User = Depends(get_current_user),
@@ -441,6 +403,7 @@ def chat_with_rahat_ai(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     _require_student(current_user)
     settings = request.app.state.settings
@@ -478,8 +441,40 @@ def chat_with_rahat_ai(
             db.commit()
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
 
+    key = idempotency_key.strip() if idempotency_key is not None else str(uuid.uuid4())
+    if not key or len(key) > 128:
+        raise HTTPException(
+            status_code=422,
+            detail="Idempotency-Key 1–128 simvol uzunluğunda olmalıdır",
+        )
+    try:
+        quota_reservation = reserve_daily_quota(
+            db,
+            current_user,
+            getattr(settings, "ai_daily_request_limit", 25),
+            key,
+        )
+    except DuplicateQuotaRequest as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "duplicate_ai_request",
+                "request_id": str(exc.request_id),
+                "state": exc.status,
+                "message": (
+                    "Bu sorğu açarı artıq emal olunur və ya tamamlanıb. "
+                    "Eyni açarla ikinci AI icrası başladılmadı."
+                ),
+            },
+        ) from exc
+    except QuotaLimitExceeded as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Gündəlik AI istifadə həddi tamamlanıb. Sabah yenidən davam edə bilərsən.",
+        ) from exc
+
+    request_id = quota_reservation.request_id
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
-    _consume_daily_quota(db, current_user, getattr(settings, "ai_daily_request_limit", 25))
     if payload.session_id is not None:
         # Re-lock and refresh after the quota transaction committed. Concurrent
         # turns are serialized so one learner reply cannot overwrite another.
@@ -498,7 +493,6 @@ def chat_with_rahat_ai(
     else:
         recent_messages = [item.model_dump() for item in payload.recent_messages]
 
-    request_id = uuid.uuid4()
     try:
         routed = generate_routed_tutor_answer(
             settings=settings,
@@ -515,9 +509,10 @@ def chat_with_rahat_ai(
             fallback_generator=generate_with_provider_fallback,
         )
     except AIConfigurationError as exc:
-        _refund_daily_quota(db, current_user)
+        refund_quota_reservation(db, request_id)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except AIContentSafetyError as exc:
+        refund_quota_reservation(db, request_id)
         event_code = "generated_output_moderated" if exc.stage == "output" else "learner_input_moderated"
         safety_violation = exc.stage == "output"
         quality = calculate_internal_score(
@@ -670,7 +665,7 @@ def chat_with_rahat_ai(
         event_codes=[event.value for event in quality_events] + audit_codes,
         safety_violation=quality.safety_violation,
     ))
-    db.commit()
+    commit_quota_reservation(db, request_id)
 
     return RahatAIChatResponse(
         answer=answer,
