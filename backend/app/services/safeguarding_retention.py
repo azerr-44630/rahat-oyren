@@ -53,7 +53,13 @@ def requeue_unstaffed_safeguarding_referrals(
                 OrganizationMembership.ended_at.is_(None),
             )
         )
-        if assignee is not None and assignee.is_active and assignee.email_verified and membership is not None:
+        if (
+            assignee is not None
+            and assignee.role == "teacher"
+            and assignee.is_active
+            and assignee.email_verified
+            and membership is not None
+        ):
             continue
         case.assigned_to = None
         case.assigned_at = None
