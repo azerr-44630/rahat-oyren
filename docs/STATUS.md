@@ -106,7 +106,7 @@ Bu strateji qərar mövcud texniki işlərin tamamlandığını, pilotun təsdiq
 ## Provider resilience and onboarding work — 2026-12-30
 
 - [x] Add an optional secondary OpenAI-compatible provider configuration, with complete-setting validation and HTTPS requirement in production.
-- [x] Try the secondary provider after a primary provider configuration/transport/API failure.
+- [x] Try the secondary provider after a primary provider retryable transport, rate-limit, or server-side failure; do not retry permanent request/authentication failures.
 - [x] Keep input/output moderation on the same provider attempt; safety refusals do not trigger a second model attempt.
 - [x] Refund the consumed daily AI quota when provider configuration or provider availability prevents an answer.
 - [x] Clarify student registration and school-invitation-based teacher onboarding in the frontend.
