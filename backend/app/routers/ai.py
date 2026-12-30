@@ -443,7 +443,10 @@ def chat_with_rahat_ai(
 
     record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
 
-    key = idempotency_key.strip() if idempotency_key is not None else str(uuid.uuid4())
+    # Direct Python callers receive FastAPI's Header marker as the default;
+    # only an actual HTTP header value is a client-supplied idempotency key.
+    supplied_key = idempotency_key if isinstance(idempotency_key, str) else None
+    key = supplied_key.strip() if supplied_key is not None else str(uuid.uuid4())
     if not key or len(key) > 128:
         raise HTTPException(
             status_code=422,
