@@ -47,13 +47,23 @@ def generate_with_provider_fallback(**kwargs: Any) -> str:
         except AIContentSafetyError:
             # Never bypass a refusal or moderation failure by asking another model.
             raise
-        except (AIConfigurationError, AIProviderError) as exc:
+        except AIConfigurationError as exc:
             last_error = exc
             logger.warning(
                 "Rahat AI provider attempt failed (provider=%s, error_type=%s)",
                 provider,
                 type(exc).__name__,
             )
+        except AIProviderError as exc:
+            last_error = exc
+            logger.warning(
+                "Rahat AI provider attempt failed (provider=%s, retryable=%s, error_type=%s)",
+                provider,
+                exc.retryable,
+                type(exc).__name__,
+            )
+            if not exc.retryable:
+                raise
 
     raise AIProviderError(
         "Rahat AI hazırda təhlükəsiz cavab hazırlaya bilmir; bütün konfiqurasiya edilmiş provider cəhdləri uğursuz oldu."
