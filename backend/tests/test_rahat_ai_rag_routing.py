@@ -15,6 +15,9 @@ from app.services.rahat_ai.corpus import (
 )
 from app.services.rahat_ai.learning_engine import EvidenceStatus, estimate_posterior
 from app.services.rahat_ai.retrieval import RetrievedEvidence, VerifiedRAGIndex, _tokens
+from app.services.rahat_ai import routing
+from app.services.rahat_ai.openai_service import AIProviderError
+from app.services.rahat_ai.models import LearningMemory
 from app.services.rahat_ai.routing import (
     _exact_match_evidence,
     generate_routed_tutor_answer,
@@ -60,7 +63,7 @@ def _record(record_id, split, group_id, prompt, target, topic="fractions", grade
     )
 
 
-def _export(tmp_path):
+def _export(tmp_path, *, grade_level=None):
     path = tmp_path / "rag-corpus.jsonl"
     export_verified_jsonl(
         [
@@ -68,11 +71,13 @@ def _export(tmp_path):
                 "frac-1", "train", "fractions-group",
                 "Eyni məxrəcli kəsrləri necə toplayırıq?",
                 "Məxrəclər eynidirsə surətləri toplayırıq.",
+                grade_level=grade_level,
             ),
             _record(
                 "frac-2", "train", "fractions-group",
                 "Kəsrlərin toplanması",
                 "Surətləri toplayıb məxrəci saxlayırıq.",
+                grade_level=grade_level,
             ),
             _record(
                 "geometry-1", "validation", "geometry-group",
@@ -425,3 +430,106 @@ def test_initial_greeting_alone_does_not_force_provider_multi_turn_route():
 
     assert result.route == "fallback"
     assert result.fallback_reason == "answer_validator_not_calibrated"
+
+
+
+def test_local_route_fails_closed_when_input_moderation_and_provider_fallback_are_unavailable(monkeypatch):
+    monkeypatch.setattr(routing, "create_openai_client", lambda settings: object())
+    monkeypatch.setattr(
+        routing,
+        "moderate_texts",
+        lambda client, text: (_ for _ in ()).throw(AIProviderError("moderation offline")),
+    )
+
+    def unavailable_fallback(**kwargs):
+        raise AIProviderError("all providers unavailable")
+
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(
+            rahat_ai_local_enabled=True,
+            rahat_ai_local_exact_match_lr=100.0,
+            rahat_ai_verified_corpus_path="unused",
+            rahat_ai_tokenizer_path="unused",
+            rahat_ai_model_dir="unused",
+        ),
+        memory=object(),
+        plan=object(),
+        topic_id="fractions",
+        message="Kəsrləri necə toplayım?",
+        recent_messages=[],
+        grade_level=5,
+        subject_code="az-math",
+        language="az",
+        fallback_generator=unavailable_fallback,
+    )
+
+    assert result.route == "blocked"
+    assert result.fallback_reason == "local_moderation_unavailable_fail_closed"
+    assert "moderation_mode:fail_closed" in result.audit_codes
+    assert "müəlliminlə" in result.answer
+    assert "route_fallback" not in result.audit_codes
+
+
+def test_local_route_never_serves_candidate_when_output_moderation_is_unavailable(
+    tmp_path, monkeypatch
+):
+    corpus_path = _export(tmp_path, grade_level=5)
+    calls = {"moderation": 0}
+
+    monkeypatch.setattr(routing, "create_openai_client", lambda settings: object())
+
+    def moderate(client, text):
+        calls["moderation"] += 1
+        if calls["moderation"] == 1:
+            return False  # learner input passed
+        raise AIProviderError("output moderation offline")
+
+    monkeypatch.setattr(routing, "moderate_texts", moderate)
+    monkeypatch.setattr(
+        routing,
+        "load_verified_local_model",
+        lambda **kwargs: SimpleNamespace(
+            model_manifest={
+                "corpus_manifest_sha256": "c" * 64,
+                "tokenizer_manifest_sha256": "t" * 64,
+                "checkpoint_sha256": "m" * 64,
+            },
+            tokenizer_manifest={"tokenizer_sha256": "z" * 64},
+        ),
+    )
+    monkeypatch.setattr(
+        routing,
+        "generate_local_candidate",
+        lambda *args, **kwargs: "Məxrəclər eynidirsə surətləri toplayırıq.",
+    )
+
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(
+            rahat_ai_local_enabled=True,
+            rahat_ai_local_exact_match_lr=100.0,
+            rahat_ai_verified_corpus_path=str(corpus_path),
+            rahat_ai_tokenizer_path="unused",
+            rahat_ai_model_dir="unused",
+            rahat_ai_local_supported_threshold=0.95,
+            rahat_ai_local_refuted_threshold=0.05,
+            rahat_ai_local_prior=0.5,
+            rahat_ai_local_top_k=3,
+            rahat_ai_local_max_new_tokens=96,
+            rahat_ai_local_device="cpu",
+        ),
+        memory=LearningMemory(learner_id="output-moderation-test"),
+        plan=object(),
+        topic_id="fractions",
+        message="Eyni məxrəcli kəsrləri necə toplayırıq?",
+        recent_messages=[],
+        grade_level=5,
+        subject_code="az-math",
+        language="az",
+        fallback_generator=lambda **kwargs: "provider fallback",
+    )
+
+    assert calls["moderation"] == 2, f"local output gate was not reached; route={result.route}, reason={result.fallback_reason}"
+    assert result.route == "blocked", result.fallback_reason
+    assert result.fallback_reason == "local_output_moderation_unavailable_fail_closed"
+    assert "moderation_mode:fail_closed" in result.audit_codes
+    assert result.answer != "Məxrəclər eynidirsə surətləri toplayırıq."

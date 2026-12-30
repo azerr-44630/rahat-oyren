@@ -884,3 +884,40 @@ class RahatAIUsageCounter(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+class RahatAIQuotaLedger(Base):
+    """Idempotent state machine for one learner AI request's daily quota reservation."""
+
+    __tablename__ = "rahat_ai_quota_ledger"
+    __table_args__ = (
+        UniqueConstraint(
+            "learner_id", "idempotency_key",
+            name="uq_rahat_ai_quota_learner_idempotency_key",
+        ),
+        UniqueConstraint("request_id", name="uq_rahat_ai_quota_request_id"),
+        CheckConstraint(
+            "status IN ('reserved', 'committed', 'refunded')",
+            name="ck_rahat_ai_quota_status",
+        ),
+        Index("ix_rahat_ai_quota_learner_date_status", "learner_id", "quota_date", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    learner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    request_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    quota_date: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), default="reserved", server_default="reserved", nullable=False
+    )
+    reserved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+

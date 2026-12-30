@@ -91,16 +91,16 @@ def test_student_without_school_membership_can_use_chat_route_with_stubbed_provi
         db.flush()
         student_email = student.email
 
-    # Exercise the authenticated chat route without a network/provider call.
-    # The quota counter is isolated because its production implementation is
-    # PostgreSQL-specific; quota behavior has its own tests.
-    monkeypatch.setattr(
-        "app.routers.ai._consume_daily_quota",
-        lambda db, user, daily_limit: None,
-    )
+    # Exercise the authenticated route with the real transactional quota ledger.
+    # Only the external provider is stubbed; SQLite supports this ledger's test path.
+    provider_calls = []
+    def fake_provider(**kwargs):
+        provider_calls.append(kwargs)
+        return "Gəlin vurma cədvəlini addım-addım öyrənək."
+
     monkeypatch.setattr(
         "app.routers.ai.generate_with_provider_fallback",
-        lambda **kwargs: "Gəlin vurma cədvəlini addım-addım öyrənək.",
+        fake_provider,
     )
 
     with TestClient(app) as client:
@@ -114,7 +114,7 @@ def test_student_without_school_membership_can_use_chat_route_with_stubbed_provi
         assert client.get("/api/v1/organizations", headers=headers).json() == []
         chat = client.post(
             "/api/v1/ai/chat",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": "waiting-student-chat-once"},
             json={
                 "topic_id": "vurma cədvəli",
                 "message": "Vurma cədvəlini izah et.",
@@ -126,6 +126,19 @@ def test_student_without_school_membership_can_use_chat_route_with_stubbed_provi
         assert chat.json()["route"] == "fallback"
         assert chat.json()["sources"] == []
         request_id = chat.json()["request_id"]
+
+        duplicate_chat = client.post(
+            "/api/v1/ai/chat",
+            headers={**headers, "Idempotency-Key": "waiting-student-chat-once"},
+            json={
+                "topic_id": "vurma cədvəli",
+                "message": "Vurma cədvəlini izah et.",
+                "recent_messages": [],
+            },
+        )
+        assert duplicate_chat.status_code == 409
+        assert duplicate_chat.json()["detail"]["code"] == "duplicate_ai_request"
+        assert len(provider_calls) == 1
 
         feedback = client.post(
             "/api/v1/ai/chat/feedback",

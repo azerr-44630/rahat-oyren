@@ -83,7 +83,6 @@ def test_chat_endpoint_blocks_official_curriculum_claim_without_verified_sources
                 "_build_plan",
                 lambda *args: (None, object(), [], plan, {"evidence_codes": []}),
             )
-            monkeypatch.setattr(ai_router, "_consume_daily_quota", lambda *args: None)
             monkeypatch.setattr(
                 ai_router,
                 "generate_routed_tutor_answer",

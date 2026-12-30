@@ -149,6 +149,8 @@ def generate_routed_tutor_answer(
     grade_level: int | None = None,
     subject_code: str | None = None,
     language: str | None = None,
+    tenant_key: str = "unscoped",
+    request_id: str | None = None,
     fallback_generator: Callable[..., str] = generate_with_provider_fallback,
 ) -> RoutedAnswer:
     """Try local RAG+LM only behind calibrated evidence; otherwise use provider fallback.
@@ -158,6 +160,28 @@ def generate_routed_tutor_answer(
     """
     local_enabled = bool(getattr(settings, "rahat_ai_local_enabled", False))
     client = None
+
+    def blocked(reason: str) -> RoutedAnswer:
+        # No unmoderated candidate is ever returned. This deterministic message
+        # is intentionally short and directs the learner to a trusted adult.
+        return RoutedAnswer(
+            answer=(
+                "Hazırda təhlükəsizlik yoxlaması əlçatan deyil. "
+                "Yanlış və ya yoxlanmamış cavab verməmək üçün burada dayanırıq. "
+                "Dərsi müəlliminlə birlikdə davam etdirə bilərsən."
+            ),
+            route="blocked",
+            posterior=None,
+            source_ids=(),
+            evidence_ids=(),
+            sources=(),
+            fallback_reason=reason,
+            audit_codes=(
+                "route_blocked",
+                f"fallback_reason:{reason}",
+                "moderation_mode:fail_closed",
+            ),
+        )
 
     def fallback(reason: str, *, posterior: float | None = None,
                  evidence_ids: tuple[str, ...] = (), ignored_ids: tuple[str, ...] = (),
@@ -172,6 +196,8 @@ def generate_routed_tutor_answer(
             "topic_id": topic_id,
             "message": message,
             "recent_messages": recent_messages,
+            "tenant_key": tenant_key,
+            "request_id": request_id or "not-provided",
         }
         if grade_level is not None:
             kwargs["grade_level"] = grade_level
@@ -181,7 +207,12 @@ def generate_routed_tutor_answer(
             kwargs["language"] = language
         if client is not None:
             kwargs["client"] = client
-        answer = fallback_generator(**kwargs)
+        try:
+            answer = fallback_generator(**kwargs)
+        except Exception:
+            if reason == "local_moderation_unavailable":
+                return blocked("local_moderation_unavailable_fail_closed")
+            raise
         return RoutedAnswer(
             answer=answer,
             route="fallback",
@@ -305,7 +336,12 @@ def generate_routed_tutor_answer(
         tokenizer_manifest_sha = runtime.model_manifest["tokenizer_manifest_sha256"]
         checkpoint_sha = runtime.model_manifest["checkpoint_sha256"]
 
-        if moderate_texts(client, candidate):
+        try:
+            output_flagged = moderate_texts(client, candidate)
+        except Exception:
+            logger.warning("Local output moderation unavailable; refusing unmoderated candidate")
+            return blocked("local_output_moderation_unavailable_fail_closed")
+        if output_flagged:
             raise _FallbackRequest(
                 "local_output_moderated",
                 dataset_sha=dataset_sha,
@@ -377,6 +413,10 @@ def generate_routed_tutor_answer(
                     checkpoint_sha256=checkpoint_sha,
                     candidate=candidate,
                     knowledge_status=knowledge.status,
+                ) + (
+                    "moderation_mode:provider_verified",
+                    "moderation_gate:input_passed",
+                    "moderation_gate:output_passed",
                 ),
             )
 

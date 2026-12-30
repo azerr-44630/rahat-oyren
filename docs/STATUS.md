@@ -152,3 +152,66 @@ The following follow-up issues are authoritative trackers; the checkboxes below 
 - [ ] **Release gates are documented here but repository branch protection/ruleset has not been verified or changed.** The owner must verify required status checks and review rules in GitHub settings; documentation alone does not enforce a merge block.
 
 Do not mark these items complete based on documentation or mocks alone. Each issue requires code, automated tests, CI evidence and a reviewed closeout note.
+
+
+## P0 implementation checkpoint — 2026-12-30
+
+Code work is in progress on branch `feat/p0-local-safety-provider-budget` (stacked on the release-gate documentation branch).
+
+### Implemented in this branch; awaiting full CI and review
+- [x] Local RAG input moderation remains required; if it is unavailable and all moderated provider fallback attempts fail, return a deterministic blocked response with teacher referral. No unmoderated local answer is returned.
+- [x] Local candidate output moderation is a separate gate. If output moderation is unavailable, discard the candidate and return a deterministic blocked response.
+- [x] Audit codes distinguish `moderation_mode:provider_verified` from `moderation_mode:fail_closed`. There is intentionally no `degraded_local_moderation` mode because the existing phrase filter is not an approved semantic moderator.
+- [x] Provider generation attempts share an end-to-end deadline; input moderation, response generation and output moderation each receive the remaining timeout. Hidden SDK retries are disabled so they cannot silently exceed the attempt budget.
+- [x] Add per-tenant/per-provider circuit state with closed/open/half-open single-probe behavior. Non-retryable client/configuration errors do not increase outage counts.
+- [x] Add tests for input/output moderation outage, deadline enforcement, circuit opening and tenant isolation.
+
+### Still open — do not close P0
+- [ ] Circuit state is process-local, not shared across workers/instances. Production multi-worker use requires shared atomic state (e.g. PostgreSQL/Redis) or an explicitly enforced single-worker deployment; current in-memory implementation is not a distributed guarantee.
+- [ ] Total provider budget does not yet include local model inference time or the local route's initial external moderation call. A single request-level deadline must be propagated across the entire router/local/provider chain.
+- [ ] Quota reservation is an atomic PostgreSQL upsert, but refund is not idempotent per request. Add a request-keyed ledger and concurrency tests before declaring quota correctness complete.
+- [ ] Provider request IDs are correlation identifiers only; provider-side exactly-once execution and duplicate-charge prevention are not guaranteed.
+- [ ] Real secondary-provider Responses/Moderations contract test and timeout → circuit-open → quota-refund → audit-log integration test remain outstanding. No real secondary credentials were used in CI.
+- [ ] Obfuscation, Base64, mixed-language, role-change and long-context-tail prompt-injection adversarial suite remains outstanding. Current provider moderation is not a proof of zero bypass.
+- [ ] No deployed metrics/alerts or verified branch-protection merge block is claimed.
+
+**Release rule:** this checkpoint is partial implementation evidence only. Issue #130 and #131 remain open until every acceptance criterion, including distributed circuit behavior, idempotent quota refund, adversarial tests and real provider contract/integration evidence, is satisfied.
+
+
+## P0 quota-ledger checkpoint — 2026-12-30
+
+### Implemented on the P0 branch; pending CI/review
+- [x] Added `rahat_ai_quota_ledger` with unique `(learner_id, idempotency_key)` and unique `request_id`.
+- [x] Added checked states `reserved → committed` or `reserved → refunded`; terminal states cannot transition again.
+- [x] Reservation inserts the ledger row and increments the UTC-day aggregate counter in one transaction. PostgreSQL upsert enforces the daily limit atomically.
+- [x] Commit/refund use conditional UPDATE ... WHERE status='reserved' RETURNING; refund decrements the aggregate counter in the same transaction and cannot double-refund.
+- [x] Added PostgreSQL transaction-local `lock_timeout=1500ms` and `statement_timeout=5000ms`.
+- [x] Chat API accepts `Idempotency-Key`; duplicate keys return HTTP 409 and never call the provider a second time.
+- [x] Frontend sends a stable key for same-message retries during the current component lifetime.
+- [x] Added PostgreSQL tests for 40 concurrent reservations against limit 25, 12 concurrent same-key submissions, concurrent commit/refund, and lock timeout.
+
+### Still open — do not close P0
+- [ ] Frontend stores the idempotency key plus a SHA-256 fingerprint (not message text) in sessionStorage when Web Crypto/storage are available; otherwise protection is limited to the mounted component. Tab/session loss can still lose the key.
+- [ ] Duplicate completed requests return 409, not the original answer. A lost HTTP response after a committed provider call can therefore leave the learner without the answer. A privacy-compatible replay/recovery design is required, especially when transcript persistence was not opted into.
+- [ ] A process crash after reservation can leave a `reserved` row and consume quota until the UTC quota window resets. Add a bounded lease/recovery job; coordinate its expiry with the whole-request deadline.
+- [ ] No ledger retention/partitioning policy is defined. Unique idempotency keys are retained indefinitely; growth and deletion/legal-retention rules need a decision.
+- [ ] The ledger is per learner, not organization-shared. This matches the existing learner daily quota policy; if the commercial quota later becomes tenant-wide, a separate tenant budget is required.
+- [ ] PostgreSQL tests must pass in CI on the final branch head; no live production migration or deployment has been run.
+- [ ] Provider exactly-once execution is still not guaranteed; the ledger prevents duplicate app-side execution only when the same Idempotency-Key is reused.
+
+**Release rule:** this checkpoint is partial evidence. Do not mark quota idempotency complete until CI, frontend recovery, stale-reservation recovery, and response-loss behavior are addressed.
+
+
+P0 quota-ledger verification checkpoint: CI is being run against the main integration base for the current branch head; the stacked review base will be restored after checks complete. No merge or deployment is authorized by this validation step.
+
+
+### Latest quota-ledger CI evidence — 2026-12-30
+- Final tested commit: `5628724da5fbaa8b12c6c23866ed375268ce607d`.
+- Backend: **399 passed** on each of Python 3.11, 3.12 and 3.13 (10 warnings each).
+- Frontend Node 22 build: passed.
+- Tokenizer tooling: passed.
+- PostgreSQL backup/restore smoke test: passed.
+- Security scans: passed.
+- Compose configuration: passed.
+- Intermediate CI failures were not hidden: the first attempt exposed obsolete quota mocks and a local-moderation test fixture that did not provide valid learner memory. Those tests/fixtures were corrected; the final tested commit passed. The 399-test result is the actual count for this branch's current suite and is not being represented as the earlier 512-test result.
+- No production migration, deployment, real secondary-provider contract test or child pilot was performed.

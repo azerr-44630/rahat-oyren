@@ -1,4 +1,5 @@
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -422,3 +423,52 @@ def test_historical_self_harm_text_does_not_escalate_unrelated_current_lesson(
     )
     assert answer == "Gəlin bunu addım-addım həll edək."
     assert len(client.responses.calls) == 1
+
+
+
+def test_openai_adapter_applies_shared_attempt_deadline_to_each_network_call(plan, memory):
+    class DeadlineClient(FakeClient):
+        def __init__(self):
+            super().__init__(flags=[False, False])
+            self.timeouts = []
+
+        def with_options(self, *, timeout):
+            self.timeouts.append(timeout)
+            return self
+
+    client = DeadlineClient()
+    answer = generate_tutor_answer(
+        settings=SimpleNamespace(openai_api_key="test-key", openai_model="gpt-6-luna"),
+        memory=memory,
+        plan=plan,
+        topic_id="riyaziyyat",
+        message="2+2 neçədir?",
+        recent_messages=[],
+        client=client,
+        deadline_at=time.monotonic() + 5,
+    )
+
+    assert answer == "Gəlin bunu addım-addım həll edək."
+    assert len(client.timeouts) == 3  # input moderation, generation, output moderation
+    assert all(0 < timeout <= 5 for timeout in client.timeouts)
+
+
+def test_openai_adapter_abstains_before_network_call_when_deadline_expired(plan, memory):
+    client = FakeClient(flags=[False, False])
+
+    from app.services.rahat_ai.openai_service import AIProviderError
+
+    with pytest.raises(AIProviderError, match="vaxt büdcəsi"):
+        generate_tutor_answer(
+            settings=SimpleNamespace(openai_api_key="test-key", openai_model="gpt-6-luna"),
+            memory=memory,
+            plan=plan,
+            topic_id="riyaziyyat",
+            message="2+2 neçədir?",
+            recent_messages=[],
+            client=client,
+            deadline_at=time.monotonic() - 1,
+        )
+
+    assert client.moderations.inputs == []
+    assert client.responses.calls == []

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest } from './api';
 
 const TOPIC_STATUS_LABELS = {
@@ -19,6 +19,19 @@ const INITIAL_MESSAGE = {
   role: 'assistant',
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
 };
+
+async function chatRequestFingerprint(topic, message, language, classId, saveConversation) {
+  try {
+    if (!window.crypto?.subtle?.digest) return null;
+    const bytes = new TextEncoder().encode(JSON.stringify([topic, message, language, classId || null, Boolean(saveConversation)]));
+    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('');
+  } catch {
+    return null;
+  }
+}
 
 function gradeLabel(grade) {
   const suffix = {
@@ -51,6 +64,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [reviewOrganizationId, setReviewOrganizationId] = useState('');
   const [reviewComment, setReviewComment] = useState('');
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const pendingChatRequestRef = useRef(null);
   const sessionStorageKey = userId ? `rahat_ai_chat_session_${userId}` : '';
   const classStorageKey = userId ? `rahat_ai_class_${userId}` : '';
   const languageStorageKey = userId ? `rahat_ai_language_${userId}` : '';
@@ -181,8 +195,40 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setMessage('');
     setSending(true);
     setNotice('');
+    const cleanTopic = topicId.trim() || 'ümumi dərs';
+    const fingerprint = await chatRequestFingerprint(cleanTopic, clean, answerLanguage, selectedClassId, saveConversation);
+    const memoryFingerprint = fingerprint || JSON.stringify([cleanTopic, clean, answerLanguage, selectedClassId || null, Boolean(saveConversation)]);
+    const pendingStorageKey = userId ? `rahat_ai_pending_chat_${userId}` : '';
+    let storedPending = null;
+    if (pendingStorageKey) {
+      try {
+        storedPending = JSON.parse(window.sessionStorage.getItem(pendingStorageKey) || 'null');
+      } catch {
+        storedPending = null;
+      }
+    }
+    const pendingRequest = pendingChatRequestRef.current;
+    const reusableKey = pendingRequest?.fingerprint === memoryFingerprint
+      ? pendingRequest.key
+      : (storedPending?.fingerprint && fingerprint
+        && storedPending.fingerprint === fingerprint
+        ? storedPending.key
+        : null);
+    const idempotencyKey = reusableKey
+      || (window.crypto?.randomUUID?.()
+        || `rahat-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    pendingChatRequestRef.current = { fingerprint: memoryFingerprint, key: idempotencyKey };
+    if (pendingStorageKey && fingerprint) {
+      try {
+        window.sessionStorage.setItem(
+          pendingStorageKey,
+          JSON.stringify({ fingerprint, key: idempotencyKey }),
+        );
+      } catch {
+        // The in-memory key still protects retries in this mounted component.
+      }
+    }
     try {
-      const cleanTopic = topicId.trim() || 'ümumi dərs';
       let activeSessionId = sessionId;
       if (saveConversation && !activeSessionId) {
         const created = await apiRequest('/api/v1/ai/chat/sessions', {
@@ -212,8 +258,11 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       }
       const data = await apiRequest('/api/v1/ai/chat', {
         method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: chatBody,
       });
+      pendingChatRequestRef.current = null;
+      if (pendingStorageKey) { try { window.sessionStorage.removeItem(pendingStorageKey); } catch { /* storage may be unavailable */ } }
       setMessages([
         ...nextMessages,
         {
@@ -231,6 +280,12 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         },
       ]);
     } catch (error) {
+      // A 502 is returned only after the backend has refunded the reservation;
+      // the next explicit send is a new attempt and must get a fresh key.
+      if (error.status === 502 || error.status === 503) {
+        pendingChatRequestRef.current = null;
+        if (pendingStorageKey) window.sessionStorage.removeItem(pendingStorageKey);
+      }
       if (error.status === 404 && sessionId) {
         if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
         setSessionId('');
@@ -441,6 +496,8 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     }
     setMessages([INITIAL_MESSAGE]);
     setMessage('');
+    pendingChatRequestRef.current = null;
+    if (userId) { try { window.sessionStorage.removeItem(`rahat_ai_pending_chat_${userId}`); } catch { /* storage may be unavailable */ } }
     setNotice('Yeni söhbət başladı.');
   }
 

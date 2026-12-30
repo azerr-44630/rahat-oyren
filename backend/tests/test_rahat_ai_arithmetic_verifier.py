@@ -105,7 +105,6 @@ def test_chat_endpoint_blocks_wrong_arithmetic_and_records_non_safety_failure(tm
                 "_build_plan",
                 lambda *args: (None, object(), [], plan, {"evidence_codes": []}),
             )
-            monkeypatch.setattr(ai_router, "_consume_daily_quota", lambda *args: None)
             monkeypatch.setattr(
                 ai_router,
                 "generate_routed_tutor_answer",
