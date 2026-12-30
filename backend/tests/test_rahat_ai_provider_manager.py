@@ -129,3 +129,36 @@ def test_provider_manager_does_not_fail_over_on_permanent_provider_error(monkeyp
 
     assert exc.value.retryable is False
     assert calls == ["primary-model"]
+
+
+def test_secondary_provider_works_when_primary_is_not_configured(monkeypatch):
+    settings = SimpleNamespace(
+        openai_api_key=None,
+        openai_model="primary-model",
+        rahat_ai_secondary_api_key="secondary-key",
+        rahat_ai_secondary_base_url="https://secondary.example/v1",
+        rahat_ai_secondary_model="secondary-model",
+    )
+    created = []
+    monkeypatch.setattr(
+        provider_manager,
+        "create_openai_client",
+        lambda settings, *, provider: created.append(provider) or object(),
+    )
+    monkeypatch.setattr(
+        provider_manager,
+        "generate_tutor_answer",
+        lambda **kwargs: kwargs["model"],
+    )
+
+    result = provider_manager.generate_with_provider_fallback(
+        settings=settings,
+        memory=object(),
+        plan=object(),
+        topic_id="riyaziyyat",
+        message="2+2 neçədir?",
+        recent_messages=[],
+    )
+
+    assert result == "secondary-model"
+    assert created == ["secondary"]
