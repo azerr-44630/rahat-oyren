@@ -20,10 +20,10 @@ const INITIAL_MESSAGE = {
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
 };
 
-async function chatRequestFingerprint(topic, message) {
+async function chatRequestFingerprint(topic, message, language, classId, saveConversation) {
   try {
     if (!window.crypto?.subtle?.digest) return null;
-    const bytes = new TextEncoder().encode(`${topic}\\u0000${message}`);
+    const bytes = new TextEncoder().encode(JSON.stringify([topic, message, language, classId || null, Boolean(saveConversation)]));
     const digest = await window.crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(digest))
       .map((value) => value.toString(16).padStart(2, '0'))
@@ -196,8 +196,8 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setSending(true);
     setNotice('');
     const cleanTopic = topicId.trim() || 'ümumi dərs';
-    const fingerprint = await chatRequestFingerprint(cleanTopic, clean);
-    const memoryFingerprint = fingerprint || `${cleanTopic}\\u0000${clean}`;
+    const fingerprint = await chatRequestFingerprint(cleanTopic, clean, answerLanguage, selectedClassId, saveConversation);
+    const memoryFingerprint = fingerprint || JSON.stringify([cleanTopic, clean, answerLanguage, selectedClassId || null, Boolean(saveConversation)]);
     const pendingStorageKey = userId ? `rahat_ai_pending_chat_${userId}` : '';
     let storedPending = null;
     if (pendingStorageKey) {
