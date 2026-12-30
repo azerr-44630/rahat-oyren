@@ -197,6 +197,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setNotice('');
     const cleanTopic = topicId.trim() || 'ümumi dərs';
     const fingerprint = await chatRequestFingerprint(cleanTopic, clean);
+    const memoryFingerprint = fingerprint || `${cleanTopic}\\u0000${clean}`;
     const pendingStorageKey = userId ? `rahat_ai_pending_chat_${userId}` : '';
     let storedPending = null;
     if (pendingStorageKey) {
@@ -207,7 +208,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       }
     }
     const pendingRequest = pendingChatRequestRef.current;
-    const reusableKey = pendingRequest?.fingerprint === fingerprint
+    const reusableKey = pendingRequest?.fingerprint === memoryFingerprint
       ? pendingRequest.key
       : (storedPending?.fingerprint && fingerprint
         && storedPending.fingerprint === fingerprint
@@ -216,12 +217,16 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     const idempotencyKey = reusableKey
       || (window.crypto?.randomUUID?.()
         || `rahat-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    pendingChatRequestRef.current = { fingerprint, key: idempotencyKey };
+    pendingChatRequestRef.current = { fingerprint: memoryFingerprint, key: idempotencyKey };
     if (pendingStorageKey && fingerprint) {
-      window.sessionStorage.setItem(
-        pendingStorageKey,
-        JSON.stringify({ fingerprint, key: idempotencyKey }),
-      );
+      try {
+        window.sessionStorage.setItem(
+          pendingStorageKey,
+          JSON.stringify({ fingerprint, key: idempotencyKey }),
+        );
+      } catch {
+        // The in-memory key still protects retries in this mounted component.
+      }
     }
     try {
       let activeSessionId = sessionId;
@@ -257,7 +262,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         body: chatBody,
       });
       pendingChatRequestRef.current = null;
-      if (pendingStorageKey) window.sessionStorage.removeItem(pendingStorageKey);
+      if (pendingStorageKey) { try { window.sessionStorage.removeItem(pendingStorageKey); } catch { /* storage may be unavailable */ } }
       setMessages([
         ...nextMessages,
         {
@@ -492,7 +497,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setMessages([INITIAL_MESSAGE]);
     setMessage('');
     pendingChatRequestRef.current = null;
-    if (userId) window.sessionStorage.removeItem(`rahat_ai_pending_chat_${userId}`);
+    if (userId) { try { window.sessionStorage.removeItem(`rahat_ai_pending_chat_${userId}`); } catch { /* storage may be unavailable */ } }
     setNotice('Yeni söhbət başladı.');
   }
 
