@@ -194,7 +194,7 @@ The P0 branch adds a request ledger separate from the aggregate daily counter.
 ### Required operational caveats
 
 1. A 409 duplicate does not replay the original answer. If the original response was lost after provider success, the learner may not recover that answer from this endpoint yet.
-2. Browser reload currently loses the in-memory retry key. The same learner message after reload can become a new request unless the key is safely recovered from session storage.
+2. Frontend stores the idempotency key and a SHA-256 fingerprint (not learner message text) in sessionStorage when available. If Web Crypto or sessionStorage is unavailable, protection is limited to the mounted component; tab/session loss can still lose the key.
 3. A worker crash after reservation can leave a reserved row until UTC day rollover; a lease/reaper coordinated with the full request deadline is still required.
 4. Ledger retention/partitioning is not yet defined. Keys are currently retained indefinitely.
 5. These quotas remain per learner, not shared across a school tenant.
