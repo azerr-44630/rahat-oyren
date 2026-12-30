@@ -176,3 +176,27 @@ Code work is in progress on branch `feat/p0-local-safety-provider-budget` (stack
 - [ ] No deployed metrics/alerts or verified branch-protection merge block is claimed.
 
 **Release rule:** this checkpoint is partial implementation evidence only. Issue #130 and #131 remain open until every acceptance criterion, including distributed circuit behavior, idempotent quota refund, adversarial tests and real provider contract/integration evidence, is satisfied.
+
+
+## P0 quota-ledger checkpoint — 2026-12-30
+
+### Implemented on the P0 branch; pending CI/review
+- [x] Added `rahat_ai_quota_ledger` with unique `(learner_id, idempotency_key)` and unique `request_id`.
+- [x] Added checked states `reserved → committed` or `reserved → refunded`; terminal states cannot transition again.
+- [x] Reservation inserts the ledger row and increments the UTC-day aggregate counter in one transaction. PostgreSQL upsert enforces the daily limit atomically.
+- [x] Commit/refund use conditional UPDATE ... WHERE status='reserved' RETURNING; refund decrements the aggregate counter in the same transaction and cannot double-refund.
+- [x] Added PostgreSQL transaction-local `lock_timeout=1500ms` and `statement_timeout=5000ms`.
+- [x] Chat API accepts `Idempotency-Key`; duplicate keys return HTTP 409 and never call the provider a second time.
+- [x] Frontend sends a stable key for same-message retries during the current component lifetime.
+- [x] Added PostgreSQL tests for 40 concurrent reservations against limit 25, 12 concurrent same-key submissions, concurrent commit/refund, and lock timeout.
+
+### Still open — do not close P0
+- [ ] Frontend idempotency key is currently held in component memory only; browser reload/tab loss after an ambiguous network failure loses the key. Add safe session-scoped recovery without storing learner message text.
+- [ ] Duplicate completed requests return 409, not the original answer. A lost HTTP response after a committed provider call can therefore leave the learner without the answer. A privacy-compatible replay/recovery design is required, especially when transcript persistence was not opted into.
+- [ ] A process crash after reservation can leave a `reserved` row and consume quota until the UTC quota window resets. Add a bounded lease/recovery job; coordinate its expiry with the whole-request deadline.
+- [ ] No ledger retention/partitioning policy is defined. Unique idempotency keys are retained indefinitely; growth and deletion/legal-retention rules need a decision.
+- [ ] The ledger is per learner, not organization-shared. This matches the existing learner daily quota policy; if the commercial quota later becomes tenant-wide, a separate tenant budget is required.
+- [ ] PostgreSQL tests must pass in CI on the final branch head; no live production migration or deployment has been run.
+- [ ] Provider exactly-once execution is still not guaranteed; the ledger prevents duplicate app-side execution only when the same Idempotency-Key is reused.
+
+**Release rule:** this checkpoint is partial evidence. Do not mark quota idempotency complete until CI, frontend recovery, stale-reservation recovery, and response-loss behavior are addressed.
