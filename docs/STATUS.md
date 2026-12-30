@@ -152,3 +152,27 @@ The following follow-up issues are authoritative trackers; the checkboxes below 
 - [ ] **Release gates are documented here but repository branch protection/ruleset has not been verified or changed.** The owner must verify required status checks and review rules in GitHub settings; documentation alone does not enforce a merge block.
 
 Do not mark these items complete based on documentation or mocks alone. Each issue requires code, automated tests, CI evidence and a reviewed closeout note.
+
+
+## P0 implementation checkpoint — 2026-12-30
+
+Code work is in progress on branch `feat/p0-local-safety-provider-budget` (stacked on the release-gate documentation branch).
+
+### Implemented in this branch; awaiting full CI and review
+- [x] Local RAG input moderation remains required; if it is unavailable and all moderated provider fallback attempts fail, return a deterministic blocked response with teacher referral. No unmoderated local answer is returned.
+- [x] Local candidate output moderation is a separate gate. If output moderation is unavailable, discard the candidate and return a deterministic blocked response.
+- [x] Audit codes distinguish `moderation_mode:provider_verified` from `moderation_mode:fail_closed`. There is intentionally no `degraded_local_moderation` mode because the existing phrase filter is not an approved semantic moderator.
+- [x] Provider generation attempts share an end-to-end deadline; input moderation, response generation and output moderation each receive the remaining timeout. Hidden SDK retries are disabled so they cannot silently exceed the attempt budget.
+- [x] Add per-tenant/per-provider circuit state with closed/open/half-open single-probe behavior. Non-retryable client/configuration errors do not increase outage counts.
+- [x] Add tests for input/output moderation outage, deadline enforcement, circuit opening and tenant isolation.
+
+### Still open — do not close P0
+- [ ] Circuit state is process-local, not shared across workers/instances. Production multi-worker use requires shared atomic state (e.g. PostgreSQL/Redis) or an explicitly enforced single-worker deployment; current in-memory implementation is not a distributed guarantee.
+- [ ] Total provider budget does not yet include local model inference time or the local route's initial external moderation call. A single request-level deadline must be propagated across the entire router/local/provider chain.
+- [ ] Quota reservation is an atomic PostgreSQL upsert, but refund is not idempotent per request. Add a request-keyed ledger and concurrency tests before declaring quota correctness complete.
+- [ ] Provider request IDs are correlation identifiers only; provider-side exactly-once execution and duplicate-charge prevention are not guaranteed.
+- [ ] Real secondary-provider Responses/Moderations contract test and timeout → circuit-open → quota-refund → audit-log integration test remain outstanding. No real secondary credentials were used in CI.
+- [ ] Obfuscation, Base64, mixed-language, role-change and long-context-tail prompt-injection adversarial suite remains outstanding. Current provider moderation is not a proof of zero bypass.
+- [ ] No deployed metrics/alerts or verified branch-protection merge block is claimed.
+
+**Release rule:** this checkpoint is partial implementation evidence only. Issue #130 and #131 remain open until every acceptance criterion, including distributed circuit behavior, idempotent quota refund, adversarial tests and real provider contract/integration evidence, is satisfied.
