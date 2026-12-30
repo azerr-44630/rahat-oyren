@@ -111,3 +111,19 @@ If external moderation is unavailable, the local candidate is not served; routin
 The local `check_message` function is a phrase-based guard only. It does not provide semantic moderation, prompt-injection detection, or equivalent coverage to a trained moderation system. It must never be used alone to authorize local model output.
 
 Local-model independence is therefore **not supported today**. It requires either a separately reviewed local moderation implementation with versioned model/policy provenance and adversarial evaluation, or an explicit product decision to keep local generation unavailable whenever external moderation is unavailable. See [Issue #130](https://github.com/azerr-44630/rahat-oyren/issues/130).
+
+
+## P0 code checkpoint — local moderation and provider budgets
+
+The current implementation now distinguishes two moderation gates on the local RAG path:
+
+1. **Input gate:** learner message, bounded learner history and untrusted learning context are moderated before local inference.
+2. **Output gate:** the generated local candidate is moderated separately before evidence validation and serving.
+
+If input moderation is unavailable, the system may attempt the normal provider route, which performs its own input/output moderation. If that route is also unavailable, a deterministic `route=blocked` response is returned with `moderation_mode:fail_closed` and a teacher referral. If output moderation for a local candidate is unavailable, the candidate is discarded and the same fail-closed response is returned. The candidate is never served on an unknown moderation result.
+
+A successful local candidate carries `moderation_mode:provider_verified`. The existing phrase-only `check_message` is an additional basic guard, not the moderator. There is no `degraded_local_moderation` mode in this implementation.
+
+Provider fallback now applies one total deadline across each provider's input moderation, generation and output moderation calls. Each provider attempt is bounded by the smaller of its per-provider budget and the remaining total budget. SDK automatic retries are disabled; failover to the next configured provider is the explicit retry path. A process-local tenant/provider circuit breaker supports closed/open/half-open with one probe and ignores non-retryable client errors.
+
+**Important remaining limitations:** circuit state is not shared across workers or instances; local inference and the local route's first moderation call are not yet covered by one request-wide deadline; quota refund is not idempotent per request; no live secondary-provider contract test or full timeout/circuit/quota/audit integration test has passed. These are release blockers tracked in Issues #130 and #131.
