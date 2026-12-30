@@ -110,7 +110,7 @@ Bu strateji qərar mövcud texniki işlərin tamamlandığını, pilotun təsdiq
 - [x] Keep input/output moderation on the same provider attempt; safety refusals do not trigger a second model attempt.
 - [x] Refund the consumed daily AI quota when provider configuration or provider availability prevents an answer.
 - [x] Clarify student registration and school-invitation-based teacher onboarding in the frontend.
-- [ ] Run CI across Python 3.11/3.12/3.13 and frontend build; review all failures before merge.
+- [x] CI passed: 387 backend tests on each of Python 3.11/3.12/3.13; frontend build, PostgreSQL backup/restore smoke test, tokenizer tests, Compose validation, and security scans succeeded.
 - [ ] Configure a real secondary provider and verify Responses + Moderations compatibility, latency, rate limits, error semantics, data location, retention, and contractual terms. No provider credential has been added to the repository.
 - [ ] Add provider-specific operational monitoring, health/circuit-breaker policy, and operator runbook after a real provider is selected.
 - [ ] Validate the new onboarding flow with actual student/teacher task walkthroughs, including invitation expired/revoked, wrong account, mobile viewport, and no-school teacher cases.
