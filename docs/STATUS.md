@@ -101,3 +101,18 @@ Layihə sahibinin təsdiqlədiyi strateji mövqe:
 ### Cari vəziyyətə təsiri
 
 Bu strateji qərar mövcud texniki işlərin tamamlandığını, pilotun təsdiqləndiyini və ya production-a buraxılış icazəsini **bildirmir**. Bu sənəd prioritetləşdirmə və məhsul qərarları üçün çərçivədir. Mövcud pilot blokları və açıq texniki/hüquqi qapılar qüvvədə qalır. Əvvəl sübut, sonra pilot, daha sonra miqyas.
+
+
+## Provider resilience and onboarding work — 2026-12-30
+
+- [x] Add an optional secondary OpenAI-compatible provider configuration, with complete-setting validation and HTTPS requirement in production.
+- [x] Try the secondary provider after a primary provider configuration/transport/API failure.
+- [x] Keep input/output moderation on the same provider attempt; safety refusals do not trigger a second model attempt.
+- [x] Refund the consumed daily AI quota when provider configuration or provider availability prevents an answer.
+- [x] Clarify student registration and school-invitation-based teacher onboarding in the frontend.
+- [ ] Run CI across Python 3.11/3.12/3.13 and frontend build; review all failures before merge.
+- [ ] Configure a real secondary provider and verify Responses + Moderations compatibility, latency, rate limits, error semantics, data location, retention, and contractual terms. No provider credential has been added to the repository.
+- [ ] Add provider-specific operational monitoring, health/circuit-breaker policy, and operator runbook after a real provider is selected.
+- [ ] Validate the new onboarding flow with actual student/teacher task walkthroughs, including invitation expired/revoked, wrong account, mobile viewport, and no-school teacher cases.
+
+**Limitations that remain:** the secondary endpoint is an optional adapter, not a verified production integration. It must support the OpenAI-compatible Responses and Moderations APIs. The current flow does not perform proactive provider health checks, and shared upstream dependencies can still cause correlated outages. Teacher self-registration remains intentionally unavailable; a school administrator invitation is still required. These changes do not remove the separate legal, child-consent, data lifecycle, curriculum-validation, teacher-review, staging, backup, and incident-response pilot blockers listed above.
