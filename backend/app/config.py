@@ -79,6 +79,10 @@ class Settings:
             raise ValueError("RAHAT_AI_DAILY_REQUEST_LIMIT müsbət olmalıdır")
         if not self.openai_model.strip():
             raise ValueError("OPENAI_MODEL boş ola bilməz")
+        if self.rahat_ai_secondary_api_key is not None and not self.rahat_ai_secondary_api_key.strip():
+            raise ValueError("RAHAT_AI_SECONDARY_API_KEY boş ola bilməz")
+        if self.rahat_ai_secondary_model is not None and not self.rahat_ai_secondary_model.strip():
+            raise ValueError("RAHAT_AI_SECONDARY_MODEL boş ola bilməz")
         if self.rahat_ai_secondary_base_url:
             parsed_secondary_url = urlsplit(self.rahat_ai_secondary_base_url)
             if (
