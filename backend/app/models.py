@@ -89,6 +89,9 @@ class Organization(Base):
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     slug: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
     organization_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    ai_pilot_approved: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    ai_pilot_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ai_pilot_approved_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true"), nullable=False
     )
@@ -884,3 +887,21 @@ class RahatAIUsageCounter(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class RahatAIGuardianConsent(Base):
+    """Verified, revocable guardian consent for learner AI pilot access."""
+    __tablename__ = "rahat_ai_guardian_consents"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "learner_id", name="uq_rahat_ai_guardian_consent_org_learner"),
+        CheckConstraint("status IN ('active', 'revoked')", name="ck_rahat_ai_guardian_consent_status"),
+        CheckConstraint("length(trim(evidence_reference)) > 0", name="ck_rahat_ai_guardian_consent_evidence"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    organization_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    learner_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="active", server_default="active", nullable=False)
+    evidence_reference: Mapped[str] = mapped_column(String(255), nullable=False)
+    verified_by: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
