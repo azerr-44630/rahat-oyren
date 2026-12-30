@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest } from './api';
 
 const TOPIC_STATUS_LABELS = {
@@ -51,6 +51,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [reviewOrganizationId, setReviewOrganizationId] = useState('');
   const [reviewComment, setReviewComment] = useState('');
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const pendingChatRequestRef = useRef(null);
   const sessionStorageKey = userId ? `rahat_ai_chat_session_${userId}` : '';
   const classStorageKey = userId ? `rahat_ai_class_${userId}` : '';
   const languageStorageKey = userId ? `rahat_ai_language_${userId}` : '';
@@ -181,8 +182,20 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setMessage('');
     setSending(true);
     setNotice('');
+    const cleanTopic = topicId.trim() || 'ümumi dərs';
+    const pendingRequest = pendingChatRequestRef.current;
+    const idempotencyKey = pendingRequest
+      && pendingRequest.message === clean
+      && pendingRequest.topicId === cleanTopic
+      ? pendingRequest.key
+      : (window.crypto?.randomUUID?.()
+        || `rahat-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    pendingChatRequestRef.current = {
+      message: clean,
+      topicId: cleanTopic,
+      key: idempotencyKey,
+    };
     try {
-      const cleanTopic = topicId.trim() || 'ümumi dərs';
       let activeSessionId = sessionId;
       if (saveConversation && !activeSessionId) {
         const created = await apiRequest('/api/v1/ai/chat/sessions', {
@@ -212,8 +225,10 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       }
       const data = await apiRequest('/api/v1/ai/chat', {
         method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: chatBody,
       });
+      pendingChatRequestRef.current = null;
       setMessages([
         ...nextMessages,
         {
@@ -231,6 +246,11 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         },
       ]);
     } catch (error) {
+      // A 502 is returned only after the backend has refunded the reservation;
+      // the next explicit send is a new attempt and must get a fresh key.
+      if (error.status === 502 || error.status === 503) {
+        pendingChatRequestRef.current = null;
+      }
       if (error.status === 404 && sessionId) {
         if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
         setSessionId('');
