@@ -27,8 +27,8 @@ export default function AuthView({ onAuthenticated }) {
 
   useEffect(() => {
     apiRequest('/api/v1/health')
-      .then((data) => setHealth(`Aktivdir (${data.service}: ${data.status})`))
-      .catch((err) => setHealth(`Əlçatan deyil (${err.message})`));
+      .then((data) => setHealth('Platforma ilə əlaqə var'))
+      .catch((err) => setHealth('Hazırda platformaya qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.'));
   }, []);
 
   async function handleSubmit(event) {
@@ -133,23 +133,32 @@ export default function AuthView({ onAuthenticated }) {
       <p className="muted">API statusu: {health}</p>
 
       <section className="card">
-        {mode !== 'reset' && mode !== 'verify' && mode !== 'invite' && (
-          <div className="tabs">
-            <button
-              type="button"
-              className={mode === 'login' || mode === 'forgot' ? 'tab active' : 'tab'}
-              onClick={() => { setMode('login'); setError(''); setMessage(''); }}
-            >
-              Daxil ol
-            </button>
-            <button
-              type="button"
-              className={mode === 'register' ? 'tab active' : 'tab'}
-              onClick={() => { setMode('register'); setError(''); setMessage(''); }}
-            >
-              Qeydiyyat
-            </button>
+        {(mode === 'login' || mode === 'forgot') && (
+          <div className="auth-guidance">
+            <div className="auth-guidance-card">
+              <span className="auth-guidance-kicker">ŞAGİRD</span>
+              <h2>Öyrənməyə başla</h2>
+              <p>Şagird hesabı yarat və əsas öyrənmə imkanlarından pulsuz istifadə et.</p>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => { setMode('register'); setError(''); setMessage(''); }}
+              >
+                Şagird qeydiyyatı
+              </button>
+            </div>
+            <div className="auth-guidance-card">
+              <span className="auth-guidance-kicker">MÜƏLLİM</span>
+              <h2>Məktəbinə qoşul</h2>
+              <p>Müəllim hesabı məktəb rəhbərliyinin göndərdiyi fərdi dəvət linki ilə aktivləşdirilir.</p>
+              <span className="auth-guidance-note">Dəvət linkin varsa, onu aç.</span>
+            </div>
           </div>
+        )}
+        {mode === 'register' && (
+          <p className="auth-mode-note">
+            Bu qeydiyyat şagirdlər üçündür. Müəllim hesabı məktəb rəhbərliyinin dəvəti ilə yaradılır.
+          </p>
         )}
 
         {error && <div className="banner banner-error" role="alert">{error}</div>}
@@ -211,6 +220,12 @@ export default function AuthView({ onAuthenticated }) {
                           : 'Daxil ol'}
             </button>
           </form>
+
+        {mode === 'register' && (
+          <button type="button" className="btn-ghost" onClick={() => { setMode('login'); setError(''); setMessage(''); }}>
+            Artıq hesabım var — daxil ol
+          </button>
+        )}
 
         {mode === 'login' && (
           <div className="stack">
