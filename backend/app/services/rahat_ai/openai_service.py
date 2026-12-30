@@ -21,7 +21,11 @@ class AIConfigurationError(RuntimeError):
 
 
 class AIProviderError(RuntimeError):
-    pass
+    """Provider failure with an explicit cross-provider retry policy."""
+
+    def __init__(self, message: str, *, retryable: bool = True):
+        super().__init__(message)
+        self.retryable = retryable
 
 
 class AIContentSafetyError(RuntimeError):
@@ -227,5 +231,10 @@ def generate_tutor_answer(
     except (AIConfigurationError, AIContentSafetyError, AIProviderError):
         raise
     except Exception as exc:
-        logger.exception("OpenAI Responses API or moderation request failed")
-        raise AIProviderError("AI cavabı təhlükəsiz şəkildə hazırlamaq mümkün olmadı") from exc
+        logger.exception("AI Responses API or moderation request failed")
+        status_code = getattr(exc, "status_code", None)
+        retryable = status_code is None or status_code in {408, 409, 429, 500, 502, 503, 504}
+        raise AIProviderError(
+            "AI cavabı təhlükəsiz şəkildə hazırlamaq mümkün olmadı",
+            retryable=retryable,
+        ) from exc
