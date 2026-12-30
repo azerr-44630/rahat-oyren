@@ -527,7 +527,8 @@ def test_local_route_never_serves_candidate_when_output_moderation_is_unavailabl
         fallback_generator=lambda **kwargs: "provider fallback",
     )
 
-    assert result.route == "blocked"
+    assert calls["moderation"] == 2, f"local output gate was not reached; route={result.route}, reason={result.fallback_reason}"
+    assert result.route == "blocked", result.fallback_reason
     assert result.fallback_reason == "local_output_moderation_unavailable_fail_closed"
     assert "moderation_mode:fail_closed" in result.audit_codes
     assert result.answer != "Məxrəclər eynidirsə surətləri toplayırıq."
