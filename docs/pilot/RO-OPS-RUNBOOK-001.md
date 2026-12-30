@@ -208,3 +208,13 @@ CI must run the actual PostgreSQL tests, not SQLite substitutes:
 - A held counter row lock → waiting worker receives a bounded lock timeout; after lock release the same key can be retried because the failed transaction rolled back.
 
 Do not mark quota work complete until these tests pass on the latest branch head and the recovery/retention caveats are resolved.
+
+
+### Latest verification evidence — 2026-12-30
+
+Final tested commit: `5628724da5fbaa8b12c6c23866ed375268ce607d`.
+
+- Backend: 399 passed on Python 3.11, 3.12 and 3.13 (10 warnings per run).
+- Frontend Node 22 build, tokenizer tests, PostgreSQL backup/restore, security scans and Compose configuration all passed.
+- Earlier CI attempts exposed old quota mocks and a local-output moderation test fixture using invalid learner memory; both were corrected before the final green run.
+- This evidence is for the exact branch commit only. No production migration, production deployment, live provider contract test or child pilot was performed.
