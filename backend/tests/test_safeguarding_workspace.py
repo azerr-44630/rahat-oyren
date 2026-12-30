@@ -1008,3 +1008,50 @@ def test_reassignment_to_same_psychologist_requeues_sent_assignment_alert(tmp_pa
             assert requeued.next_attempt_at is not None
     finally:
         engine.dispose()
+
+
+def test_unstaffed_referral_requeues_when_assignee_loses_teacher_role(tmp_path):
+    from app.services.safeguarding_retention import requeue_unstaffed_safeguarding_referrals
+
+    engine = _db(tmp_path)
+    try:
+        with Session(engine) as db:
+            learner = _user(db, "role-change-learner@school.test", "student")
+            psychologist = _user(db, "role-change-psych@school.test")
+            director = _user(db, "role-change-director@school.test")
+            school = _school(db, "school-role-change")
+            _member(db, school, learner, "student")
+            _member(db, school, psychologist, "psychologist")
+            _member(db, school, director, "director")
+            now = datetime.now(timezone.utc)
+            case = SafeguardingReferral(
+                organization_id=school.id,
+                learner_id=learner.id,
+                assigned_to=psychologist.id,
+                created_by=learner.id,
+                source="ai_signal",
+                risk_level="serious",
+                categories=["abuse"],
+                reason_codes=["abuse:current"],
+                status="pending",
+                assigned_at=now,
+                expires_at=now + timedelta(days=30),
+            )
+            db.add(case)
+            db.flush()
+
+            # The membership is still active, but the route rejects non-teacher users.
+            psychologist.role = "student"
+            count = requeue_unstaffed_safeguarding_referrals(db, now=now)
+            db.commit()
+            db.refresh(case)
+
+            assert count == 1
+            assert case.assigned_to is None
+            assert case.status == "pending_assignment"
+            assert case.acknowledged_at is None
+            dispatch = safeguarding.list_unassigned_safeguarding_cases(school.id, director, db)
+            assert len(dispatch) == 1
+            assert dispatch[0]["id"] == case.id
+    finally:
+        engine.dispose()
