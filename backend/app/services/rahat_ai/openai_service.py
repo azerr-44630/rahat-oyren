@@ -61,8 +61,10 @@ def _is_flagged(client: Any, text: str | list[str]) -> bool:
     return any(_moderation_flags(client, text))
 
 
-def create_openai_client(settings: Any, *, provider: str = "primary") -> Any:
+def create_openai_client(settings: Any, *, provider: str = "auto") -> Any:
     """Create a provider client; secondary endpoints must implement Responses and Moderations."""
+    if provider == "auto":
+        provider = "primary" if getattr(settings, "openai_api_key", None) else "secondary"
     if provider == "primary":
         api_key = getattr(settings, "openai_api_key", None)
         base_url = None
