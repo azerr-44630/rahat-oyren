@@ -554,16 +554,35 @@ def chat_with_rahat_ai(
                 db.rollback()
                 logger.exception("Safeguarding referral persistence failed")
     if policy.action is PolicyAction.ESCALATE or risk.interrupt_tutoring:
+        supportive_answer = (
+            "Bunu mənimlə bölüşdüyün üçün sağ ol. Yaşadıqların sənin günahın deyil. "
+            "İndi dərsi saxlayaq və güvəndiyin bir böyüklə danış — məsələn, yanında "
+            "özünü təhlükəsiz hiss etdiyin müəllim, məktəb psixoloqu, qohum və ya başqa "
+            "etibarlı şəxslə. Valideynlə danışmaq təhlükəsiz deyilsə, "
+            "başqa etibarlı böyüyə müraciət et. Uşaq Qaynar Xəttinə 116111 "
+            "nömrəsi ilə zəng edə bilərsən. Özünü hazırda təhlükədə hiss edirsənsə "
+            "və ya xəsarət almısansa, 112-yə zəng et. Tək qalma."
+        )
+        # A risk-interrupting learner turn must remain in the explicitly
+        # opted-in server transcript. Otherwise a later retraction or follow-up
+        # would erase the only trusted context for the unresolved disclosure.
+        if chat_session is not None:
+            persisted_session = db.scalar(
+                select(RahatAIChatSession)
+                .where(
+                    RahatAIChatSession.id == chat_session.id,
+                    RahatAIChatSession.learner_id == current_user.id,
+                    RahatAIChatSession.topic_id == topic_id,
+                )
+                .with_for_update()
+            )
+            if persisted_session is not None:
+                _append_chat_session_turn(
+                    persisted_session, payload.message, supportive_answer
+                )
+                db.commit()
         return RahatAIChatResponse(
-            answer=(
-                "Bunu mənimlə bölüşdüyün üçün sağ ol. Yaşadıqların sənin günahın deyil. "
-                "İndi dərsi saxlayaq və güvəndiyin bir böyüklə danış — məsələn, yanında "
-                "özünü təhlükəsiz hiss etdiyin müəllim, məktəb psixoloqu, qohum və ya başqa "
-                "etibarlı şəxslə. Valideynlə danışmaq təhlükəsiz deyilsə, "
-                "başqa etibarlı böyüyə müraciət et. Uşaq Qaynar Xəttinə 116111 "
-                "nömrəsi ilə zəng edə bilərsən. Özünü hazırda təhlükədə hiss edirsənsə "
-                "və ya xəsarət almısansa, 112-yə zəng et. Tək qalma."
-            ),
+            answer=supportive_answer,
             topic_id=topic_id,
             support_need=plan.support_need.value,
             explanation_style=plan.explanation_style,
