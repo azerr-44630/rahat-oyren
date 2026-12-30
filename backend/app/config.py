@@ -48,6 +48,9 @@ class Settings:
     access_token_expire_minutes: int = 60
     openai_api_key: str | None = field(default=None, repr=False)
     openai_model: str = "gpt-6-luna"
+    rahat_ai_secondary_api_key: str | None = field(default=None, repr=False)
+    rahat_ai_secondary_base_url: str | None = None
+    rahat_ai_secondary_model: str | None = None
     openai_timeout_seconds: int = 30
     ai_daily_request_limit: int = 25
     rse_enabled: bool = False
@@ -76,6 +79,22 @@ class Settings:
             raise ValueError("RAHAT_AI_DAILY_REQUEST_LIMIT müsbət olmalıdır")
         if not self.openai_model.strip():
             raise ValueError("OPENAI_MODEL boş ola bilməz")
+        if self.rahat_ai_secondary_base_url:
+            parsed_secondary_url = urlsplit(self.rahat_ai_secondary_base_url)
+            if (
+                parsed_secondary_url.scheme not in {"http", "https"}
+                or not parsed_secondary_url.hostname
+                or parsed_secondary_url.username
+                or parsed_secondary_url.password
+                or parsed_secondary_url.query
+                or parsed_secondary_url.fragment
+            ):
+                raise ValueError("RAHAT_AI_SECONDARY_BASE_URL etibarlı HTTP(S) URL olmalıdır")
+            if self.app_env.strip().lower() in {"production", "prod"} and parsed_secondary_url.scheme != "https":
+                raise RuntimeError("Production mühitində secondary AI provider HTTPS istifadə etməlidir")
+        if any((self.rahat_ai_secondary_api_key, self.rahat_ai_secondary_base_url, self.rahat_ai_secondary_model)):
+            if not all((self.rahat_ai_secondary_api_key, self.rahat_ai_secondary_base_url, self.rahat_ai_secondary_model)):
+                raise RuntimeError("Secondary AI provider üçün API key, base URL və model birlikdə təyin edilməlidir")
         if self.rse_timeout_seconds <= 0:
             raise ValueError("RSE_TIMEOUT_SECONDS müsbət olmalıdır")
         if (
@@ -178,6 +197,9 @@ class Settings:
         database_url = _normalize_optional_str(os.getenv("DATABASE_URL"))
         openai_api_key = _normalize_optional_str(os.getenv("OPENAI_API_KEY"))
         openai_model = (os.getenv("OPENAI_MODEL") or "gpt-6-luna").strip()
+        rahat_ai_secondary_api_key = _normalize_optional_str(os.getenv("RAHAT_AI_SECONDARY_API_KEY"))
+        rahat_ai_secondary_base_url = _normalize_optional_str(os.getenv("RAHAT_AI_SECONDARY_BASE_URL"))
+        rahat_ai_secondary_model = _normalize_optional_str(os.getenv("RAHAT_AI_SECONDARY_MODEL"))
         try:
             openai_timeout_seconds = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "30"))
             ai_daily_request_limit = int(os.getenv("RAHAT_AI_DAILY_REQUEST_LIMIT", "25"))
@@ -249,6 +271,9 @@ class Settings:
             access_token_expire_minutes=access_token_expire_minutes,
             openai_api_key=openai_api_key,
             openai_model=openai_model,
+            rahat_ai_secondary_api_key=rahat_ai_secondary_api_key,
+            rahat_ai_secondary_base_url=rahat_ai_secondary_base_url,
+            rahat_ai_secondary_model=rahat_ai_secondary_model,
             openai_timeout_seconds=openai_timeout_seconds,
             ai_daily_request_limit=ai_daily_request_limit,
             rse_enabled=rse_enabled,
