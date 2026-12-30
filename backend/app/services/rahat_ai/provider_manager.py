@@ -172,5 +172,5 @@ def generate_with_provider_fallback(**kwargs: Any) -> str:
         last_error = AIProviderError("Bütün AI provider dövrələri açıqdır")
     raise AIProviderError(
         "Rahat AI təhlükəsiz cavabı ümumi vaxt büdcəsində hazırlaya bilmədi; "
-        "konfiqurasiya edilmiş provider cəhdləri uğursuz oldu."
+        "bütün konfiqurasiya edilmiş provider cəhdləri uğursuz oldu."
     ) from last_error
