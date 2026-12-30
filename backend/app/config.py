@@ -146,8 +146,8 @@ class Settings:
             if value is not None and not value.strip():
                 raise ValueError(f"{name} boş ola bilməz")
         if self.rahat_ai_local_enabled:
-            if not self.openai_api_key:
-                raise RuntimeError("RAHAT_AI_LOCAL_ENABLED üçün moderasiya/fallback OpenAI API açarı tələb olunur")
+            if not (self.openai_api_key or self.rahat_ai_secondary_api_key):
+                raise RuntimeError("RAHAT_AI_LOCAL_ENABLED üçün moderasiya/fallback AI provider API açarı tələb olunur")
             if not all((
                 self.rahat_ai_verified_corpus_path,
                 self.rahat_ai_tokenizer_path,
