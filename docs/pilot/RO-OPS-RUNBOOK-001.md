@@ -166,3 +166,14 @@ Initial alert candidates (thresholds must be tuned against staging baseline befo
 - email dead-letter queue non-empty or oldest message beyond the agreed delivery SLO.
 
 Incident response must identify the affected provider, confirm whether the local route is safe to use, avoid disabling moderation to restore availability, preserve correlation IDs, and communicate an honest learner-facing status. Never switch to an unmoderated model as an emergency workaround.
+
+
+## 12. P0 provider breaker operational limitation
+
+The current P0 code branch implements a **process-local** circuit breaker keyed by tenant and provider. It has closed/open/half-open states and allows one half-open probe per process. Non-retryable client errors (for example invalid request/authentication classes) do not increment outage counters.
+
+This state is not shared between application workers, containers or regions. With multiple workers, each process can continue probing a failed provider independently. Do not describe this as a distributed tenant/provider circuit breaker and do not use it as a production-wide outage control until a shared atomic backend is implemented and tested. A single-worker deployment restriction would itself need an enforced deployment setting and operational verification; documentation alone is not enforcement.
+
+The provider-attempt deadline covers the provider adapter's moderation, generation and output-moderation calls. It does not yet cover the entire route from initial local moderation through local inference and any provider fallback. The complete request-wide deadline remains a release blocker.
+
+Quota reservation currently uses an atomic PostgreSQL upsert, but refund has no request-keyed idempotency ledger. Repeated refund execution can decrement more than once. Until a request-scoped ledger and PostgreSQL concurrency tests exist, quota correctness must not be declared complete.
