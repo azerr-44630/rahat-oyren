@@ -670,7 +670,12 @@ def chat_with_rahat_ai(
         event_codes=[event.value for event in quality_events] + audit_codes,
         safety_violation=quality.safety_violation,
     ))
-    commit_quota_reservation(db, request_id)
+    if route_name == "blocked":
+        # A generated candidate that is withheld by a safety/verification gate
+        # is not a completed learner answer and must not consume daily quota.
+        refund_quota_reservation(db, request_id)
+    else:
+        commit_quota_reservation(db, request_id)
 
     return RahatAIChatResponse(
         answer=answer,
