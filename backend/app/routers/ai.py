@@ -456,9 +456,11 @@ def chat_with_rahat_ai(
             detail="Rahat AI hazırda aktiv deyil: serverdə AI provider konfiqurasiya edilməyib.",
         )
     grade_level = None
+    tenant_key = str(current_user.id)
     if payload.class_id is not None:
         class_context = get_class_for_user(payload.class_id, current_user, db)
         grade_level = class_context.grade_level
+        tenant_key = str(getattr(class_context, "organization_id", current_user.id))
 
     _purge_expired_ai_records(db)
     chat_session = None
@@ -508,6 +510,8 @@ def chat_with_rahat_ai(
             grade_level=grade_level,
             subject_code=payload.subject_code,
             language=payload.language,
+            tenant_key=tenant_key,
+            request_id=str(request_id),
             fallback_generator=generate_with_provider_fallback,
         )
     except AIConfigurationError as exc:
