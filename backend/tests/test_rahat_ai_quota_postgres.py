@@ -32,7 +32,7 @@ def quota_postgres_engine():
     if (url.host or "").lower() not in {"localhost", "127.0.0.1", "::1"}:
         pytest.skip("Quota race tests only run against a local disposable PostgreSQL service")
 
-    admin_engine = create_engine(url, pool_pre_ping=True)
+    admin_engine = create_engine(url, pool_pre_ping=True, pool_size=40, max_overflow=0)
     schema = f"quota_it_{uuid.uuid4().hex[:12]}"
     with admin_engine.begin() as connection:
         connection.execute(text(f'CREATE SCHEMA "{schema}"'))
