@@ -136,3 +136,33 @@ Loglarda şifrə, token, tam şagird cavabı və lazımsız şəxsi məlumat olm
 - production deploy və restore üçün səlahiyyətli şəxslər.
 
 Bu qərarlar təsdiqlənmədən real şagird məlumatı ilə pilot başlamamalıdır.
+
+
+## 11. AI provider observability — required before operational pilot
+
+**Current status:** the following is a target specification, not a claim that dashboards or alerts are already deployed. Tracking: [Issue #134](https://github.com/azerr-44630/rahat-oyren/issues/134).
+
+Required low-cardinality metrics (never labels containing learner IDs, email, prompts, answers, tokens or provider request bodies):
+
+- `rahat_ai_requests_total{route,result}`
+- `rahat_ai_provider_attempts_total{provider,outcome,error_class}`
+- `rahat_ai_fallback_total{from_provider,to_provider,outcome}`
+- `rahat_ai_request_duration_seconds{route,outcome}` with p50/p95/p99 views
+- `rahat_ai_http_responses_total{status_code}`
+- `rahat_ai_moderation_decisions_total{stage,decision,provider}`
+- `rahat_ai_quota_events_total{event}` where event is reserved/consumed/refunded/rejected
+- `rahat_ai_circuit_state{provider,state}` once a circuit breaker is implemented
+
+Structured logs may include a random request correlation ID, route, provider alias, elapsed duration, retry count, safe error class and deployment version. They must not include raw user text, generated text, auth tokens, API keys, email addresses, database URLs or provider request/response bodies. Error messages from upstream providers must be normalized before logging.
+
+Initial alert candidates (thresholds must be tuned against staging baseline before activation):
+
+- sustained AI 5xx/503 rate above 5% for 5 minutes;
+- p95 AI latency above the documented end-to-end request budget for 10 minutes;
+- provider fallback rate above 20% for 10 minutes;
+- any circuit remaining open beyond the agreed recovery window;
+- quota refund/reservation invariant failures above zero;
+- moderation provider errors above 1% for 5 minutes;
+- email dead-letter queue non-empty or oldest message beyond the agreed delivery SLO.
+
+Incident response must identify the affected provider, confirm whether the local route is safe to use, avoid disabling moderation to restore availability, preserve correlation IDs, and communicate an honest learner-facing status. Never switch to an unmoderated model as an emergency workaround.

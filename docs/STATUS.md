@@ -128,3 +128,27 @@ Bu strateji qərar mövcud texniki işlərin tamamlandığını, pilotun təsdiq
 - [ ] **Email verification is still an operational dependency:** student signup can stall if SMTP/Resend credentials, sender verification, deliverability, or production DNS are not configured and tested.
 - [ ] **Existing product constraints remain:** daily AI quota 25, 30-second per-request provider timeout, limited verified curriculum scope, and no default persistent chat history were not changed by this PR.
 - [ ] **Real-world validation remains outstanding:** no actual secondary provider was configured and tested; no real student/teacher usability walkthrough was performed. GitHub CI is not a substitute for those checks.
+
+
+## Reliability work breakdown and release gates — 2026-12-30
+
+The following follow-up issues are authoritative trackers; the checkboxes below are open until implementation and evidence are reviewed:
+
+| Priority | Workstream | Tracker | Merge/pilot gate |
+|---|---|---|---|
+| P0 | Local RAG moderation independence or explicit fail-closed boundary | [#130](https://github.com/azerr-44630/rahat-oyren/issues/130) | No local answer may be served when the approved moderator is unavailable or returns an invalid result. |
+| P0 | Per-provider budgets, circuit breaker, idempotency and quota concurrency | [#131](https://github.com/azerr-44630/rahat-oyren/issues/131) | Bounded end-to-end latency, PostgreSQL race tests and real provider contract tests required. |
+| P1 | Failed learner draft preservation and one-click retry | [#132](https://github.com/azerr-44630/rahat-oyren/issues/132) | Timeout/network/5xx/quota/auth/moderation flows covered by frontend integration tests. |
+| P1 | Independent teacher verification and durable outbound email | [#133](https://github.com/azerr-44630/rahat-oyren/issues/133) | Pending accounts must have no organization/student access; token and mail retry tests required. |
+| P2 | Privacy-safe metrics, alerting and operations runbook | [#134](https://github.com/azerr-44630/rahat-oyren/issues/134) | p95 latency, provider/fallback, 5xx/429, moderation and quota signals visible without student content. |
+| Release | Issue-linked merge gates and pilot evidence | [#135](https://github.com/azerr-44630/rahat-oyren/issues/135) | P0 gates before main merge; P1 and legal/consent/staging gates before real learner pilot; P2 before operational pilot. |
+
+### Explicit current-state correction
+
+- [ ] **Local moderation independence is not implemented.** `routing.py` creates an external provider client and calls provider moderation before local generation and again for the local candidate. If that moderation service is unavailable, the local route abstains and attempts the provider fallback; when all providers are down, the learner receives an error. The phrase-only `check_message` helper is not a substitute for full moderation and must not be treated as one.
+- [ ] **Circuit breaker and total request deadline are not implemented.** The current provider attempts are sequential. The existing SDK timeout/retry setting is not a strict total request budget across moderation, generation and multiple providers.
+- [ ] **Provider-side exactly-once execution is not guaranteed.** Request IDs can correlate attempts, but duplicate provider processing/cost after ambiguous timeouts can only be reduced where provider idempotency is supported.
+- [ ] **Real secondary-provider contract validation is outstanding.** Mocked CI passing does not establish compatibility or safe behavior with a real endpoint.
+- [ ] **Release gates are documented here but repository branch protection/ruleset has not been verified or changed.** The owner must verify required status checks and review rules in GitHub settings; documentation alone does not enforce a merge block.
+
+Do not mark these items complete based on documentation or mocks alone. Each issue requires code, automated tests, CI evidence and a reviewed closeout note.

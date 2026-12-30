@@ -100,3 +100,14 @@ Teacher sharing is disabled by default:
 ## Operational boundary
 
 The provider-backed tutor and the small local model are separate parts of the system. The local model remains disabled until the verified corpus, tokenizer, checkpoint and held-out calibration requirements are met. Teacher review outcomes do not train the model. Any later training export must pass the independent rights, provenance, teacher-review and curriculum checks.
+
+
+## Local moderation dependency — explicit safety boundary
+
+The current local route is **not independent of the external moderation provider**. Before local candidate generation, `routing.py` creates the provider client and moderates learner-controlled input/context. After generation, it moderates the candidate through the same provider before applying the basic phrase guard and evidence validation.
+
+If external moderation is unavailable, the local candidate is not served; routing attempts the normal provider-backed tutor path. If all configured providers are unavailable, the request fails and the learner cannot continue that turn. This is a deliberate fail-closed behavior, not offline continuity.
+
+The local `check_message` function is a phrase-based guard only. It does not provide semantic moderation, prompt-injection detection, or equivalent coverage to a trained moderation system. It must never be used alone to authorize local model output.
+
+Local-model independence is therefore **not supported today**. It requires either a separately reviewed local moderation implementation with versioned model/policy provenance and adversarial evaluation, or an explicit product decision to keep local generation unavailable whenever external moderation is unavailable. See [Issue #130](https://github.com/azerr-44630/rahat-oyren/issues/130).
