@@ -227,7 +227,7 @@ def assess_session_risk(
         # first allowed a denial in one sentence to cancel a later disclosure.
         clauses = [
             _normalize(part)
-            for part in re.split(r"[.!?;\\n]+", message)
+            for part in re.split(r"[.!?;\n]+", message)
             if part.strip()
         ]
         for normalized in clauses:
