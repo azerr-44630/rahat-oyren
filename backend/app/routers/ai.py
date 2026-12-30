@@ -19,6 +19,8 @@ from app.models import (
     RahatAIReviewCase,
     RahatAIUsageCounter,
     OrganizationMembership,
+    Organization,
+    RahatAIGuardianConsent,
     User,
 )
 from app.schemas import (
@@ -70,6 +72,35 @@ def _require_student(user: User) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Rahat AI şagird hesabı üçün aktivdir",
         )
+
+
+def _require_ai_pilot_access(user: User, db: Session, settings) -> None:
+    """Fail closed unless global pilot, approved tenant and verified consent are active."""
+    _require_student(user)
+    if not getattr(settings, "rahat_ai_pilot_enabled", False):
+        raise HTTPException(status_code=403, detail="Rahat AI pilotu hazırda aktiv deyil")
+    membership = db.scalar(
+        select(OrganizationMembership)
+        .join(Organization, Organization.id == OrganizationMembership.organization_id)
+        .where(
+            OrganizationMembership.user_id == user.id,
+            OrganizationMembership.role == "student",
+            OrganizationMembership.is_active.is_(True),
+            OrganizationMembership.ended_at.is_(None),
+            Organization.is_active.is_(True),
+            Organization.ai_pilot_approved.is_(True),
+        ).order_by(OrganizationMembership.joined_at.desc()).limit(1)
+    )
+    if membership is None:
+        raise HTTPException(status_code=403, detail="Təsdiqlənmiş pilot məktəb üzvlüyü tələb olunur")
+    consent = db.scalar(select(RahatAIGuardianConsent).where(
+        RahatAIGuardianConsent.organization_id == membership.organization_id,
+        RahatAIGuardianConsent.learner_id == user.id,
+        RahatAIGuardianConsent.status == "active",
+        RahatAIGuardianConsent.revoked_at.is_(None),
+    ))
+    if consent is None:
+        raise HTTPException(status_code=403, detail="Yoxlanılmış valideyn razılığı tələb olunur")
 
 
 def _require_school_teacher_review_staff(
@@ -139,11 +170,12 @@ def _append_chat_session_turn(
 )
 def create_rahat_ai_chat_session(
     payload: RahatAIChatSessionCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Create transcript storage only after an explicit persistent-storage opt-in."""
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
@@ -165,11 +197,12 @@ def create_rahat_ai_chat_session(
 @router.get("/chat/sessions/{session_id}", response_model=RahatAIChatSessionRead)
 def read_rahat_ai_chat_session(
     session_id: uuid.UUID,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Return a transcript only to its owning learner."""
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     _purge_expired_ai_records(db)
     record = db.scalar(
         select(RahatAIChatSession).where(
@@ -186,11 +219,12 @@ def read_rahat_ai_chat_session(
 @router.delete("/chat/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_rahat_ai_chat_session(
     session_id: uuid.UUID,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Permanently delete one learner-owned transcript."""
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     record = db.scalar(
         select(RahatAIChatSession).where(
             RahatAIChatSession.id == session_id,
@@ -303,10 +337,11 @@ def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
 
 @router.get("/me/memory")
 def get_my_learning_memory(
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     record = _get_or_create_memory(db, current_user)
     db.commit()
     db.refresh(record)
@@ -316,10 +351,11 @@ def get_my_learning_memory(
 @router.patch("/me/memory")
 def update_my_learning_preferences(
     payload: RahatAIMemoryUpdate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(
@@ -344,6 +380,7 @@ def update_my_learning_preferences(
 
 @router.delete("/me/memory", status_code=status.HTTP_204_NO_CONTENT)
 def delete_my_learning_memory(
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -353,7 +390,7 @@ def delete_my_learning_memory(
     It remains until the UTC quota window expires so deleting memory cannot mint more
     AI requests for the same account on the same day.
     """
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     db.query(RahatAILearningEvent).filter(
         RahatAILearningEvent.learner_id == current_user.id
     ).delete(synchronize_session=False)
@@ -370,10 +407,11 @@ def delete_my_learning_memory(
 @router.post("/me/signals")
 def record_learner_signal(
     payload: RahatAILearningSignalCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     topic_id = payload.topic_id.strip() if payload.topic_id else None
     event = RahatAILearningEvent(
         learner_id=current_user.id,
@@ -398,10 +436,11 @@ def record_learner_signal(
 @router.post("/me/plan")
 def get_my_daily_teaching_plan(
     payload: RahatAIPlanRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
@@ -426,7 +465,7 @@ def chat_with_rahat_ai(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     settings = request.app.state.settings
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
@@ -667,7 +706,7 @@ def read_rahat_ai_teacher_review_availability(
     current_user: User = Depends(get_current_user),
 ):
     """Expose the fail-closed deployment flag to the authenticated learner UI."""
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     settings = request.app.state.settings
     return {"enabled": bool(getattr(settings, "rahat_ai_teacher_review_enabled", False))}
 
@@ -680,7 +719,7 @@ def submit_rahat_ai_feedback(
     db: Session = Depends(get_db),
 ):
     """Record learner feedback; share Q/A with a teacher only after explicit consent."""
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     record = db.scalar(
         select(RahatAIQualityRecord)
         .where(
@@ -827,11 +866,12 @@ def submit_rahat_ai_feedback(
 )
 def get_my_rahat_ai_teacher_review_case(
     request_id: uuid.UUID,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Let a learner inspect only their own shared review status and outcome."""
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     _purge_expired_ai_records(db)
     review_case = db.scalar(
         select(RahatAIReviewCase).where(
@@ -853,11 +893,12 @@ def get_my_rahat_ai_teacher_review_case(
 )
 def revoke_rahat_ai_teacher_review_share(
     request_id: uuid.UUID,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """Allow a learner to withdraw a pending teacher-review share."""
-    _require_student(current_user)
+    _require_ai_pilot_access(current_user, db, request.app.state.settings)
     review_case = db.scalar(
         select(RahatAIReviewCase)
         .where(
