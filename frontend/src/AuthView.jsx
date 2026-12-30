@@ -27,8 +27,8 @@ export default function AuthView({ onAuthenticated }) {
 
   useEffect(() => {
     apiRequest('/api/v1/health')
-      .then((data) => setHealth('Platforma ilə əlaqə var'))
-      .catch((err) => setHealth('Hazırda platformaya qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.'));
+      .then(() => setHealth('Platforma ilə əlaqə var'))
+      .catch(() => setHealth('Hazırda platformaya qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.'));
   }, []);
 
   async function handleSubmit(event) {
@@ -130,10 +130,10 @@ export default function AuthView({ onAuthenticated }) {
     <main className="auth-wrap">
       <p className="eyebrow">TƏDRİSƏ DƏSTƏK PLATFORMASI</p>
       <h1>Rahat Öyrən</h1>
-      <p className="muted">API statusu: {health}</p>
+      <p className="muted">Platforma: {health}</p>
 
       <section className="card">
-        {(mode === 'login' || mode === 'forgot') && (
+        {mode === 'login' && (
           <div className="auth-guidance">
             <div className="auth-guidance-card">
               <span className="auth-guidance-kicker">ŞAGİRD</span>
