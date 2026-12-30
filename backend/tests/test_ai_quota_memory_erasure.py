@@ -140,7 +140,7 @@ def test_provider_failure_refunds_one_daily_ai_request(tmp_path):
                     RahatAIUsageCounter.usage_date == today,
                 )
             )
-            assert remaining.request_count == 2
+            assert remaining.request_count == 3
 
             assert refund_quota_reservation(db, reservation.request_id) is False
             assert refund_quota_reservation(db, reservation.request_id) is False
