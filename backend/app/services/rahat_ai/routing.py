@@ -159,6 +159,28 @@ def generate_routed_tutor_answer(
     local_enabled = bool(getattr(settings, "rahat_ai_local_enabled", False))
     client = None
 
+    def blocked(reason: str) -> RoutedAnswer:
+        # No unmoderated candidate is ever returned. This deterministic message
+        # is intentionally short and directs the learner to a trusted adult.
+        return RoutedAnswer(
+            answer=(
+                "Hazırda təhlükəsizlik yoxlaması əlçatan deyil. "
+                "Yanlış və ya yoxlanmamış cavab verməmək üçün burada dayanırıq. "
+                "Dərsi müəlliminlə birlikdə davam etdirə bilərsən."
+            ),
+            route="blocked",
+            posterior=None,
+            source_ids=(),
+            evidence_ids=(),
+            sources=(),
+            fallback_reason=reason,
+            audit_codes=(
+                "route_blocked",
+                f"fallback_reason:{reason}",
+                "moderation_mode:fail_closed",
+            ),
+        )
+
     def fallback(reason: str, *, posterior: float | None = None,
                  evidence_ids: tuple[str, ...] = (), ignored_ids: tuple[str, ...] = (),
                  dataset_sha: str | None = None, corpus_manifest_sha: str | None = None,
@@ -181,7 +203,12 @@ def generate_routed_tutor_answer(
             kwargs["language"] = language
         if client is not None:
             kwargs["client"] = client
-        answer = fallback_generator(**kwargs)
+        try:
+            answer = fallback_generator(**kwargs)
+        except (AIConfigurationError, AIProviderError):
+            if reason == "local_moderation_unavailable":
+                return blocked("local_moderation_unavailable_fail_closed")
+            raise
         return RoutedAnswer(
             answer=answer,
             route="fallback",
@@ -305,7 +332,12 @@ def generate_routed_tutor_answer(
         tokenizer_manifest_sha = runtime.model_manifest["tokenizer_manifest_sha256"]
         checkpoint_sha = runtime.model_manifest["checkpoint_sha256"]
 
-        if moderate_texts(client, candidate):
+        try:
+            output_flagged = moderate_texts(client, candidate)
+        except Exception:
+            logger.warning("Local output moderation unavailable; refusing unmoderated candidate")
+            return blocked("local_output_moderation_unavailable_fail_closed")
+        if output_flagged:
             raise _FallbackRequest(
                 "local_output_moderated",
                 dataset_sha=dataset_sha,
@@ -377,7 +409,7 @@ def generate_routed_tutor_answer(
                     checkpoint_sha256=checkpoint_sha,
                     candidate=candidate,
                     knowledge_status=knowledge.status,
-                ),
+                ) + ("moderation_mode:provider_verified",),
             )
 
         reason = (
