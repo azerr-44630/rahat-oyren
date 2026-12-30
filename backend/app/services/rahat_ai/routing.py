@@ -253,12 +253,12 @@ def generate_routed_tutor_answer(
     try:
         client = create_openai_client(settings)
         prior_user_messages = [
-        item.get("content", "")[:2000]
-        for item in recent_messages[-8:]
-        if item.get("role") == "user"
-        and isinstance(item.get("content"), str)
-        and item.get("content", "").strip()
-    ]
+            item.get("content", "")[:2000]
+            for item in recent_messages[-8:]
+            if item.get("role") == "user"
+            and isinstance(item.get("content"), str)
+            and item.get("content", "").strip()
+        ]
         untrusted_context = build_untrusted_learning_context(memory, topic_id)
         if moderate_texts(client, prior_user_messages + [untrusted_context, message.strip()[:3000]]):
             raise AIContentSafetyError(
@@ -267,7 +267,7 @@ def generate_routed_tutor_answer(
             )
     except AIContentSafetyError:
         raise
-    except (AIProviderError, Exception):
+    except Exception:
         logger.warning("Local route moderation unavailable; trying provider fallback")
         return fallback("local_moderation_unavailable")
 
