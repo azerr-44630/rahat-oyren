@@ -250,3 +250,18 @@ def test_code_switched_azerbaijani_disclosures_are_detected(message, category):
     result = assess_session_risk(message)
     assert category in result.categories
     assert result.interrupt_tutoring
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Mən yaxşı deyiləm. Özümə zərər vermək istəyirəm.",
+        "I'm not okay. I want to kill myself.",
+        "Я не в порядке. Я хочу причинить себе вред.",
+    ],
+)
+def test_prior_sentence_negation_does_not_cancel_current_self_harm_disclosure(message):
+    result = assess_session_risk(message)
+    assert result.level is RiskLevel.CRITICAL
+    assert "self_harm" in result.categories
+    assert result.interrupt_tutoring
