@@ -149,6 +149,8 @@ def generate_routed_tutor_answer(
     grade_level: int | None = None,
     subject_code: str | None = None,
     language: str | None = None,
+    tenant_key: str = "unscoped",
+    request_id: str | None = None,
     fallback_generator: Callable[..., str] = generate_with_provider_fallback,
 ) -> RoutedAnswer:
     """Try local RAG+LM only behind calibrated evidence; otherwise use provider fallback.
@@ -194,6 +196,8 @@ def generate_routed_tutor_answer(
             "topic_id": topic_id,
             "message": message,
             "recent_messages": recent_messages,
+            "tenant_key": tenant_key,
+            "request_id": request_id or "not-provided",
         }
         if grade_level is not None:
             kwargs["grade_level"] = grade_level
