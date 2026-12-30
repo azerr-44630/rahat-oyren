@@ -203,3 +203,15 @@ Code work is in progress on branch `feat/p0-local-safety-provider-budget` (stack
 
 
 P0 quota-ledger verification checkpoint: CI is being run against the main integration base for the current branch head; the stacked review base will be restored after checks complete. No merge or deployment is authorized by this validation step.
+
+
+### Latest quota-ledger CI evidence — 2026-12-30
+- Final tested commit: `5628724da5fbaa8b12c6c23866ed375268ce607d`.
+- Backend: **399 passed** on each of Python 3.11, 3.12 and 3.13 (10 warnings each).
+- Frontend Node 22 build: passed.
+- Tokenizer tooling: passed.
+- PostgreSQL backup/restore smoke test: passed.
+- Security scans: passed.
+- Compose configuration: passed.
+- Intermediate CI failures were not hidden: the first attempt exposed obsolete quota mocks and a local-moderation test fixture that did not provide valid learner memory. Those tests/fixtures were corrected; the final tested commit passed. The 399-test result is the actual count for this branch's current suite and is not being represented as the earlier 512-test result.
+- No production migration, deployment, real secondary-provider contract test or child pilot was performed.
