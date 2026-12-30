@@ -441,6 +441,8 @@ def chat_with_rahat_ai(
             db.commit()
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
 
+    record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
+
     key = idempotency_key.strip() if idempotency_key is not None else str(uuid.uuid4())
     if not key or len(key) > 128:
         raise HTTPException(
@@ -474,7 +476,6 @@ def chat_with_rahat_ai(
         ) from exc
 
     request_id = quota_reservation.request_id
-    record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
     if payload.session_id is not None:
         # Re-lock and refresh after the quota transaction committed. Concurrent
         # turns are serialized so one learner reply cannot overwrite another.
@@ -488,6 +489,7 @@ def chat_with_rahat_ai(
             .execution_options(populate_existing=True)
         )
         if chat_session is None:
+            refund_quota_reservation(db, request_id)
             raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
         recent_messages = _session_recent_messages(chat_session)
     else:
