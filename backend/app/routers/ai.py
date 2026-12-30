@@ -453,7 +453,7 @@ def chat_with_rahat_ai(
     )):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
+            detail="Rahat AI hazırda aktiv deyil: serverdə AI provider konfiqurasiya edilməyib.",
         )
     grade_level = None
     if payload.class_id is not None:
@@ -551,6 +551,13 @@ def chat_with_rahat_ai(
     except AIProviderError as exc:
         _refund_daily_quota(db, current_user)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:
+        _refund_daily_quota(db, current_user)
+        logger.exception("Rahat AI provider routing failed unexpectedly")
+        raise HTTPException(
+            status_code=502,
+            detail="Rahat AI cavabı hazırlayarkən texniki xəta baş verdi. Sorğu kvotadan çıxılmadı; yenidən cəhd edə bilərsən.",
+        ) from exc
 
     answer = routed.answer
     arithmetic_verification = verify_numeric_equalities(answer)
