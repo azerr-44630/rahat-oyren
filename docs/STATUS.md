@@ -191,7 +191,7 @@ Code work is in progress on branch `feat/p0-local-safety-provider-budget` (stack
 - [x] Added PostgreSQL tests for 40 concurrent reservations against limit 25, 12 concurrent same-key submissions, concurrent commit/refund, and lock timeout.
 
 ### Still open — do not close P0
-- [ ] Frontend idempotency key is currently held in component memory only; browser reload/tab loss after an ambiguous network failure loses the key. Add safe session-scoped recovery without storing learner message text.
+- [ ] Frontend stores the idempotency key plus a SHA-256 fingerprint (not message text) in sessionStorage when Web Crypto/storage are available; otherwise protection is limited to the mounted component. Tab/session loss can still lose the key.
 - [ ] Duplicate completed requests return 409, not the original answer. A lost HTTP response after a committed provider call can therefore leave the learner without the answer. A privacy-compatible replay/recovery design is required, especially when transcript persistence was not opted into.
 - [ ] A process crash after reservation can leave a `reserved` row and consume quota until the UTC quota window resets. Add a bounded lease/recovery job; coordinate its expiry with the whole-request deadline.
 - [ ] No ledger retention/partitioning policy is defined. Unique idempotency keys are retained indefinitely; growth and deletion/legal-retention rules need a decision.
