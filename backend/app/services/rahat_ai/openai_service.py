@@ -61,18 +61,28 @@ def _is_flagged(client: Any, text: str | list[str]) -> bool:
     return any(_moderation_flags(client, text))
 
 
-def create_openai_client(settings: Any) -> Any:
-    """Create the shared moderation/fallback client without exposing credentials."""
-    api_key = getattr(settings, "openai_api_key", None)
+def create_openai_client(settings: Any, *, provider: str = "primary") -> Any:
+    """Create a provider client; secondary endpoints must implement Responses and Moderations."""
+    if provider == "primary":
+        api_key = getattr(settings, "openai_api_key", None)
+        base_url = None
+    elif provider == "secondary":
+        api_key = getattr(settings, "rahat_ai_secondary_api_key", None)
+        base_url = getattr(settings, "rahat_ai_secondary_base_url", None)
+    else:
+        raise AIConfigurationError("Naməlum AI provider seçimi")
     if not api_key:
-        raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
+        raise AIConfigurationError(f"{provider} AI provider API açarı konfiqurasiya edilməyib")
     try:
         from openai import OpenAI
-        return OpenAI(
-            api_key=api_key,
-            timeout=getattr(settings, "openai_timeout_seconds", 30),
-            max_retries=1,
-        )
+        client_kwargs = {
+            "api_key": api_key,
+            "timeout": getattr(settings, "openai_timeout_seconds", 30),
+            "max_retries": 1,
+        }
+        if base_url:
+            client_kwargs["base_url"] = base_url
+        return OpenAI(**client_kwargs)
     except Exception as exc:
         logger.exception("OpenAI client initialization failed")
         raise AIProviderError("AI xidməti başladılmadı") from exc
@@ -95,11 +105,9 @@ def generate_tutor_answer(
     subject_code: str | None = None,
     language: str | None = None,
     client: Any | None = None,
+    model: str | None = None,
 ) -> str:
     """Moderate learner input and model output before returning student-facing text."""
-    api_key = getattr(settings, "openai_api_key", None)
-    if not api_key:
-        raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
     if client is None:
         client = create_openai_client(settings)
 
@@ -200,7 +208,7 @@ def generate_tutor_answer(
         input_messages.append({"role": "user", "content": clean_message})
 
         response = client.responses.create(
-            model=getattr(settings, "openai_model", "gpt-6-luna"),
+            model=model or getattr(settings, "openai_model", "gpt-6-luna"),
             instructions=build_tutor_instructions(plan, grade_level=grade_level, subject_code=subject_code, language=language),
             input=input_messages,
             store=False,
