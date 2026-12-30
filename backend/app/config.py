@@ -52,6 +52,10 @@ class Settings:
     rahat_ai_secondary_base_url: str | None = None
     rahat_ai_secondary_model: str | None = None
     openai_timeout_seconds: int = 30
+    rahat_ai_total_timeout_seconds: int = 22
+    rahat_ai_provider_timeout_seconds: int = 10
+    rahat_ai_circuit_failure_threshold: int = 3
+    rahat_ai_circuit_reset_seconds: int = 20
     ai_daily_request_limit: int = 25
     rse_enabled: bool = False
     rse_service_url: str | None = None
@@ -75,6 +79,14 @@ class Settings:
             raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES müsbət olmalıdır")
         if self.openai_timeout_seconds <= 0:
             raise ValueError("OPENAI_TIMEOUT_SECONDS müsbət olmalıdır")
+        if self.rahat_ai_total_timeout_seconds <= 0:
+            raise ValueError("RAHAT_AI_TOTAL_TIMEOUT_SECONDS müsbət olmalıdır")
+        if not 0 < self.rahat_ai_provider_timeout_seconds <= self.rahat_ai_total_timeout_seconds:
+            raise ValueError("RAHAT_AI_PROVIDER_TIMEOUT_SECONDS ümumi vaxt büdcəsindən böyük ola bilməz")
+        if self.rahat_ai_circuit_failure_threshold <= 0:
+            raise ValueError("RAHAT_AI_CIRCUIT_FAILURE_THRESHOLD müsbət olmalıdır")
+        if self.rahat_ai_circuit_reset_seconds <= 0:
+            raise ValueError("RAHAT_AI_CIRCUIT_RESET_SECONDS müsbət olmalıdır")
         if self.ai_daily_request_limit <= 0:
             raise ValueError("RAHAT_AI_DAILY_REQUEST_LIMIT müsbət olmalıdır")
         if not self.openai_model.strip():
@@ -206,6 +218,10 @@ class Settings:
         rahat_ai_secondary_model = _normalize_optional_str(os.getenv("RAHAT_AI_SECONDARY_MODEL"))
         try:
             openai_timeout_seconds = int(os.getenv("OPENAI_TIMEOUT_SECONDS", "30"))
+            rahat_ai_total_timeout_seconds = int(os.getenv("RAHAT_AI_TOTAL_TIMEOUT_SECONDS", "22"))
+            rahat_ai_provider_timeout_seconds = int(os.getenv("RAHAT_AI_PROVIDER_TIMEOUT_SECONDS", "10"))
+            rahat_ai_circuit_failure_threshold = int(os.getenv("RAHAT_AI_CIRCUIT_FAILURE_THRESHOLD", "3"))
+            rahat_ai_circuit_reset_seconds = int(os.getenv("RAHAT_AI_CIRCUIT_RESET_SECONDS", "20"))
             ai_daily_request_limit = int(os.getenv("RAHAT_AI_DAILY_REQUEST_LIMIT", "25"))
             rse_timeout_seconds = int(os.getenv("RSE_TIMEOUT_SECONDS", "10"))
         except ValueError as exc:
@@ -279,6 +295,10 @@ class Settings:
             rahat_ai_secondary_base_url=rahat_ai_secondary_base_url,
             rahat_ai_secondary_model=rahat_ai_secondary_model,
             openai_timeout_seconds=openai_timeout_seconds,
+            rahat_ai_total_timeout_seconds=rahat_ai_total_timeout_seconds,
+            rahat_ai_provider_timeout_seconds=rahat_ai_provider_timeout_seconds,
+            rahat_ai_circuit_failure_threshold=rahat_ai_circuit_failure_threshold,
+            rahat_ai_circuit_reset_seconds=rahat_ai_circuit_reset_seconds,
             ai_daily_request_limit=ai_daily_request_limit,
             rse_enabled=rse_enabled,
             rse_service_url=rse_service_url,
