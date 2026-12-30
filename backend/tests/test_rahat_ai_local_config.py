@@ -23,7 +23,7 @@ def test_local_inference_is_disabled_by_default():
 
 
 def test_local_inference_requires_artifacts_key_and_calibrated_likelihood_ratio():
-    with pytest.raises(RuntimeError, match="OpenAI API açarı"):
+    with pytest.raises(RuntimeError, match="AI provider API açarı"):
         Settings(
             rahat_ai_local_enabled=True,
             rahat_ai_verified_corpus_path="/srv/verified.jsonl",
@@ -84,3 +84,26 @@ def test_local_settings_can_be_loaded_from_environment(monkeypatch):
     assert settings.rahat_ai_local_supported_threshold == 0.97
     assert settings.rahat_ai_local_top_k == 4
     assert settings.rahat_ai_local_max_new_tokens == 80
+
+
+def test_secondary_provider_can_supply_local_moderation_when_primary_is_absent():
+    settings = _enabled_settings(
+        openai_api_key=None,
+        rahat_ai_secondary_api_key="secondary-key",
+        rahat_ai_secondary_base_url="https://secondary.example/v1",
+        rahat_ai_secondary_model="secondary-model",
+    )
+    assert settings.rahat_ai_secondary_api_key == "secondary-key"
+
+
+def test_secondary_provider_configuration_must_be_complete_and_https_in_production():
+    with pytest.raises(RuntimeError, match="birlikdə təyin edilməlidir"):
+        Settings(rahat_ai_secondary_api_key="secondary-key")
+    with pytest.raises(RuntimeError, match="HTTPS"):
+        Settings(
+            app_env="production",
+            jwt_secret_key="test-secret",
+            rahat_ai_secondary_api_key="secondary-key",
+            rahat_ai_secondary_base_url="http://secondary.example/v1",
+            rahat_ai_secondary_model="secondary-model",
+        )
