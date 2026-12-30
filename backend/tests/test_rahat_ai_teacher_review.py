@@ -129,7 +129,6 @@ def test_chat_records_hmac_for_exact_context_and_returns_context_to_learner(
                 "_build_plan",
                 lambda *args: (None, object(), [], plan, {"evidence_codes": []}),
             )
-            monkeypatch.setattr(ai_router, "_consume_daily_quota", lambda *args: None)
             monkeypatch.setattr(ai_router, "record_topic_discussed", lambda memory, topic: memory)
             monkeypatch.setattr(ai_router, "domain_to_memory_record", lambda memory, record: None)
             monkeypatch.setattr(
