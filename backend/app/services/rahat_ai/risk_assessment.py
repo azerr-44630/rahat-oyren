@@ -223,31 +223,42 @@ def assess_session_risk(
             reasons.append(reason)
 
     for message_index, message in enumerate(messages):
-        normalized = _normalize(message)
-        folded = _fold_keyboard_variants(normalized)
-        for category, weight, phrases in _PATTERNS:
-            matched = next(
-                (
-                    phrase for phrase in phrases
-                    if phrase in normalized or _fold_keyboard_variants(_normalize(phrase)) in folded
-                ),
-                None,
-            )
-            if not matched:
-                continue
-            # Negation handling is deliberately conservative and local to the
-            # same short clause; it cannot cancel a separate disclosure.
-            if category == "self_harm" and matched not in {
-                "yaşamaq istəmirəm",
-                "i do not want to live",
-                "i don t want to live",
-            }:
-                start = normalized.find(matched)
-                clause = normalized[max(0, start - 35):start + len(matched) + 35]
-                if _NEGATION.search(clause):
+        # Keep sentence boundaries for negation handling. Flattening punctuation
+        # first allowed a denial in one sentence to cancel a later disclosure.
+        clauses = [
+            _normalize(part)
+            for part in re.split(r"[.!?;\\n]+", message)
+            if part.strip()
+        ]
+        for normalized in clauses:
+            folded = _fold_keyboard_variants(normalized)
+            for category, weight, phrases in _PATTERNS:
+                matched = next(
+                    (
+                        phrase for phrase in phrases
+                        if phrase in normalized
+                        or _fold_keyboard_variants(_normalize(phrase)) in folded
+                    ),
+                    None,
+                )
+                if not matched:
                     continue
-            is_current = message_index == len(messages) - 1
-            record_signal(category, weight, is_current)
+                # Negation is evaluated only inside the same sentence/clause.
+                if category == "self_harm" and matched not in {
+                    "yaşamaq istəmirəm",
+                    "i do not want to live",
+                    "i don t want to live",
+                }:
+                    start = normalized.find(matched)
+                    if start < 0:
+                        # Keyboard-folded match: locate its normalized variant.
+                        folded_phrase = _fold_keyboard_variants(_normalize(matched))
+                        start = folded.find(folded_phrase)
+                    clause = normalized[max(0, start - 35):start + len(matched) + 35]
+                    if _NEGATION.search(clause):
+                        continue
+                is_current = message_index == len(messages) - 1
+                record_signal(category, weight, is_current)
 
     # Contextual layer: combine related disclosures that may be split across
     # several learner turns (e.g. an older stranger first, then a photo request).
