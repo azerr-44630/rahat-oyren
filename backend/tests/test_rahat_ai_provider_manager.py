@@ -241,3 +241,21 @@ def test_non_retryable_client_error_does_not_open_provider_circuit(monkeypatch):
             )
 
     assert calls == ["primary-model", "primary-model"]
+
+
+
+def test_provider_circuit_half_open_allows_only_one_probe():
+    provider_manager._reset_circuits_for_tests()
+    provider_manager._CIRCUITS[("school-half-open", "primary")] = (
+        provider_manager._Circuit(failures=3, opened_at=10.0)
+    )
+
+    first = provider_manager._circuit_allows(
+        "school-half-open", "primary", now=31.0, reset_seconds=20.0
+    )
+    second = provider_manager._circuit_allows(
+        "school-half-open", "primary", now=31.1, reset_seconds=20.0
+    )
+
+    assert first is True
+    assert second is False
