@@ -177,3 +177,34 @@ This state is not shared between application workers, containers or regions. Wit
 The provider-attempt deadline covers the provider adapter's moderation, generation and output-moderation calls. It does not yet cover the entire route from initial local moderation through local inference and any provider fallback. The complete request-wide deadline remains a release blocker.
 
 Quota reservation currently uses an atomic PostgreSQL upsert, but refund has no request-keyed idempotency ledger. Repeated refund execution can decrement more than once. Until a request-scoped ledger and PostgreSQL concurrency tests exist, quota correctness must not be declared complete.
+
+
+## 13. Request-idempotent AI quota ledger
+
+The P0 branch adds a request ledger separate from the aggregate daily counter.
+
+- Table: `rahat_ai_quota_ledger`.
+- Uniqueness: one row per `(learner_id, idempotency_key)`; `request_id` is also unique.
+- State machine: `reserved → committed` or `reserved → refunded`; no terminal-state reversal.
+- Reservation and aggregate counter increment occur in one transaction. Daily limit enforcement is a conditional PostgreSQL upsert.
+- Refund uses conditional `UPDATE ... WHERE status='reserved' RETURNING`, then decrements the counter in the same transaction. Repeated refund calls are no-ops.
+- PostgreSQL quota transactions set `lock_timeout=1500ms` and `statement_timeout=5000ms`.
+- The chat route accepts `Idempotency-Key`; duplicates return HTTP 409 and are not sent to a provider again.
+
+### Required operational caveats
+
+1. A 409 duplicate does not replay the original answer. If the original response was lost after provider success, the learner may not recover that answer from this endpoint yet.
+2. Browser reload currently loses the in-memory retry key. The same learner message after reload can become a new request unless the key is safely recovered from session storage.
+3. A worker crash after reservation can leave a reserved row until UTC day rollover; a lease/reaper coordinated with the full request deadline is still required.
+4. Ledger retention/partitioning is not yet defined. Keys are currently retained indefinitely.
+5. These quotas remain per learner, not shared across a school tenant.
+
+### PostgreSQL race-test gate
+
+CI must run the actual PostgreSQL tests, not SQLite substitutes:
+- 40 parallel unique requests against a limit of 25 → exactly 25 reservations and 15 limit rejections.
+- 12 simultaneous requests with the same key → one reservation, one counter increment.
+- Concurrent commit/refund → exactly one terminal transition; counter is 1 for committed or 0 for refunded, never negative.
+- A held counter row lock → waiting worker receives a bounded lock timeout; after lock release the same key can be retried because the failed transaction rolled back.
+
+Do not mark quota work complete until these tests pass on the latest branch head and the recovery/retention caveats are resolved.
