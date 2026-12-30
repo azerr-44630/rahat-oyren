@@ -519,7 +519,7 @@ def test_local_route_never_serves_candidate_when_output_moderation_is_unavailabl
         topic_id="fractions",
         message="Eyni məxrəcli kəsrləri necə toplayırıq?",
         recent_messages=[],
-        grade_level=None,
+        grade_level=5,
         subject_code="az-math",
         language="az",
         fallback_generator=lambda **kwargs: "provider fallback",
