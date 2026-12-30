@@ -1,6 +1,6 @@
 """Real PostgreSQL race tests for request-idempotent AI quota accounting."""
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from types import SimpleNamespace
 import os
 import threading
 import time
@@ -53,7 +53,7 @@ def quota_postgres_engine():
         admin_engine.dispose()
 
 
-def _create_learner(engine) -> User:
+def _create_learner(engine) -> SimpleNamespace:
     with Session(engine) as db:
         learner = User(
             email=f"quota-race-{uuid.uuid4().hex}@example.test",
@@ -63,8 +63,8 @@ def _create_learner(engine) -> User:
         )
         db.add(learner)
         db.commit()
-        db.refresh(learner)
-        return learner
+        learner_id = learner.id
+        return SimpleNamespace(id=learner_id)
 
 
 def test_postgres_40_parallel_reservations_enforce_daily_limit(quota_postgres_engine):
