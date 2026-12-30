@@ -20,6 +20,19 @@ const INITIAL_MESSAGE = {
   content: 'Salam! Mən Rahat AI-yam. 😊 Hansı mövzunu birlikdə öyrənək? Başa düşmədiyin yerdə başqa üsulla izah edəcəyəm. Tələsmirik.',
 };
 
+async function chatRequestFingerprint(topic, message) {
+  try {
+    if (!window.crypto?.subtle?.digest) return null;
+    const bytes = new TextEncoder().encode(`${topic}\\u0000${message}`);
+    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('');
+  } catch {
+    return null;
+  }
+}
+
 function gradeLabel(grade) {
   const suffix = {
     1: '-ci', 2: '-ci', 3: '-cü', 4: '-cü', 5: '-ci', 6: '-cı',
@@ -183,18 +196,33 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setSending(true);
     setNotice('');
     const cleanTopic = topicId.trim() || 'ümumi dərs';
+    const fingerprint = await chatRequestFingerprint(cleanTopic, clean);
+    const pendingStorageKey = userId ? `rahat_ai_pending_chat_${userId}` : '';
+    let storedPending = null;
+    if (pendingStorageKey) {
+      try {
+        storedPending = JSON.parse(window.sessionStorage.getItem(pendingStorageKey) || 'null');
+      } catch {
+        storedPending = null;
+      }
+    }
     const pendingRequest = pendingChatRequestRef.current;
-    const idempotencyKey = pendingRequest
-      && pendingRequest.message === clean
-      && pendingRequest.topicId === cleanTopic
+    const reusableKey = pendingRequest?.fingerprint === fingerprint
       ? pendingRequest.key
-      : (window.crypto?.randomUUID?.()
+      : (storedPending?.fingerprint && fingerprint
+        && storedPending.fingerprint === fingerprint
+        ? storedPending.key
+        : null);
+    const idempotencyKey = reusableKey
+      || (window.crypto?.randomUUID?.()
         || `rahat-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    pendingChatRequestRef.current = {
-      message: clean,
-      topicId: cleanTopic,
-      key: idempotencyKey,
-    };
+    pendingChatRequestRef.current = { fingerprint, key: idempotencyKey };
+    if (pendingStorageKey && fingerprint) {
+      window.sessionStorage.setItem(
+        pendingStorageKey,
+        JSON.stringify({ fingerprint, key: idempotencyKey }),
+      );
+    }
     try {
       let activeSessionId = sessionId;
       if (saveConversation && !activeSessionId) {
@@ -229,6 +257,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         body: chatBody,
       });
       pendingChatRequestRef.current = null;
+      if (pendingStorageKey) window.sessionStorage.removeItem(pendingStorageKey);
       setMessages([
         ...nextMessages,
         {
@@ -250,6 +279,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       // the next explicit send is a new attempt and must get a fresh key.
       if (error.status === 502 || error.status === 503) {
         pendingChatRequestRef.current = null;
+        if (pendingStorageKey) window.sessionStorage.removeItem(pendingStorageKey);
       }
       if (error.status === 404 && sessionId) {
         if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
@@ -461,6 +491,8 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     }
     setMessages([INITIAL_MESSAGE]);
     setMessage('');
+    pendingChatRequestRef.current = null;
+    if (userId) window.sessionStorage.removeItem(`rahat_ai_pending_chat_${userId}`);
     setNotice('Yeni söhbət başladı.');
   }
 
