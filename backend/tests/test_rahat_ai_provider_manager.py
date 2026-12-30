@@ -101,3 +101,31 @@ def test_provider_manager_reports_failure_when_all_providers_fail(monkeypatch):
             message="2+2 neçədir?",
             recent_messages=[],
         )
+
+
+def test_provider_manager_does_not_fail_over_on_permanent_provider_error(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        provider_manager,
+        "create_openai_client",
+        lambda settings, *, provider: object(),
+    )
+
+    def fake_generate(**kwargs):
+        calls.append(kwargs["model"])
+        raise AIProviderError("invalid credentials", retryable=False)
+
+    monkeypatch.setattr(provider_manager, "generate_tutor_answer", fake_generate)
+
+    with pytest.raises(AIProviderError) as exc:
+        provider_manager.generate_with_provider_fallback(
+            settings=_settings(),
+            memory=object(),
+            plan=object(),
+            topic_id="riyaziyyat",
+            message="2+2 neçədir?",
+            recent_messages=[],
+        )
+
+    assert exc.value.retryable is False
+    assert calls == ["primary-model"]
