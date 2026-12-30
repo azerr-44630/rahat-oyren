@@ -17,6 +17,7 @@ from app.services.rahat_ai.learning_engine import EvidenceStatus, estimate_poste
 from app.services.rahat_ai.retrieval import RetrievedEvidence, VerifiedRAGIndex, _tokens
 from app.services.rahat_ai import routing
 from app.services.rahat_ai.openai_service import AIProviderError
+from app.services.rahat_ai.models import LearningMemory
 from app.services.rahat_ai.routing import (
     _exact_match_evidence,
     generate_routed_tutor_answer,
@@ -516,7 +517,7 @@ def test_local_route_never_serves_candidate_when_output_moderation_is_unavailabl
             rahat_ai_local_max_new_tokens=96,
             rahat_ai_local_device="cpu",
         ),
-        memory=object(),
+        memory=LearningMemory(learner_id="output-moderation-test"),
         plan=object(),
         topic_id="fractions",
         message="Eyni məxrəcli kəsrləri necə toplayırıq?",
