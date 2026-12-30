@@ -62,7 +62,7 @@ def _record(record_id, split, group_id, prompt, target, topic="fractions", grade
     )
 
 
-def _export(tmp_path):
+def _export(tmp_path, *, grade_level=None):
     path = tmp_path / "rag-corpus.jsonl"
     export_verified_jsonl(
         [
@@ -70,11 +70,13 @@ def _export(tmp_path):
                 "frac-1", "train", "fractions-group",
                 "Eyni məxrəcli kəsrləri necə toplayırıq?",
                 "Məxrəclər eynidirsə surətləri toplayırıq.",
+                grade_level=grade_level,
             ),
             _record(
                 "frac-2", "train", "fractions-group",
                 "Kəsrlərin toplanması",
                 "Surətləri toplayıb məxrəci saxlayırıq.",
+                grade_level=grade_level,
             ),
             _record(
                 "geometry-1", "validation", "geometry-group",
@@ -470,7 +472,7 @@ def test_local_route_fails_closed_when_input_moderation_and_provider_fallback_ar
 def test_local_route_never_serves_candidate_when_output_moderation_is_unavailable(
     tmp_path, monkeypatch
 ):
-    corpus_path = _export(tmp_path)
+    corpus_path = _export(tmp_path, grade_level=5)
     calls = {"moderation": 0}
 
     monkeypatch.setattr(routing, "create_openai_client", lambda settings: object())
