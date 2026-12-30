@@ -27,8 +27,8 @@ export default function AuthView({ onAuthenticated }) {
 
   useEffect(() => {
     apiRequest('/api/v1/health')
-      .then(() => setHealth('Platforma ilə əlaqə var'))
-      .catch(() => setHealth('Hazırda platformaya qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.'));
+      .then(() => setHealth('Serverə bağlantı var'))
+      .catch(() => setHealth('Serverə qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.'));
   }, []);
 
   async function handleSubmit(event) {
