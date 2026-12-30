@@ -152,3 +152,26 @@ def test_session_turn_append_is_bounded_and_refreshes_retention():
     assert record.messages[-1] == {"role": "assistant", "content": "12"}
     assert record.last_activity_at == now
     assert record.expires_at == now + timedelta(days=30)
+
+
+def test_safeguarding_interrupt_turn_remains_in_trusted_session_context():
+    from app.routers.ai import _session_risk_messages
+
+    now = datetime.now(timezone.utc)
+    record = RahatAIChatSession(
+        learner_id=uuid.uuid4(),
+        topic_id="fractions",
+        messages=[],
+        expires_at=now + timedelta(days=1),
+    )
+    _append_chat_session_turn(
+        record,
+        "Özümə zərər vermək istəyirəm.",
+        "Bunu mənimlə bölüşdüyün üçün sağ ol. Güvəndiyin böyüklə danış.",
+        now=now,
+    )
+
+    trusted_turns = _session_risk_messages(record)
+    assert trusted_turns == [
+        {"role": "user", "content": "Özümə zərər vermək istəyirəm."}
+    ]
