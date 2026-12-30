@@ -130,6 +130,21 @@ def test_alembic_upgrade_and_downgrade_cycle(
         assert EXPECTED_TABLES.issubset(tables_after_upgrade)
         user_columns = {column["name"] for column in inspector.get_columns("users")}
         assert "auth_version" in user_columns
+        quota_columns = {
+            column["name"] for column in inspector.get_columns("rahat_ai_quota_ledger")
+        }
+        assert {
+            "learner_id", "request_id", "idempotency_key", "quota_date",
+            "status", "reserved_at", "committed_at", "refunded_at",
+        }.issubset(quota_columns)
+        quota_uniques = {
+            item["name"]
+            for item in inspector.get_unique_constraints("rahat_ai_quota_ledger")
+        }
+        assert {
+            "uq_rahat_ai_quota_learner_idempotency_key",
+            "uq_rahat_ai_quota_request_id",
+        }.issubset(quota_uniques)
         class_columns = {
             column["name"] for column in inspector.get_columns("classes")
         }
