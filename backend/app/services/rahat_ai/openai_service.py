@@ -4,6 +4,7 @@ This provider adapter does not persist conversation state. The AI router may sto
 turns only in an explicitly opted-in, learner-owned server-side chat session.
 """
 import logging
+import time
 from typing import Any
 
 from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory
@@ -34,6 +35,19 @@ class AIContentSafetyError(RuntimeError):
     def __init__(self, message: str, *, stage: str):
         super().__init__(message)
         self.stage = stage
+
+
+def _client_with_deadline(client: Any, deadline_at: float | None) -> Any:
+    """Return a client whose next network call cannot exceed the shared attempt budget."""
+    if deadline_at is None:
+        return client
+    remaining = deadline_at - time.monotonic()
+    if remaining <= 0:
+        raise AIProviderError("AI sorğusunun ümumi vaxt büdcəsi bitdi")
+    with_options = getattr(client, "with_options", None)
+    if not callable(with_options):
+        raise AIProviderError("AI client deadline timeout-u dəstəkləmir", retryable=False)
+    return with_options(timeout=remaining)
 
 
 def _moderation_flags(client: Any, text: str | list[str]) -> list[bool]:
@@ -84,7 +98,9 @@ def create_openai_client(settings: Any, *, provider: str = "auto") -> Any:
         client_kwargs = {
             "api_key": api_key,
             "timeout": getattr(settings, "openai_timeout_seconds", 30),
-            "max_retries": 1,
+            # Provider failover owns retries; hidden SDK retries can exceed the
+            # end-to-end deadline and duplicate billable moderation/generation.
+            "max_retries": 0,
         }
         if base_url:
             client_kwargs["base_url"] = base_url
@@ -112,6 +128,7 @@ def generate_tutor_answer(
     language: str | None = None,
     client: Any | None = None,
     model: str | None = None,
+    deadline_at: float | None = None,
 ) -> str:
     """Moderate learner input and model output before returning student-facing text."""
     if client is None:
@@ -184,7 +201,8 @@ def generate_tutor_answer(
     moderated_inputs.append(clean_message)
 
     try:
-        moderation_flags = _moderation_flags(client, moderated_inputs)
+        moderation_client = _client_with_deadline(client, deadline_at)
+        moderation_flags = _moderation_flags(moderation_client, moderated_inputs)
         prior_flags = moderation_flags[:len(prior_turns)]
         current_message_flagged = moderation_flags[-1]
         context_flagged = (
@@ -213,7 +231,8 @@ def generate_tutor_answer(
             input_messages.append({"role": "user", "content": conversation_context})
         input_messages.append({"role": "user", "content": clean_message})
 
-        response = client.responses.create(
+        response_client = _client_with_deadline(client, deadline_at)
+        response = response_client.responses.create(
             model=model or getattr(settings, "openai_model", "gpt-6-luna"),
             instructions=build_tutor_instructions(plan, grade_level=grade_level, subject_code=subject_code, language=language),
             input=input_messages,
@@ -225,7 +244,8 @@ def generate_tutor_answer(
             raise AIProviderError("AI xidməti boş cavab qaytardı")
         answer = answer.strip()
 
-        if _is_flagged(client, answer):
+        output_moderation_client = _client_with_deadline(client, deadline_at)
+        if _is_flagged(output_moderation_client, answer):
             raise AIContentSafetyError("Yaradılan mətn təhlükəsizlik yoxlamasından keçmədi", stage="output")
         return answer
     except (AIConfigurationError, AIContentSafetyError, AIProviderError):
