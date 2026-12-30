@@ -200,3 +200,6 @@ Code work is in progress on branch `feat/p0-local-safety-provider-budget` (stack
 - [ ] Provider exactly-once execution is still not guaranteed; the ledger prevents duplicate app-side execution only when the same Idempotency-Key is reused.
 
 **Release rule:** this checkpoint is partial evidence. Do not mark quota idempotency complete until CI, frontend recovery, stale-reservation recovery, and response-loss behavior are addressed.
+
+
+P0 quota-ledger verification checkpoint: CI is being run against the main integration base for the current branch head; the stacked review base will be restored after checks complete. No merge or deployment is authorized by this validation step.
