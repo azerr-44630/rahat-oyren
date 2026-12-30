@@ -209,7 +209,7 @@ def generate_routed_tutor_answer(
             kwargs["client"] = client
         try:
             answer = fallback_generator(**kwargs)
-        except (AIConfigurationError, AIProviderError):
+        except Exception:
             if reason == "local_moderation_unavailable":
                 return blocked("local_moderation_unavailable_fail_closed")
             raise
@@ -413,7 +413,11 @@ def generate_routed_tutor_answer(
                     checkpoint_sha256=checkpoint_sha,
                     candidate=candidate,
                     knowledge_status=knowledge.status,
-                ) + ("moderation_mode:provider_verified",),
+                ) + (
+                    "moderation_mode:provider_verified",
+                    "moderation_gate:input_passed",
+                    "moderation_gate:output_passed",
+                ),
             )
 
         reason = (
