@@ -1,4 +1,4 @@
-"""OpenAI Responses API adapter with input/output moderation.
+"""OpenAI Responses API adapter with provider-scoped input/output moderation.
 
 This provider adapter does not persist conversation state. The AI router may store
 turns only in an explicitly opted-in, learner-owned server-side chat session.
@@ -83,7 +83,7 @@ def generate_tutor_answer(
     client: Any | None = None,
     moderation_adapter: ModerationAdapter | None = None,
 ) -> str:
-    """Moderate learner input and model output before returning student-facing text."""
+    """Generate an OpenAI answer using its default or an explicitly injected safety adapter."""
     api_key = getattr(settings, "openai_api_key", None)
     if not api_key:
         raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
