@@ -145,16 +145,19 @@ def require_ai_pilot_context(
     )
 
 
-def require_ai_feedback_context(
-    payload: RahatAIFeedbackRequest,
-    request: Request = None,
+async def require_ai_feedback_context(
+    request: Request,
     organization_id: uuid.UUID | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> uuid.UUID:
     """Preserve 503 teacher-sharing configuration semantics before pilot authorization."""
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
     settings = request.app.state.settings
-    if payload.share_with_teacher:
+    if isinstance(body, dict) and body.get("share_with_teacher") is True:
         if not getattr(settings, "rahat_ai_teacher_review_enabled", False):
             raise HTTPException(
                 status_code=503,
@@ -239,8 +242,8 @@ def create_rahat_ai_chat_session(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_pilot_context),):
+    organization_id: uuid.UUID = Depends(require_ai_pilot_context),
+):
     """Create transcript storage only after an explicit persistent-storage opt-in."""
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
@@ -267,8 +270,8 @@ def read_rahat_ai_chat_session(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_pilot_context),):
+    organization_id: uuid.UUID = Depends(require_ai_pilot_context),
+):
     """Return a transcript only to its owning learner."""
     _purge_expired_ai_records(db)
     record = db.scalar(
@@ -421,8 +424,8 @@ def get_my_learning_memory(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_pilot_context),):
+    organization_id: uuid.UUID = Depends(require_ai_pilot_context),
+):
     record = _get_or_create_memory(db, current_user)
     db.commit()
     db.refresh(record)
@@ -435,8 +438,8 @@ def update_my_learning_preferences(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_pilot_context),):
+    organization_id: uuid.UUID = Depends(require_ai_pilot_context),
+):
     changes = payload.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(
@@ -503,8 +506,8 @@ def record_learner_signal(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_pilot_context),):
+    organization_id: uuid.UUID = Depends(require_ai_pilot_context),
+):
     topic_id = payload.topic_id.strip() if payload.topic_id else None
     event = RahatAILearningEvent(
         learner_id=current_user.id,
@@ -532,8 +535,8 @@ def get_my_daily_teaching_plan(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_pilot_context),):
+    organization_id: uuid.UUID = Depends(require_ai_pilot_context),
+):
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
@@ -557,8 +560,8 @@ def chat_with_rahat_ai(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_pilot_context),):
+    organization_id: uuid.UUID = Depends(require_ai_pilot_context),
+):
     settings = request.app.state.settings if request is not None else Settings()
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
@@ -809,8 +812,8 @@ def submit_rahat_ai_feedback(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_feedback_context),):
+    organization_id: uuid.UUID = Depends(require_ai_feedback_context),
+):
     """Record learner feedback; share Q/A with a teacher only after explicit consent."""
     record = db.scalar(
         select(RahatAIQualityRecord)
@@ -967,8 +970,8 @@ def get_my_rahat_ai_teacher_review_case(
     request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-
-    organization_id: uuid.UUID = Depends(require_ai_pilot_context),):
+    organization_id: uuid.UUID = Depends(require_ai_pilot_context),
+):
     """Let a learner inspect only their own shared review status and outcome."""
     _purge_expired_ai_records(db)
     review_case = db.scalar(
