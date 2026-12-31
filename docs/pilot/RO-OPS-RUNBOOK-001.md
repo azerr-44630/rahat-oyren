@@ -102,6 +102,40 @@ GitHub Actions workflow-u PostgreSQL 16 konteynerində yalnız sintetik sətird�
 - Problem olduqda əvvəlcə tətbiq trafiki dayandırılır, səbəb araşdırılır və mümkün olduqda forward-fix seçilir.
 - Backup-dan production restore yalnız layihə sahibinin açıq təsdiqi ilə aparılır.
 
+### 7.1. Consent cədvəli olan migration üçün xüsusi rollback ardıcıllığı
+
+`m6b7c8d9e0f1_ai_pilot_consent_gates` migration-un downgrade əməliyyatı
+`rahat_ai_guardian_consents` cədvəlini və bütün cari consent sübut istinadlarını
+silir. Buna görə downgrade adi kod rollback-i kimi qəbul edilə bilməz.
+
+**Tətbiq ediləcək ardıcıllıq:**
+
+1. Layihə sahibi və DB operatoru rollback qərarını yazılı təsdiqləyir. Təsdiq yoxdursa
+   downgrade icra edilmir; əvvəlcə forward-fix qiymətləndirilir.
+2. AI pilot trafikini dayandırın və tətbiqin consent yazan endpoint-lərinə yeni
+   sorğuları bağlayın. `RAHAT_AI_PILOT_ENABLED=false` vəziyyətini yoxlayın.
+3. Downgrade-dən dərhal əvvəl tam DB snapshot/`pg_dump` alın. Snapshot ID-si,
+   UTC vaxtı, DB identifikatoru, Alembic version-u, fayl ölçüsü və SHA-256 checksum-u
+   dəyişiklik qeydində saxlanmalıdır.
+4. Snapshot-ın ayrıca, production olmayan DB-yə `pg_restore` edildiyini yoxlayın.
+   Restore olunan DB-də `rahat_ai_guardian_consents` cədvəlinin, consent statuslarının,
+   `evidence_reference` dəyərlərinin və əlaqəli audit qeydlərinin sayını yoxlayın.
+   Şəxsi məlumatları log/PR qeydlərinə köçürməyin.
+5. Yalnız təsdiqdən sonra migration downgrade edin. Downgrade consent cədvəlini
+   sildiyindən bundan sonra həmin DB-də consent sübutları artıq mövcud olmayacaq.
+6. Əgər rollback zamanı məlumatı bərpa etmək tələb olunursa, production DB üzərinə
+   kor-koranə restore etməyin. Əvvəl snapshot-ı ayrıca DB-yə bərpa edin, tətbiq
+   versiyası və migration uyğunluğunu yoxlayın, sonrakı yazıların itirilməsi riskini
+   qiymətləndirin və layihə sahibinin ayrıca təsdiqindən sonra DB endpoint/connection
+   dəyişdirilməsi planını icra edin.
+7. Restore-dan sonra consent və audit saylarını, Alembic version-u, tenant sərhədlərini,
+   login və AI pilot gate davranışını yoxlayın. Yoxlama və operator təsdiqi tamamlanana
+   qədər pilotu yenidən aktiv etməyin.
+
+**Qadağa:** downgrade-dən sonra eyni DB-yə əvvəlki snapshot-ı birbaşa yazmaq yeni
+audit və əməliyyat məlumatlarını itirə bilər. Snapshot bərpası həmişə ayrıca təsdiq,
+məlumat itkisi təhlili və restore yoxlaması tələb edir.
+
 ## 8. Monitorinq və insident
 
 Minimum monitorinq:
