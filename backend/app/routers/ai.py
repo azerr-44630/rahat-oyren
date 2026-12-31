@@ -588,6 +588,18 @@ def chat_with_rahat_ai(
         if chat_session is None:
             db.commit()
             raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+        if (
+            isinstance(organization_id, uuid.UUID)
+            and chat_session.organization_id is not None
+            and chat_session.organization_id != organization_id
+        ):
+            raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+        if (
+            isinstance(organization_id, uuid.UUID)
+            and chat_session.organization_id is None
+        ):
+            # One-time bind legacy learner-owned sessions to the selected tenant.
+            chat_session.organization_id = organization_id
         if chat_session.topic_id != topic_id:
             db.commit()
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
@@ -607,6 +619,11 @@ def chat_with_rahat_ai(
             .execution_options(populate_existing=True)
         )
         if chat_session is None:
+            raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+        if (
+            isinstance(organization_id, uuid.UUID)
+            and chat_session.organization_id != organization_id
+        ):
             raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
         recent_messages = _session_recent_messages(chat_session)
     else:
