@@ -59,7 +59,6 @@ class OpenAIModerationAdapter:
         return any(self.flags(text))
 
 
-
 class ModerationAdapterUnavailable(RuntimeError):
     """Raised instead of silently borrowing another provider's moderation API."""
 
