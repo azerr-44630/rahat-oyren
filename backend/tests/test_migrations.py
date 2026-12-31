@@ -289,6 +289,23 @@ def test_alembic_upgrade_and_downgrade_cycle(
                 column["name"] for column in inspect(conn).get_columns("rahat_ai_chat_sessions")
             }
 
+        # Remove the test fixtures only after proving that the earlier
+        # audit row survived the pilot migration downgrade/re-upgrade cycle.
+        # The repository's legacy audit-log migration intentionally refuses
+        # a full downgrade while any audit records remain.
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM audit_logs WHERE action = 'migration.preexisting_audit'")
+            )
+            conn.execute(
+                text("DELETE FROM organizations WHERE id = :id"),
+                {"id": organization_id},
+            )
+            conn.execute(
+                text("DELETE FROM users WHERE id IN (:admin_id, :learner_id)"),
+                {"admin_id": admin_id, "learner_id": learner_id},
+            )
+
         downgrade_res = _run_alembic(
             ["downgrade", "base"],
             migration_test_db_url,
