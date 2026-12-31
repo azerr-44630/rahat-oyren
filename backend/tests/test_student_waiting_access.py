@@ -6,7 +6,7 @@ from app.config import Settings
 from app.db import Base
 from app.deps import hash_password
 from app.main import create_app
-from app.models import AuditLog, RahatAIQualityRecord, User
+from app.models import AuditLog, RahatAIChatSession, RahatAIQualityRecord, User
 
 
 def _app(tmp_path, *, pilot_enabled: bool = False):
@@ -186,6 +186,11 @@ def test_pilot_context_cleanup_and_consent_reapproval_are_fail_closed(tmp_path):
         )
         assert created_session.status_code == 201, created_session.text
         session_id = created_session.json()["session_id"]
+        # Simulate a transcript row created before organization_id was added.
+        with app.state.session_factory.begin() as db:
+            legacy_session = db.get(RahatAIChatSession, uuid.UUID(session_id))
+            assert legacy_session is not None
+            legacy_session.organization_id = None
 
         second_org = client.post("/api/v1/organizations", headers=admin_headers, json={
             "name": "Pilot məktəb B", "slug": "pilot-lifecycle-b", "organization_type": "school"
@@ -216,6 +221,9 @@ def test_pilot_context_cleanup_and_consent_reapproval_are_fail_closed(tmp_path):
             params={"organization_id": first_org_id},
         )
         assert own_tenant_session.status_code == 200, own_tenant_session.text
+        with app.state.session_factory() as db:
+            migrated_session = db.get(RahatAIChatSession, uuid.UUID(session_id))
+            assert migrated_session.organization_id == uuid.UUID(first_org_id)
         other_tenant_session = client.get(
             f"/api/v1/ai/chat/sessions/{session_id}",
             headers=student_headers,
