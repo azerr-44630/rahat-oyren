@@ -82,3 +82,21 @@ def test_registry_rejects_adapter_registered_under_wrong_provider_name():
             "deepseek",
             {"deepseek": StubModerationAdapter("openai")},
         )
+
+
+
+def test_openai_moderation_rejects_missing_flagged_decision():
+    class MalformedModerations:
+        def create(self, *, model, input):
+            return type(
+                "ModerationResponse",
+                (),
+                {"results": [type("Result", (), {})()]},
+            )()
+
+    client = FakeClient()
+    client.moderations = MalformedModerations()
+    adapter = OpenAIModerationAdapter(client)
+
+    with pytest.raises(RuntimeError, match="etibarlı flagged"):
+        adapter.flags("salam")
