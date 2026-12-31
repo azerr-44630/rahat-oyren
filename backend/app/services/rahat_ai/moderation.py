@@ -57,3 +57,25 @@ class OpenAIModerationAdapter:
 
     def is_flagged(self, text: str | list[str]) -> bool:
         return any(self.flags(text))
+
+
+
+class ModerationAdapterUnavailable(RuntimeError):
+    """Raised instead of silently borrowing another provider's moderation API."""
+
+
+def get_moderation_adapter(
+    provider: str,
+    adapters: dict[str, ModerationAdapter],
+) -> ModerationAdapter:
+    """Resolve an exact provider adapter; never fall back across providers."""
+    adapter = adapters.get(provider)
+    if adapter is None:
+        raise ModerationAdapterUnavailable(
+            f"{provider} üçün ayrıca moderasiya adapteri qeydiyyatdan keçməyib"
+        )
+    if adapter.provider != provider:
+        raise ValueError(
+            f"Moderasiya adapterinin provider identifikatoru uyğun deyil: {provider}"
+        )
+    return adapter
