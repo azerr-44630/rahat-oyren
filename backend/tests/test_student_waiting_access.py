@@ -47,6 +47,30 @@ def test_unapproved_student_is_denied_all_learning_ai_routes_by_default(tmp_path
         assert client.post("/api/v1/ai/chat", headers=headers, json={
             "topic_id": "riyaziyyat", "message": "Kömək et", "recent_messages": []
         }).status_code == 403
+        availability = client.get(
+            "/api/v1/ai/teacher-review/availability",
+            headers=headers,
+        )
+        assert availability.status_code == 200
+        assert availability.json() == {"enabled": False}
+
+        # Sharing with a teacher is explicitly unavailable (503) before the
+        # pilot-organization gate is evaluated (which would otherwise be 403).
+        share_org_id = str(uuid.uuid4())
+        share_unavailable = client.post(
+            "/api/v1/ai/chat/feedback",
+            headers=headers,
+            params={"organization_id": share_org_id},
+            json={
+                "request_id": str(uuid.uuid4()),
+                "rating": "incorrect",
+                "share_with_teacher": True,
+                "organization_id": share_org_id,
+                "question_text": "Nümunə sual",
+                "answer_text": "Nümunə cavab",
+            },
+        )
+        assert share_unavailable.status_code == 503, share_unavailable.text
     app.state.db_engine.dispose()
 
 
