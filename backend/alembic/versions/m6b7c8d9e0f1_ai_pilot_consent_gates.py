@@ -14,6 +14,23 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    op.add_column(
+        "rahat_ai_chat_sessions",
+        sa.Column("organization_id", sa.Uuid(), nullable=True),
+    )
+    op.create_foreign_key(
+        "fk_rahat_ai_chat_sessions_organization_id_organizations",
+        "rahat_ai_chat_sessions",
+        "organizations",
+        ["organization_id"],
+        ["id"],
+        ondelete="SET NULL",
+    )
+    op.create_index(
+        "ix_rahat_ai_chat_sessions_organization_id",
+        "rahat_ai_chat_sessions",
+        ["organization_id"],
+    )
     op.add_column("organizations", sa.Column("ai_pilot_approved", sa.Boolean(), server_default=sa.text("false"), nullable=False))
     op.add_column("organizations", sa.Column("ai_pilot_approved_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("organizations", sa.Column("ai_pilot_approved_by", sa.Uuid(), nullable=True))
@@ -41,6 +58,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_index("ix_rahat_ai_chat_sessions_organization_id", table_name="rahat_ai_chat_sessions")
+    op.drop_constraint(
+        "fk_rahat_ai_chat_sessions_organization_id_organizations",
+        "rahat_ai_chat_sessions",
+        type_="foreignkey",
+    )
+    op.drop_column("rahat_ai_chat_sessions", "organization_id")
     op.drop_index("ix_rahat_ai_guardian_consents_learner_id", table_name="rahat_ai_guardian_consents")
     op.drop_index("ix_rahat_ai_guardian_consents_organization_id", table_name="rahat_ai_guardian_consents")
     op.drop_table("rahat_ai_guardian_consents")
