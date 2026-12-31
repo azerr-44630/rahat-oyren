@@ -6,7 +6,7 @@ from app.config import Settings
 from app.db import Base
 from app.deps import hash_password
 from app.main import create_app
-from app.models import AuditLog, User
+from app.models import AuditLog, RahatAIQualityRecord, User
 
 
 def _app(tmp_path, *, pilot_enabled: bool = False):
@@ -174,6 +174,17 @@ def test_pilot_context_cleanup_and_consent_reapproval_are_fail_closed(tmp_path):
             json={"user_id": student_id, "role": "student"},
         )
         assert second_member.status_code == 201, second_member.text
+        assert client.post(
+            f"/api/v1/organizations/{second_org_id}/ai-pilot/approval",
+            headers=admin_headers,
+            params={"approved": "true"},
+        ).status_code == 200
+        second_consent = client.post(
+            f"/api/v1/organizations/{second_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={"evidence_reference": "consent-registry:case-2026-010"},
+        )
+        assert second_consent.status_code == 200, second_consent.text
 
         ambiguous = client.get("/api/v1/ai/me/memory", headers=student_headers)
         assert ambiguous.status_code == 400, ambiguous.text
@@ -183,6 +194,19 @@ def test_pilot_context_cleanup_and_consent_reapproval_are_fail_closed(tmp_path):
             params={"organization_id": first_org_id},
         )
         assert explicit.status_code == 200, explicit.text
+
+        with app.state.session_factory.begin() as db:
+            learner = db.query(User).filter(User.id == uuid.UUID(student_id)).one()
+            quality_record = RahatAIQualityRecord(
+                id=uuid.uuid4(),
+                learner_id=learner.id,
+                score=1,
+                topic_id="riyaziyyat",
+                event_codes=["route_fallback"],
+                safety_violation=False,
+            )
+            db.add(quality_record)
+            feedback_request_id = str(quality_record.id)
 
         revoked = client.delete(
             f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
@@ -194,6 +218,63 @@ def test_pilot_context_cleanup_and_consent_reapproval_are_fail_closed(tmp_path):
             headers=student_headers,
             params={"organization_id": first_org_id},
         ).status_code == 403
+
+        # Every student-facing operation remains denied after consent revocation.
+        denied_routes = [
+            client.patch(
+                "/api/v1/ai/me/memory",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"humor_preference": "avoid"},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/me/signals",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"topic_id": "riyaziyyat", "signal": "requested_simpler_example"},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/me/plan",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"topic_id": "riyaziyyat"},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/chat",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"topic_id": "riyaziyyat", "message": "Kömək et", "recent_messages": []},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/chat/feedback",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"request_id": feedback_request_id, "rating": "incorrect"},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/chat/sessions",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"topic_id": "riyaziyyat", "confirm_persistent_storage": True},
+            ).status_code,
+            client.get(
+                f"/api/v1/ai/chat/sessions/{session_id}",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+            ).status_code,
+            client.get(
+                f"/api/v1/ai/chat/feedback/{feedback_request_id}/review-case",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+            ).status_code,
+        ]
+        assert denied_routes == [403] * len(denied_routes), denied_routes
+        availability = client.get(
+            "/api/v1/ai/teacher-review/availability",
+            headers=student_headers,
+        )
+        assert availability.status_code == 200, availability.text
+        assert availability.json() == {"enabled": False}
 
         # Privacy cleanup remains available after pilot consent is revoked.
         assert client.delete(
