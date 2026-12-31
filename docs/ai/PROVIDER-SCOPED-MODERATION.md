@@ -40,8 +40,10 @@ OpenAI moderation outage must not block a Gemini or future DeepSeek answer.
 - `is_flagged(text)`: aggregate decision for generated output.
 
 The OpenAI adapter is selected by default only inside the OpenAI generation
-adapter. A future Gemini or DeepSeek generation adapter must inject its own
-implementation rather than relying on this default.
+adapter. `get_moderation_adapter(provider, adapters)` resolves an exact provider
+key and rejects missing or mismatched adapters. A future Gemini or DeepSeek
+generation adapter must register and select its own implementation; there is
+no fallback to the OpenAI or Gemini entry.
 
 The current local-inference route continues to use its explicitly configured
 OpenAI moderation client until a separately reviewed local moderation
