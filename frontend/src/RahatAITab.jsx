@@ -70,11 +70,16 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     const isMemoryDelete = pathname === '/api/v1/ai/me/memory' && method === 'DELETE';
     const isTranscriptDelete = /^\/api\/v1\/ai\/chat\/sessions\/[^/]+$/.test(pathname) && method === 'DELETE';
     const isTeacherShareWithdrawal = pathname.endsWith('/review-case') && method === 'DELETE';
-    if (isAvailability || isMemoryDelete || isTranscriptDelete || isTeacherShareWithdrawal || !activeOrganizationId) {
+    const requestOrganizationId = (
+      pathname === '/api/v1/ai/chat/feedback'
+      && options.body?.share_with_teacher === true
+      && options.body.organization_id
+    ) || activeOrganizationId;
+    if (isAvailability || isMemoryDelete || isTranscriptDelete || isTeacherShareWithdrawal || !requestOrganizationId) {
       return apiRequest(path, options);
     }
     const separator = path.includes('?') ? '&' : '?';
-    return apiRequest(`${path}${separator}organization_id=${encodeURIComponent(activeOrganizationId)}`, options);
+    return apiRequest(`${path}${separator}organization_id=${encodeURIComponent(requestOrganizationId)}`, options);
   }
 
   async function loadMemory() {
