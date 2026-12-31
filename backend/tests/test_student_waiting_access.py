@@ -186,6 +186,19 @@ def test_pilot_context_cleanup_and_consent_reapproval_are_fail_closed(tmp_path):
         )
         assert second_consent.status_code == 200, second_consent.text
 
+        own_tenant_session = client.get(
+            f"/api/v1/ai/chat/sessions/{session_id}",
+            headers=student_headers,
+            params={"organization_id": first_org_id},
+        )
+        assert own_tenant_session.status_code == 200, own_tenant_session.text
+        other_tenant_session = client.get(
+            f"/api/v1/ai/chat/sessions/{session_id}",
+            headers=student_headers,
+            params={"organization_id": second_org_id},
+        )
+        assert other_tenant_session.status_code == 404, other_tenant_session.text
+
         ambiguous = client.get("/api/v1/ai/me/memory", headers=student_headers)
         assert ambiguous.status_code == 400, ambiguous.text
         explicit = client.get(
