@@ -1,4 +1,5 @@
 import os
+from dataclasses import replace
 import uuid
 import pytest
 from fastapi.testclient import TestClient
@@ -8,7 +9,7 @@ from sqlalchemy.engine import make_url
 from app.config import Settings
 from app.db import Base, normalize_database_url
 from app.deps import hash_password
-from app.models import AuditLog, ClassMember, Organization, OrganizationMembership, User
+from app.models import AuditLog, ClassMember, Organization, OrganizationMembership, RahatAIGuardianConsent, User
 from app.main import create_app
 
 
@@ -518,7 +519,18 @@ def test_admin_can_create_class_but_cannot_create_assignment_without_teacher_rol
 def test_rahat_ai_memory_patch_rejects_empty_and_null_and_supports_explicit_clear(
     client: TestClient,
 ) -> None:
+    client.app.state.settings = replace(
+        client.app.state.settings,
+        rahat_ai_pilot_enabled=True,
+    )
     with client.app.state.session_factory() as db:
+        admin = User(
+            email="ai-memory-pilot-admin@rahat.az",
+            password_hash=hash_password("MemoryPassword123!"),
+            display_name="Pilot admin",
+            role="admin",
+            email_verified=True,
+        )
         learner = User(
             email="ai-memory-patch@rahat.az",
             password_hash=hash_password("MemoryPassword123!"),
@@ -526,7 +538,28 @@ def test_rahat_ai_memory_patch_rejects_empty_and_null_and_supports_explicit_clea
             role="student",
             email_verified=True,
         )
-        db.add(learner)
+        organization = Organization(
+            name="AI memory pilot",
+            slug=f"ai-memory-pilot-{uuid.uuid4().hex[:8]}",
+            organization_type="school",
+            ai_pilot_approved=True,
+        )
+        db.add_all([admin, learner, organization])
+        db.flush()
+        db.add(OrganizationMembership(
+            organization_id=organization.id,
+            user_id=learner.id,
+            role="student",
+            is_active=True,
+        ))
+        db.add(RahatAIGuardianConsent(
+            organization_id=organization.id,
+            learner_id=learner.id,
+            status="active",
+            evidence_reference="test-registry:ai-memory-consent",
+            verified_by=admin.id,
+        ))
+        organization_id = str(organization.id)
         db.commit()
 
     login = client.post(
@@ -539,26 +572,29 @@ def test_rahat_ai_memory_patch_rejects_empty_and_null_and_supports_explicit_clea
     assert login.status_code == 200
     headers = _auth_header(login.json()["access_token"])
 
-    initial = client.get("/api/v1/ai/me/memory", headers=headers)
+    initial = client.get("/api/v1/ai/me/memory", headers=headers, params={"organization_id": organization_id})
     assert initial.status_code == 200
 
     assert client.patch(
-        "/api/v1/ai/me/memory", headers=headers, json={}
+        "/api/v1/ai/me/memory", headers=headers, params={"organization_id": organization_id}, json={}
     ).status_code == 422
     assert client.patch(
         "/api/v1/ai/me/memory",
         headers=headers,
+        params={"organization_id": organization_id},
         json={"learner_stated_interests": None},
     ).status_code == 422
     assert client.patch(
         "/api/v1/ai/me/memory",
         headers=headers,
+        params={"organization_id": organization_id},
         json={"humor_preference": None},
     ).status_code == 422
 
     saved_interests = client.patch(
         "/api/v1/ai/me/memory",
         headers=headers,
+        params={"organization_id": organization_id},
         json={"learner_stated_interests": ["  Hüquq  ", "riyaziyyat"]},
     )
     assert saved_interests.status_code == 200
@@ -567,6 +603,7 @@ def test_rahat_ai_memory_patch_rejects_empty_and_null_and_supports_explicit_clea
     cleared_interests = client.patch(
         "/api/v1/ai/me/memory",
         headers=headers,
+        params={"organization_id": organization_id},
         json={"learner_stated_interests": []},
     )
     assert cleared_interests.status_code == 200
@@ -575,6 +612,7 @@ def test_rahat_ai_memory_patch_rejects_empty_and_null_and_supports_explicit_clea
     reset_humor = client.patch(
         "/api/v1/ai/me/memory",
         headers=headers,
+        params={"organization_id": organization_id},
         json={"humor_preference": "unknown"},
     )
     assert reset_humor.status_code == 200
