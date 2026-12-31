@@ -847,7 +847,8 @@ def read_rahat_ai_teacher_review_availability(
     request: Request = None,
     current_user: User = Depends(get_current_user),
 ):
-    """Expose the fail-closed deployment flag to the authenticated learner UI."""
+    """Expose the fail-closed deployment flag only to authenticated learners."""
+    _require_student(current_user)
     settings = request.app.state.settings if request is not None else Settings()
     return {"enabled": bool(getattr(settings, "rahat_ai_teacher_review_enabled", False))}
 
