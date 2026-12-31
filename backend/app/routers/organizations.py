@@ -631,7 +631,7 @@ def revoke_ai_guardian_consent(
         RahatAIGuardianConsent.organization_id == organization_id,
         RahatAIGuardianConsent.learner_id == learner_id,
         RahatAIGuardianConsent.status == "active",
-    ))
+    ).with_for_update())
     if consent is None:
         raise HTTPException(status_code=404, detail="Aktiv valideyn razılığı tapılmadı")
     consent.status = "revoked"
