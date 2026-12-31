@@ -557,10 +557,14 @@ def verify_ai_guardian_consent(
     ))
     if org is None or learner is None or learner.role != "student" or membership is None:
         raise HTTPException(status_code=404, detail="Aktiv təşkilat şagird üzvlüyü tapılmadı")
-    consent = db.scalar(select(RahatAIGuardianConsent).where(
-        RahatAIGuardianConsent.organization_id == organization_id,
-        RahatAIGuardianConsent.learner_id == learner_id,
-    ))
+    consent = db.scalar(
+        select(RahatAIGuardianConsent)
+        .where(
+            RahatAIGuardianConsent.organization_id == organization_id,
+            RahatAIGuardianConsent.learner_id == learner_id,
+        )
+        .with_for_update()
+    )
     if consent is None:
         consent = RahatAIGuardianConsent(
             organization_id=organization_id,
