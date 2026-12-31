@@ -856,6 +856,9 @@ class RahatAIChatSession(Base):
     learner_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("organizations.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     topic_id: Mapped[str] = mapped_column(String(120), nullable=False)
     messages: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
