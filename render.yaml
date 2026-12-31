@@ -20,6 +20,8 @@ projects:
                 value: production
               - key: LOG_LEVEL
                 value: INFO
+              - key: RAHAT_AI_PILOT_ENABLED
+                value: "false"
               - key: JWT_ALGORITHM
                 value: HS256
               - key: ACCESS_TOKEN_EXPIRE_MINUTES
