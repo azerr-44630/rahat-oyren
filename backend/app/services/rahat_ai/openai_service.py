@@ -7,7 +7,10 @@ import logging
 from typing import Any
 
 from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory
-from app.services.rahat_ai.moderation import ModerationAdapter, OpenAIModerationAdapter
+from app.services.rahat_ai.moderation import (
+    OpenAIModerationAdapter,
+    get_moderation_adapter,
+)
 from app.services.rahat_ai.policy import PolicyAction, evaluate_request
 from app.services.rahat_ai.prompting import (
     build_tutor_instructions,
@@ -47,6 +50,8 @@ def _is_flagged(client: Any, text: str | list[str]) -> bool:
         return OpenAIModerationAdapter(client).is_flagged(text)
     except (ValueError, RuntimeError) as exc:
         raise AIProviderError(str(exc)) from exc
+
+
 def create_openai_client(settings: Any) -> Any:
     """Create the shared moderation/fallback client without exposing credentials."""
     api_key = getattr(settings, "openai_api_key", None)
@@ -81,7 +86,6 @@ def generate_tutor_answer(
     subject_code: str | None = None,
     language: str | None = None,
     client: Any | None = None,
-    moderation_adapter: ModerationAdapter | None = None,
 ) -> str:
     """Generate an OpenAI answer using its default or an explicitly injected safety adapter."""
     api_key = getattr(settings, "openai_api_key", None)
@@ -89,10 +93,12 @@ def generate_tutor_answer(
         raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
     if client is None:
         client = create_openai_client(settings)
-    # OpenAI moderation remains the default for OpenAI generation. Other
-    # providers inject their own adapter and never inherit this one implicitly.
-    if moderation_adapter is None:
-        moderation_adapter = OpenAIModerationAdapter(client)
+    # Resolve by exact provider identity. Future providers must register their
+    # own adapter; this OpenAI generation path cannot borrow another provider's. 
+    moderation_adapter = get_moderation_adapter(
+        "openai",
+        {"openai": OpenAIModerationAdapter(client)},
+    )
 
     clean_message = message.strip()[:3000]
     if not clean_message:
