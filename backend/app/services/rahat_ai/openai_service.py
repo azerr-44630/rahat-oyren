@@ -87,14 +87,14 @@ def generate_tutor_answer(
     language: str | None = None,
     client: Any | None = None,
 ) -> str:
-    """Generate an OpenAI answer using its default or an explicitly injected safety adapter."""
+    """Generate an OpenAI answer with its provider-matched default moderation adapter."""
     api_key = getattr(settings, "openai_api_key", None)
     if not api_key:
         raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
     if client is None:
         client = create_openai_client(settings)
     # Resolve by exact provider identity. Future providers must register their
-    # own adapter; this OpenAI generation path cannot borrow another provider's. 
+    # own adapter; this OpenAI generation path cannot borrow another provider's.
     moderation_adapter = get_moderation_adapter(
         "openai",
         {"openai": OpenAIModerationAdapter(client)},
