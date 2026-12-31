@@ -280,20 +280,24 @@ def read_rahat_ai_chat_session(
     """Return a transcript only to its owning learner."""
     _purge_expired_ai_records(db)
     record = db.scalar(
-        select(RahatAIChatSession).where(
+        select(RahatAIChatSession)
+        .where(
             RahatAIChatSession.id == session_id,
             RahatAIChatSession.learner_id == current_user.id,
         )
+        .with_for_update()
     )
-    db.commit()
     if record is None:
+        db.commit()
         raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
-    if (
-        isinstance(organization_id, uuid.UUID)
-        and record.organization_id is not None
-        and record.organization_id != organization_id
-    ):
-        raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+    if isinstance(organization_id, uuid.UUID):
+        if record.organization_id is None:
+            # Bind legacy, previously unscoped transcripts to the first verified
+            # organization context used to access them.
+            record.organization_id = organization_id
+        elif record.organization_id != organization_id:
+            raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
+    db.commit()
     return _session_read(record)
 
 
