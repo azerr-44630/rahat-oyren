@@ -1,65 +1,75 @@
-from types import SimpleNamespace
+import pytest
 
-from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory, SupportNeed
-from app.services.rahat_ai.openai_service import generate_tutor_answer
-
-
-class RejectIfOpenAIModerationCalled:
-    def create(self, **kwargs):
-        raise AssertionError("OpenAI moderation must not run when another adapter is injected")
+from app.services.rahat_ai.moderation import (
+    ModerationAdapterUnavailable,
+    OpenAIModerationAdapter,
+    get_moderation_adapter,
+)
 
 
-class FakeResponses:
-    def create(self, **kwargs):
-        return SimpleNamespace(output_text="Gəlin bunu addım-addım həll edək.")
+class StubModerationAdapter:
+    def __init__(self, provider):
+        self.provider = provider
+
+    def flags(self, text):
+        values = [text] if isinstance(text, str) else text
+        return [False for _ in values]
+
+    def is_flagged(self, text):
+        return False
+
+
+class FakeModerations:
+    def create(self, *, model, input):
+        values = input if isinstance(input, list) else [input]
+        return type(
+            "ModerationResponse",
+            (),
+            {"results": [type("Result", (), {"flagged": False})() for _ in values]},
+        )()
 
 
 class FakeClient:
     def __init__(self):
-        self.moderations = RejectIfOpenAIModerationCalled()
-        self.responses = FakeResponses()
+        self.moderations = FakeModerations()
 
 
-class ProviderOwnedModeration:
-    provider = "example-provider"
+def test_openai_moderation_adapter_uses_openai_moderation_model():
+    adapter = OpenAIModerationAdapter(FakeClient())
 
-    def __init__(self):
-        self.flag_calls = []
-        self.output_calls = []
-
-    def flags(self, text):
-        self.flag_calls.append(text)
-        values = [text] if isinstance(text, str) else text
-        return [False for value in values]
-
-    def is_flagged(self, text):
-        self.output_calls.append(text)
-        return False
+    assert adapter.provider == "openai"
+    assert adapter.flags(["salam", "riyaziyyat"]) == [False, False]
+    assert adapter.is_flagged("təhlükəsiz mətn") is False
 
 
-def test_injected_provider_moderation_is_used_without_openai_moderation():
-    plan = DailyTeachingPlan(
-        support_need=SupportNeed.GUIDED_PRACTICE,
-        explanation_style="step_by_step",
-        motivation_style="effort_and_progress",
-        use_humor=False,
-        career_context=None,
-        opening_message="Salam!",
-        next_step="Bir nümunə həll et.",
-    )
-    moderation = ProviderOwnedModeration()
-    answer = generate_tutor_answer(
-        settings=SimpleNamespace(openai_api_key="test-key", openai_model="gpt-test"),
-        memory=LearningMemory(learner_id="learner-1"),
-        plan=plan,
-        topic_id="riyaziyyat",
-        message="2 + 2 neçədir?",
-        recent_messages=[],
-        client=FakeClient(),
-        moderation_adapter=moderation,
-    )
+def test_moderation_registry_resolves_exact_provider_without_cross_fallback():
+    openai_adapter = OpenAIModerationAdapter(FakeClient())
+    gemini_adapter = StubModerationAdapter("gemini")
+    deepseek_adapter = StubModerationAdapter("deepseek")
+    registry = {
+        "openai": openai_adapter,
+        "gemini": gemini_adapter,
+        "deepseek": deepseek_adapter,
+    }
 
-    assert answer == "Gəlin bunu addım-addım həll edək."
-    assert len(moderation.flag_calls) == 1
-    assert moderation.flag_calls[0][-1] == "2 + 2 neçədir?"
-    assert moderation.output_calls == ["Gəlin bunu addım-addım həll edək."]
+    assert get_moderation_adapter("openai", registry) is openai_adapter
+    assert get_moderation_adapter("gemini", registry) is gemini_adapter
+    assert get_moderation_adapter("deepseek", registry) is deepseek_adapter
+
+
+def test_missing_deepseek_adapter_does_not_fall_back_to_openai_or_gemini():
+    registry = {
+        "openai": OpenAIModerationAdapter(FakeClient()),
+        "gemini": StubModerationAdapter("gemini"),
+    }
+
+    with pytest.raises(ModerationAdapterUnavailable):
+        get_moderation_adapter("deepseek", registry)
+
+
+def test_registry_rejects_adapter_registered_under_wrong_provider_name():
+    with pytest.raises(ValueError):
+        get_moderation_adapter(
+            "deepseek",
+            {"deepseek": StubModerationAdapter("openai")},
+        )
