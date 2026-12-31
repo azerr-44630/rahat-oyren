@@ -32,6 +32,9 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const [memory, setMemory] = useState(null);
   const [classes, setClasses] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState('');
+  const [organizations, setOrganizations] = useState([]);
+  const [organizationsLoaded, setOrganizationsLoaded] = useState(false);
+  const [selectedOrganizationId, setSelectedOrganizationId] = useState('');
   const [answerLanguage, setAnswerLanguage] = useState('az');
   const [topicId, setTopicId] = useState('riyaziyyat');
   const [message, setMessage] = useState('');
@@ -54,11 +57,34 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   const sessionStorageKey = userId ? `rahat_ai_chat_session_${userId}` : '';
   const classStorageKey = userId ? `rahat_ai_class_${userId}` : '';
   const languageStorageKey = userId ? `rahat_ai_language_${userId}` : '';
+  const selectedClass = classes.find((item) => item.id === selectedClassId);
+  const activeOrganizationId = selectedClass?.organization_id
+    || selectedOrganizationId
+    || (organizations.length === 1 ? organizations[0].id : '');
   const conversationStarted = Boolean(sessionId || messages.some((item) => item.role === 'user'));
+
+  function aiApiRequest(path, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    const pathname = path.split('?')[0];
+    const isAvailability = pathname === '/api/v1/ai/teacher-review/availability';
+    const isMemoryDelete = pathname === '/api/v1/ai/me/memory' && method === 'DELETE';
+    const isTranscriptDelete = /^\/api\/v1\/ai\/chat\/sessions\/[^/]+$/.test(pathname) && method === 'DELETE';
+    const isTeacherShareWithdrawal = pathname.endsWith('/review-case') && method === 'DELETE';
+    const requestOrganizationId = (
+      pathname === '/api/v1/ai/chat/feedback'
+      && options.body?.share_with_teacher === true
+      && options.body.organization_id
+    ) || activeOrganizationId;
+    if (isAvailability || isMemoryDelete || isTranscriptDelete || isTeacherShareWithdrawal || !requestOrganizationId) {
+      return apiRequest(path, options);
+    }
+    const separator = path.includes('?') ? '&' : '?';
+    return apiRequest(`${path}${separator}organization_id=${encodeURIComponent(requestOrganizationId)}`, options);
+  }
 
   async function loadMemory() {
     try {
-      const data = await apiRequest('/api/v1/ai/me/memory');
+      const data = await aiApiRequest('/api/v1/ai/me/memory');
       setMemory(data);
       setInterestText((data.learner_stated_interests || []).join(', '));
       setHumorPreference(data.humor_preference || 'unknown');
@@ -97,12 +123,36 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
   }, [classStorageKey, languageStorageKey]);
 
   useEffect(() => {
+    let cancelled = false;
+    apiRequest('/api/v1/organizations')
+      .then((items) => {
+        if (cancelled) return;
+        const availableOrganizations = Array.isArray(items) ? items : [];
+        setOrganizations(availableOrganizations);
+        if (availableOrganizations.length === 1) {
+          setSelectedOrganizationId(availableOrganizations[0].id);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) setNotice(error.message || 'Məktəb üzvlüklərini yükləmək mümkün olmadı.');
+      })
+      .finally(() => {
+        if (!cancelled) setOrganizationsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     apiRequest('/api/v1/ai/teacher-review/availability')
       .then((result) => setTeacherReviewEnabled(result.enabled === true))
       .catch(() => setTeacherReviewEnabled(false));
   }, []);
 
   useEffect(() => {
+    if (!organizationsLoaded) return undefined;
+    if (!activeOrganizationId && organizations.length > 1) return undefined;
     loadMemory();
     if (!sessionStorageKey) return undefined;
 
@@ -111,7 +161,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
 
     let cancelled = false;
     setLoadingSession(true);
-    apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(savedSessionId)}`)
+    aiApiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(savedSessionId)}`)
       .then((data) => {
         if (cancelled) return;
         setSessionId(data.session_id);
@@ -134,7 +184,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     return () => {
       cancelled = true;
     };
-  }, [sessionStorageKey]);
+  }, [sessionStorageKey, organizationsLoaded, activeOrganizationId]);
 
   async function savePreferences(event) {
     event.preventDefault();
@@ -142,7 +192,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setNotice('');
     try {
       const interests = interestText.split(',').map((value) => value.trim()).filter(Boolean).slice(0, 5);
-      const data = await apiRequest('/api/v1/ai/me/memory', {
+      const data = await aiApiRequest('/api/v1/ai/me/memory', {
         method: 'PATCH',
         body: { learner_stated_interests: interests, humor_preference: humorPreference },
       });
@@ -157,7 +207,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
 
   async function recordSignal(signal) {
     try {
-      await apiRequest('/api/v1/ai/me/signals', {
+      await aiApiRequest('/api/v1/ai/me/signals', {
         method: 'POST',
         body: { topic_id: topicId.trim() || null, signal },
       });
@@ -185,7 +235,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       const cleanTopic = topicId.trim() || 'ümumi dərs';
       let activeSessionId = sessionId;
       if (saveConversation && !activeSessionId) {
-        const created = await apiRequest('/api/v1/ai/chat/sessions', {
+        const created = await aiApiRequest('/api/v1/ai/chat/sessions', {
           method: 'POST',
           body: {
             topic_id: cleanTopic,
@@ -210,7 +260,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
       if (saveConversation && activeSessionId) {
         chatBody.session_id = activeSessionId;
       }
-      const data = await apiRequest('/api/v1/ai/chat', {
+      const data = await aiApiRequest('/api/v1/ai/chat', {
         method: 'POST',
         body: chatBody,
       });
@@ -253,7 +303,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     setShareWithTeacher(false);
     setSubmittingFeedback(true);
     try {
-      const result = await apiRequest('/api/v1/ai/chat/feedback', {
+      const result = await aiApiRequest('/api/v1/ai/chat/feedback', {
         method: 'POST',
         body: { request_id: item.requestId, rating },
       });
@@ -315,7 +365,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
 
     setSubmittingFeedback(true);
     try {
-      const result = await apiRequest('/api/v1/ai/chat/feedback', {
+      const result = await aiApiRequest('/api/v1/ai/chat/feedback', {
         method: 'POST',
         body,
       });
@@ -420,7 +470,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     );
     if (activeSessionId) {
       try {
-        await apiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(activeSessionId)}`, {
+        await aiApiRequest(`/api/v1/ai/chat/sessions/${encodeURIComponent(activeSessionId)}`, {
           method: 'DELETE',
         });
       } catch (error) {
@@ -499,7 +549,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
     try {
       await deleteStoredSession();
       setSaveConversation(false);
-      await apiRequest('/api/v1/ai/me/memory', { method: 'DELETE' });
+      await aiApiRequest('/api/v1/ai/me/memory', { method: 'DELETE' });
       setMemory(null);
       setInterestText('');
       setHumorPreference('unknown');
@@ -568,6 +618,24 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
               Söhbət başlayandan sonra sinfi dəyişmək üçün yeni söhbət aç.
             </small>
           </label>
+          {organizations.length > 1 && !selectedClass?.organization_id && (
+            <label className="field">
+              <span>Məktəb / təşkilat</span>
+              <select
+                value={selectedOrganizationId}
+                onChange={(event) => setSelectedOrganizationId(event.target.value)}
+                disabled={sending || loadingSession || conversationStarted}
+              >
+                <option value="">Təşkilat seçilməyib</option>
+                {organizations.map((organization) => (
+                  <option key={organization.id} value={organization.id}>{organization.name}</option>
+                ))}
+              </select>
+              <small className="muted">
+                Bir neçə məktəb üzvlüyün olduqda AI üçün aktiv məktəbi seç. Sinif seçsən, sinfin məktəbi əsas götürüləcək.
+              </small>
+            </label>
+          )}
           <label className="field">
             <span>Cavab dili</span>
             <select

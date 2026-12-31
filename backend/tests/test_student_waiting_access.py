@@ -1,205 +1,373 @@
 import uuid
 
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.db import Base
 from app.deps import hash_password
 from app.main import create_app
-from app.models import RahatAIQualityRecord, User
-from app.services.rahat_ai.retrieval import RetrievedEvidence
-from app.services.rahat_ai.routing import RoutedAnswer
-import app.models  # noqa: F401
+from app.models import AuditLog, RahatAIChatSession, RahatAIQualityRecord, User
 
 
-def test_student_without_school_membership_can_use_non_provider_learning_features(tmp_path):
-    database_url = f"sqlite+pysqlite:///{tmp_path / 'waiting-student.sqlite'}"
-    app = create_app(
-        Settings(
-            database_url=database_url,
-            jwt_secret_key="test-only-waiting-student-secret",
-        )
-    )
+def _app(tmp_path, *, pilot_enabled: bool = False):
+    database_url = f"sqlite+pysqlite:///{tmp_path / 'pilot-gate.sqlite'}"
+    app = create_app(Settings(
+        database_url=database_url,
+        jwt_secret_key="test-only-pilot-gate-secret",
+        rahat_ai_pilot_enabled=pilot_enabled,
+    ))
     Base.metadata.create_all(bind=app.state.db_engine)
+    return app
 
+
+def _login(client: TestClient, email: str, password: str = "Password123!") -> dict[str, str]:
+    response = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def test_unapproved_student_is_denied_all_learning_ai_routes_by_default(tmp_path):
+    app = _app(tmp_path)
     with app.state.session_factory.begin() as db:
         student = User(
             email=f"waiting-{uuid.uuid4().hex[:8]}@rahat.test",
-            display_name="Məktəb üzvlüyünü gözləyən şagird",
+            display_name="Pilot təsdiqini gözləyən şagird",
             role="student",
-            password_hash=hash_password("StudentPassword123!"),
+            password_hash=hash_password("Password123!"),
             email_verified=True,
             is_active=True,
         )
         db.add(student)
-        db.flush()
-        student_email = student.email
+        email = student.email
 
     with TestClient(app) as client:
-        login = client.post(
-            "/api/v1/auth/login",
-            json={"email": student_email, "password": "StudentPassword123!"},
-        )
-        assert login.status_code == 200
-        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-
-        organizations = client.get("/api/v1/organizations", headers=headers)
-        assert organizations.status_code == 200
-        assert organizations.json() == []
-
-        memory = client.get("/api/v1/ai/me/memory", headers=headers)
-        assert memory.status_code == 200
-        assert memory.json()["topics"] == []
-        assert memory.json()["humor_preference"] == "unknown"
-
-        plan = client.post(
-            "/api/v1/ai/me/plan",
+        headers = _login(client, email)
+        assert client.get("/api/v1/ai/me/memory", headers=headers).status_code == 403
+        assert client.post("/api/v1/ai/me/plan", headers=headers, json={"topic_id": "riyaziyyat"}).status_code == 403
+        assert client.post("/api/v1/ai/chat", headers=headers, json={
+            "topic_id": "riyaziyyat", "message": "Kömək et", "recent_messages": []
+        }).status_code == 403
+        availability = client.get(
+            "/api/v1/ai/teacher-review/availability",
             headers=headers,
-            json={"topic_id": "vurma cədvəli"},
         )
-        assert plan.status_code == 200
-        assert plan.json()["topic_id"] == "vurma cədvəli"
+        assert availability.status_code == 200
+        assert availability.json() == {"enabled": False}
+
+        # Sharing with a teacher is explicitly unavailable (503) before the
+        # pilot-organization gate is evaluated (which would otherwise be 403).
+        share_org_id = str(uuid.uuid4())
+        share_unavailable = client.post(
+            "/api/v1/ai/chat/feedback",
+            headers=headers,
+            params={"organization_id": share_org_id},
+            json={
+                "request_id": str(uuid.uuid4()),
+                "rating": "incorrect",
+                "share_with_teacher": True,
+                "organization_id": share_org_id,
+                "question_text": "Nümunə sual",
+                "answer_text": "Nümunə cavab",
+            },
+        )
+        assert share_unavailable.status_code == 503, share_unavailable.text
+    app.state.db_engine.dispose()
+
+
+def test_pilot_requires_global_flag_approved_org_membership_and_active_consent(tmp_path):
+    app = _app(tmp_path, pilot_enabled=True)
+    with app.state.session_factory.begin() as db:
+        admin = User(
+            email="pilot-admin@rahat.test", display_name="Platform admin", role="admin",
+            password_hash=hash_password("Password123!"), email_verified=True, is_active=True,
+        )
+        student = User(
+            email="pilot-student@rahat.test", display_name="Pilot şagirdi", role="student",
+            password_hash=hash_password("Password123!"), email_verified=True, is_active=True,
+        )
+        db.add_all([admin, student])
+        db.flush()
+        student_id = str(student.id)
+
+    with TestClient(app) as client:
+        admin_headers = _login(client, "pilot-admin@rahat.test")
+        student_headers = _login(client, "pilot-student@rahat.test")
+        denied = client.get("/api/v1/ai/me/memory", headers=student_headers)
+        assert denied.status_code == 403
+
+        org = client.post("/api/v1/organizations", headers=admin_headers, json={
+            "name": "Pilot məktəb", "slug": "pilot-mekteb", "organization_type": "school"
+        })
+        assert org.status_code == 201, org.text
+        org_id = org.json()["id"]
+        member = client.post(f"/api/v1/organizations/{org_id}/members", headers=admin_headers, json={
+            "user_id": student_id, "role": "student"
+        })
+        assert member.status_code == 201, member.text
+        assert client.post(f"/api/v1/organizations/{org_id}/ai-pilot/approval",
+            headers=admin_headers, params={"approved": "true"}).status_code == 200
+
+        # Membership and school approval alone are insufficient.
+        assert client.get("/api/v1/ai/me/memory", headers=student_headers).status_code == 403
+
+        consent = client.post(
+            f"/api/v1/organizations/{org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={"evidence_reference": "consent-registry:case-2026-001"},
+        )
+        assert consent.status_code == 200, consent.text
+        assert client.get("/api/v1/ai/me/memory", headers=student_headers).status_code == 200
+
+        revoked = client.delete(
+            f"/api/v1/organizations/{org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+        )
+        assert revoked.status_code == 204
+        assert client.get("/api/v1/ai/me/memory", headers=student_headers).status_code == 403
 
     app.state.db_engine.dispose()
 
 
-
-def test_student_without_school_membership_can_use_chat_route_with_stubbed_provider(
-    tmp_path, monkeypatch
-):
-    database_url = f"sqlite+pysqlite:///{tmp_path / 'waiting-student-chat.sqlite'}"
-    app = create_app(
-        Settings(
-            database_url=database_url,
-            jwt_secret_key="test-only-waiting-student-chat-secret",
-            openai_api_key="test-only-provider-key",
-        )
-    )
-    Base.metadata.create_all(bind=app.state.db_engine)
-
+def test_pilot_context_cleanup_and_consent_reapproval_are_fail_closed(tmp_path):
+    app = _app(tmp_path, pilot_enabled=True)
     with app.state.session_factory.begin() as db:
-        student = User(
-            email=f"waiting-chat-{uuid.uuid4().hex[:8]}@rahat.test",
-            display_name="Məktəb üzvlüyünü gözləyən şagird",
-            role="student",
-            password_hash=hash_password("StudentPassword123!"),
+        admin = User(
+            email="pilot-lifecycle-admin@rahat.test",
+            display_name="Platform admin",
+            role="admin",
+            password_hash=hash_password("Password123!"),
             email_verified=True,
             is_active=True,
         )
-        db.add(student)
+        student = User(
+            email="pilot-lifecycle-student@rahat.test",
+            display_name="Pilot şagirdi",
+            role="student",
+            password_hash=hash_password("Password123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        db.add_all([admin, student])
         db.flush()
-        student_email = student.email
-
-    # Exercise the authenticated chat route without a network/provider call.
-    # The quota counter is isolated because its production implementation is
-    # PostgreSQL-specific; quota behavior has its own tests.
-    monkeypatch.setattr(
-        "app.routers.ai._consume_daily_quota",
-        lambda db, user, daily_limit: None,
-    )
-    monkeypatch.setattr(
-        "app.routers.ai.generate_tutor_answer",
-        lambda **kwargs: "Gəlin vurma cədvəlini addım-addım öyrənək.",
-    )
+        student_id = str(student.id)
 
     with TestClient(app) as client:
-        login = client.post(
-            "/api/v1/auth/login",
-            json={"email": student_email, "password": "StudentPassword123!"},
-        )
-        assert login.status_code == 200
-        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        admin_headers = _login(client, "pilot-lifecycle-admin@rahat.test")
+        student_headers = _login(client, "pilot-lifecycle-student@rahat.test")
 
-        assert client.get("/api/v1/organizations", headers=headers).json() == []
-        chat = client.post(
-            "/api/v1/ai/chat",
-            headers=headers,
-            json={
-                "topic_id": "vurma cədvəli",
-                "message": "Vurma cədvəlini izah et.",
-                "recent_messages": [],
-            },
+        first_org = client.post("/api/v1/organizations", headers=admin_headers, json={
+            "name": "Pilot məktəb A", "slug": "pilot-lifecycle-a", "organization_type": "school"
+        })
+        assert first_org.status_code == 201, first_org.text
+        first_org_id = first_org.json()["id"]
+        member = client.post(
+            f"/api/v1/organizations/{first_org_id}/members",
+            headers=admin_headers,
+            json={"user_id": student_id, "role": "student"},
         )
-        assert chat.status_code == 200
-        assert chat.json()["answer"] == "Gəlin vurma cədvəlini addım-addım öyrənək."
-        assert chat.json()["route"] == "fallback"
-        assert chat.json()["sources"] == []
-        request_id = chat.json()["request_id"]
+        assert member.status_code == 201, member.text
+        assert client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/approval",
+            headers=admin_headers,
+            params={"approved": "true"},
+        ).status_code == 200
+        consent = client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={"evidence_reference": "consent-registry:case-2026-001"},
+        )
+        assert consent.status_code == 200, consent.text
 
-        feedback = client.post(
-            "/api/v1/ai/chat/feedback",
-            headers=headers,
-            json={"request_id": request_id, "rating": "incorrect"},
+        created_session = client.post(
+            "/api/v1/ai/chat/sessions",
+            headers=student_headers,
+            params={"organization_id": first_org_id},
+            json={"topic_id": "riyaziyyat", "confirm_persistent_storage": True},
         )
-        assert feedback.status_code == 200
-        assert feedback.json()["review_status"] == "recorded"
-        with Session(app.state.db_engine) as audit_db:
-            feedback_record = audit_db.get(
-                RahatAIQualityRecord,
-                uuid.UUID(request_id),
+        assert created_session.status_code == 201, created_session.text
+        session_id = created_session.json()["session_id"]
+        # Simulate a transcript row created before organization_id was added.
+        with app.state.session_factory.begin() as db:
+            legacy_session = db.get(RahatAIChatSession, uuid.UUID(session_id))
+            assert legacy_session is not None
+            legacy_session.organization_id = None
+
+        second_org = client.post("/api/v1/organizations", headers=admin_headers, json={
+            "name": "Pilot məktəb B", "slug": "pilot-lifecycle-b", "organization_type": "school"
+        })
+        assert second_org.status_code == 201, second_org.text
+        second_org_id = second_org.json()["id"]
+        second_member = client.post(
+            f"/api/v1/organizations/{second_org_id}/members",
+            headers=admin_headers,
+            json={"user_id": student_id, "role": "student"},
+        )
+        assert second_member.status_code == 201, second_member.text
+        assert client.post(
+            f"/api/v1/organizations/{second_org_id}/ai-pilot/approval",
+            headers=admin_headers,
+            params={"approved": "true"},
+        ).status_code == 200
+        second_consent = client.post(
+            f"/api/v1/organizations/{second_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={"evidence_reference": "consent-registry:case-2026-010"},
+        )
+        assert second_consent.status_code == 200, second_consent.text
+
+        own_tenant_session = client.get(
+            f"/api/v1/ai/chat/sessions/{session_id}",
+            headers=student_headers,
+            params={"organization_id": first_org_id},
+        )
+        assert own_tenant_session.status_code == 200, own_tenant_session.text
+        with app.state.session_factory() as db:
+            migrated_session = db.get(RahatAIChatSession, uuid.UUID(session_id))
+            assert migrated_session.organization_id == uuid.UUID(first_org_id)
+        other_tenant_session = client.get(
+            f"/api/v1/ai/chat/sessions/{session_id}",
+            headers=student_headers,
+            params={"organization_id": second_org_id},
+        )
+        assert other_tenant_session.status_code == 404, other_tenant_session.text
+
+        ambiguous = client.get("/api/v1/ai/me/memory", headers=student_headers)
+        assert ambiguous.status_code == 400, ambiguous.text
+        explicit = client.get(
+            "/api/v1/ai/me/memory",
+            headers=student_headers,
+            params={"organization_id": first_org_id},
+        )
+        assert explicit.status_code == 200, explicit.text
+
+        with app.state.session_factory.begin() as db:
+            learner = db.query(User).filter(User.id == uuid.UUID(student_id)).one()
+            quality_record = RahatAIQualityRecord(
+                id=uuid.uuid4(),
+                learner_id=learner.id,
+                score=1,
+                topic_id="riyaziyyat",
+                event_codes=["route_fallback"],
+                safety_violation=False,
             )
-            assert "feedback_recorded" in feedback_record.event_codes
-            assert "feedback_rating:incorrect" in feedback_record.event_codes
-            assert "knowledge_status:disputed" in feedback_record.event_codes
+            db.add(quality_record)
+            feedback_request_id = str(quality_record.id)
 
-        duplicate_feedback = client.post(
-            "/api/v1/ai/chat/feedback",
-            headers=headers,
-            json={"request_id": request_id, "rating": "correct"},
+        revoked = client.delete(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
         )
-        assert duplicate_feedback.status_code == 409
+        assert revoked.status_code == 204
+        assert client.get(
+            "/api/v1/ai/me/memory",
+            headers=student_headers,
+            params={"organization_id": first_org_id},
+        ).status_code == 403
 
-        local_source = RetrievedEvidence(
-            record_id="verified-record-1",
-            source_id="verified-source-1",
-            topic_id="multiplication",
-            lesson_id="lesson-multiplication",
-            group_id="group-multiplication",
-            license_id="CC-BY-4.0",
-            license_version="4.0",
-            review_audit_reference="teacher-audit-1",
-            reviewed_by="teacher-reviewer",
-            reviewed_at="2026-12-27T12:00:00+04:00",
-            prompt="2 × 3 neçə edir?",
-            target="2 × 3 = 6.",
-            context=None,
-            retrieval_score=1.5,
-            source_reference="https://example.org/source",
+        # Every student-facing operation remains denied after consent revocation.
+        denied_routes = [
+            client.patch(
+                "/api/v1/ai/me/memory",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"humor_preference": "avoid"},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/me/signals",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"topic_id": "riyaziyyat", "signal": "requested_simpler_example"},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/me/plan",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"topic_id": "riyaziyyat"},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/chat",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"topic_id": "riyaziyyat", "message": "Kömək et", "recent_messages": []},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/chat/feedback",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"request_id": feedback_request_id, "rating": "incorrect"},
+            ).status_code,
+            client.post(
+                "/api/v1/ai/chat/sessions",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+                json={"topic_id": "riyaziyyat", "confirm_persistent_storage": True},
+            ).status_code,
+            client.get(
+                f"/api/v1/ai/chat/sessions/{session_id}",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+            ).status_code,
+            client.get(
+                f"/api/v1/ai/chat/feedback/{feedback_request_id}/review-case",
+                headers=student_headers,
+                params={"organization_id": first_org_id},
+            ).status_code,
+        ]
+        assert denied_routes == [403] * len(denied_routes), denied_routes
+        availability = client.get(
+            "/api/v1/ai/teacher-review/availability",
+            headers=student_headers,
         )
-        monkeypatch.setattr(
-            "app.routers.ai.generate_routed_tutor_answer",
-            lambda **kwargs: RoutedAnswer(
-                answer="2 × 3 = 6.",
-                route="local",
-                posterior=0.99,
-                source_ids=("verified-source-1",),
-                evidence_ids=("verified-record-1",),
-                sources=(local_source,),
-                fallback_reason=None,
-                audit_codes=(
-                    "route_local",
-                    "posterior:0.99000000",
-                    "evidence:verified-record-1",
-                    "dataset_sha256:" + "a" * 64,
-                    "tokenizer_sha256:" + "b" * 64,
-                    "checkpoint_sha256:" + "c" * 64,
-                ),
-            ),
-        )
-        local_chat = client.post(
-            "/api/v1/ai/chat",
-            headers=headers,
-            json={
-                "topic_id": "vurma cədvəli",
-                "message": "2 × 3 neçə edir?",
-                "recent_messages": [],
+        assert availability.status_code == 200, availability.text
+        assert availability.json() == {"enabled": False}
+
+        # Privacy cleanup remains available after pilot consent is revoked.
+        assert client.delete(
+            "/api/v1/ai/me/memory",
+            headers=student_headers,
+        ).status_code == 204
+        assert client.delete(
+            f"/api/v1/ai/chat/sessions/{session_id}",
+            headers=student_headers,
+        ).status_code == 204
+
+        same_evidence = client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={
+                "evidence_reference": "  CONSENT-registry:case-2026-001  ",
+                "reason": "Yenidən baxış",
             },
         )
-        assert local_chat.status_code == 200
-        assert local_chat.json()["route"] == "local"
-        assert local_chat.json()["posterior"] == 0.99
-        assert local_chat.json()["sources"][0]["record_id"] == "verified-record-1"
-        assert local_chat.json()["sources"][0]["license_id"] == "CC-BY-4.0"
+        assert same_evidence.status_code == 409, same_evidence.text
+        missing_reason = client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={"evidence_reference": "consent-registry:case-2026-002"},
+        )
+        assert missing_reason.status_code == 422, missing_reason.text
+        reapproved = client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={
+                "evidence_reference": "consent-registry:case-2026-002",
+                "reason": "Yeni təsdiq sənədi yoxlanıldı",
+            },
+        )
+        assert reapproved.status_code == 200, reapproved.text
+
+    with app.state.session_factory() as db:
+        session_deletions = db.query(AuditLog).filter(
+            AuditLog.action == "rahat_ai.chat_session.delete"
+        ).all()
+        assert len(session_deletions) == 1
+        assert session_deletions[0].organization_id is not None
+        reapproval_logs = db.query(AuditLog).filter(
+            AuditLog.action == "consent_reapproved"
+        ).all()
+        assert len(reapproval_logs) == 1
+        assert reapproval_logs[0].details["previous_evidence_reference"] == "consent-registry:case-2026-001"
+        assert reapproval_logs[0].details["new_evidence_reference"] == "consent-registry:case-2026-002"
+        assert reapproval_logs[0].details["reason"] == "Yeni təsdiq sənədi yoxlanıldı"
 
     app.state.db_engine.dispose()

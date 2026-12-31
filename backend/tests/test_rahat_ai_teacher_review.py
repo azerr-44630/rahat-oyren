@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from fastapi import HTTPException
@@ -10,6 +11,7 @@ from app.db import Base
 from app.models import (
     Organization,
     OrganizationMembership,
+    RahatAIGuardianConsent,
     RahatAIQualityRecord,
     RahatAIReviewCase,
     User,
@@ -192,6 +194,98 @@ def test_chat_records_hmac_for_exact_context_and_returns_context_to_learner(
     finally:
         engine.dispose()
 
+
+
+def test_chat_does_not_return_output_if_consent_is_revoked_during_generation(
+    tmp_path,
+    monkeypatch,
+):
+    engine = _create_db(tmp_path)
+    try:
+        with Session(engine) as db:
+            admin = _create_user(db, "consent-race-admin@example.test", "admin")
+            learner = _create_user(db, "consent-race-student@example.test", "student")
+            organization = _create_org(db, "consent-race-school")
+            organization.ai_pilot_approved = True
+            _add_membership(db, learner, organization, "student")
+            consent = RahatAIGuardianConsent(
+                organization_id=organization.id,
+                learner_id=learner.id,
+                status="active",
+                evidence_reference="consent-registry:in-flight-test",
+                verified_by=admin.id,
+            )
+            db.add(consent)
+            db.commit()
+
+            plan = SimpleNamespace(
+                support_need=SupportNeed.CONTINUE,
+                explanation_style="step_by_step",
+                use_humor=False,
+                next_step="Bir nümunə də yoxlayaq.",
+            )
+            monkeypatch.setattr(
+                ai_router,
+                "_build_plan",
+                lambda *args: (None, object(), [], plan, {"evidence_codes": []}),
+            )
+            monkeypatch.setattr(ai_router, "_consume_daily_quota", lambda *args: None)
+            monkeypatch.setattr(ai_router, "record_topic_discussed", lambda memory, topic: memory)
+            monkeypatch.setattr(ai_router, "domain_to_memory_record", lambda memory, record: None)
+
+            provider_called = {"value": False}
+
+            def fake_route(**kwargs):
+                provider_called["value"] = True
+                consent.status = "revoked"
+                consent.revoked_at = datetime.now(timezone.utc)
+                db.commit()
+                return SimpleNamespace(
+                    answer="Bu cavab artıq şagirdə qaytarılmamalıdır.",
+                    route="fallback",
+                    fallback_reason=None,
+                    sources=(),
+                    posterior=None,
+                    audit_codes=("route_fallback",),
+                )
+
+            monkeypatch.setattr(ai_router, "generate_routed_tutor_answer", fake_route)
+            request = SimpleNamespace(
+                app=SimpleNamespace(
+                    state=SimpleNamespace(
+                        settings=SimpleNamespace(
+                            openai_api_key="test-key",
+                            jwt_secret_key=HMAC_KEY,
+                            rahat_ai_pilot_enabled=True,
+                            ai_daily_request_limit=25,
+                        )
+                    )
+                )
+            )
+
+            with pytest.raises(HTTPException) as error:
+                ai_router.chat_with_rahat_ai(
+                    payload=RahatAIChatRequest(
+                        topic_id="vurma",
+                        message="Davam edək",
+                        recent_messages=[],
+                    ),
+                    request=request,
+                    current_user=learner,
+                    db=db,
+                    organization_id=organization.id,
+                )
+
+            assert provider_called["value"] is True
+            assert error.value.status_code == 403
+            assert db.scalar(
+                select(RahatAIQualityRecord).where(
+                    RahatAIQualityRecord.learner_id == learner.id
+                )
+            ) is None
+            assert consent.status == "revoked"
+    finally:
+        engine.dispose()
 
 
 def test_chat_rejects_class_without_membership_before_generation(tmp_path, monkeypatch):

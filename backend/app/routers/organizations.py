@@ -19,7 +19,7 @@ from app.deps import (
     require_org_role,
 )
 from app.email_service import send_auth_email
-from app.models import AuthToken, AuditLog, Organization, OrganizationMembership, User
+from app.models import AuthToken, AuditLog, Organization, OrganizationMembership, RahatAIGuardianConsent, User
 from app.rate_limit import consume_rate_limit
 from app.schemas import (
     AuditLogRead,
@@ -507,3 +507,141 @@ def list_organization_audit_logs(
         .offset(offset)
     )
     return list(db.scalars(stmt).all())
+
+
+@router.post("/{organization_id}/ai-pilot/approval")
+def set_ai_pilot_approval(
+    organization_id: uuid.UUID,
+    approved: bool,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    org = db.get(Organization, organization_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Təşkilat tapılmadı")
+    org.ai_pilot_approved = approved
+    org.ai_pilot_approved_at = datetime.now(timezone.utc) if approved else None
+    org.ai_pilot_approved_by = admin.id if approved else None
+    record_audit_log(db, actor_id=admin.id, action="organization.ai_pilot.approval",
+        target_type="organization", target_id=org.id, organization_id=org.id,
+        details={"approved": approved})
+    db.commit()
+    return {"organization_id": str(org.id), "ai_pilot_approved": org.ai_pilot_approved}
+
+
+def _normalize_consent_evidence(value: str) -> str:
+    return " ".join(value.split()).casefold()
+
+
+@router.post("/{organization_id}/ai-pilot/consents/{learner_id}")
+def verify_ai_guardian_consent(
+    organization_id: uuid.UUID,
+    learner_id: uuid.UUID,
+    evidence_reference: str,
+    reason: str | None = Query(default=None, min_length=1, max_length=500),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    evidence = " ".join(evidence_reference.split())
+    reason_text = " ".join(reason.split()) if reason else None
+    if not evidence or len(evidence) > 255:
+        raise HTTPException(status_code=422, detail="Razılıq sübutunun istinadı tələb olunur")
+    org = db.get(Organization, organization_id)
+    learner = db.get(User, learner_id)
+    membership = db.scalar(select(OrganizationMembership).where(
+        OrganizationMembership.organization_id == organization_id,
+        OrganizationMembership.user_id == learner_id,
+        OrganizationMembership.role == "student",
+        OrganizationMembership.is_active.is_(True),
+        OrganizationMembership.ended_at.is_(None),
+    ))
+    if org is None or learner is None or learner.role != "student" or membership is None:
+        raise HTTPException(status_code=404, detail="Aktiv təşkilat şagird üzvlüyü tapılmadı")
+    consent = db.scalar(
+        select(RahatAIGuardianConsent)
+        .where(
+            RahatAIGuardianConsent.organization_id == organization_id,
+            RahatAIGuardianConsent.learner_id == learner_id,
+        )
+        .with_for_update()
+    )
+    if consent is None:
+        consent = RahatAIGuardianConsent(
+            organization_id=organization_id,
+            learner_id=learner_id,
+            evidence_reference=evidence,
+            verified_by=admin.id,
+            status="active",
+        )
+        db.add(consent)
+        db.flush()
+        record_audit_log(
+            db,
+            actor_id=admin.id,
+            action="rahat_ai.guardian_consent.verify",
+            target_type="rahat_ai_guardian_consent",
+            target_id=consent.id,
+            organization_id=organization_id,
+            details={"learner_id": str(learner_id), "evidence_reference": evidence},
+        )
+    elif consent.status == "revoked":
+        if not reason_text:
+            raise HTTPException(
+                status_code=422,
+                detail="Ləğv edilmiş razılığı yenidən aktivləşdirmək üçün səbəb tələb olunur",
+            )
+        if _normalize_consent_evidence(consent.evidence_reference) == _normalize_consent_evidence(evidence):
+            raise HTTPException(
+                status_code=409,
+                detail="Yenidən təsdiq üçün əvvəlkindən fərqli sübut istinadı tələb olunur",
+            )
+        previous_evidence = consent.evidence_reference
+        consent.evidence_reference = evidence
+        consent.verified_by = admin.id
+        consent.status = "active"
+        consent.revoked_at = None
+        consent.verified_at = datetime.now(timezone.utc)
+        record_audit_log(
+            db,
+            actor_id=admin.id,
+            action="consent_reapproved",
+            target_type="rahat_ai_guardian_consent",
+            target_id=consent.id,
+            organization_id=organization_id,
+            details={
+                "learner_id": str(learner_id),
+                "previous_evidence_reference": previous_evidence,
+                "new_evidence_reference": evidence,
+                "reason": reason_text,
+            },
+        )
+    else:
+        raise HTTPException(
+            status_code=409,
+            detail="Razılıq artıq aktivdir; sübutu dəyişmək üçün əvvəlcə razılığı ləğv edin",
+        )
+    db.commit()
+    return {"learner_id": str(learner_id), "consent_status": "active"}
+
+
+@router.delete("/{organization_id}/ai-pilot/consents/{learner_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_ai_guardian_consent(
+    organization_id: uuid.UUID,
+    learner_id: uuid.UUID,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> Response:
+    consent = db.scalar(select(RahatAIGuardianConsent).where(
+        RahatAIGuardianConsent.organization_id == organization_id,
+        RahatAIGuardianConsent.learner_id == learner_id,
+        RahatAIGuardianConsent.status == "active",
+    ).with_for_update())
+    if consent is None:
+        raise HTTPException(status_code=404, detail="Aktiv valideyn razılığı tapılmadı")
+    consent.status = "revoked"
+    consent.revoked_at = datetime.now(timezone.utc)
+    record_audit_log(db, actor_id=admin.id, action="rahat_ai.guardian_consent.revoke",
+        target_type="rahat_ai_guardian_consent", target_id=consent.id,
+        organization_id=organization_id, details={"learner_id": str(learner_id)})
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -56,6 +56,7 @@ class Settings:
     rse_timeout_seconds: int = 10
     rahat_ai_local_enabled: bool = False
     rahat_ai_teacher_review_enabled: bool = False
+    rahat_ai_pilot_enabled: bool = False
     rahat_ai_verified_corpus_path: str | None = None
     rahat_ai_tokenizer_path: str | None = None
     rahat_ai_model_dir: str | None = None
@@ -189,6 +190,7 @@ class Settings:
         rse_service_url = _normalize_optional_str(os.getenv("RSE_SERVICE_URL"))
         rse_service_token = _normalize_optional_str(os.getenv("RSE_SERVICE_TOKEN"))
 
+        rahat_ai_pilot_enabled = _parse_bool(os.getenv("RAHAT_AI_PILOT_ENABLED", "false"), name="RAHAT_AI_PILOT_ENABLED")
         rahat_ai_teacher_review_enabled = _parse_bool(
             os.getenv("RAHAT_AI_TEACHER_REVIEW_ENABLED", "false"),
             name="RAHAT_AI_TEACHER_REVIEW_ENABLED",
@@ -257,6 +259,7 @@ class Settings:
             rse_timeout_seconds=rse_timeout_seconds,
             rahat_ai_local_enabled=rahat_ai_local_enabled,
             rahat_ai_teacher_review_enabled=rahat_ai_teacher_review_enabled,
+            rahat_ai_pilot_enabled=rahat_ai_pilot_enabled,
             rahat_ai_verified_corpus_path=rahat_ai_verified_corpus_path,
             rahat_ai_tokenizer_path=rahat_ai_tokenizer_path,
             rahat_ai_model_dir=rahat_ai_model_dir,
