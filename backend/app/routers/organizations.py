@@ -570,6 +570,7 @@ def verify_ai_guardian_consent(
             status="active",
         )
         db.add(consent)
+        db.flush()
         record_audit_log(
             db,
             actor_id=admin.id,
