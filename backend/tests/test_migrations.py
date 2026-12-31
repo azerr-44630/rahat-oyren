@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import uuid
 
 import pytest
 from sqlalchemy import create_engine, inspect, text
@@ -26,6 +27,8 @@ EXPECTED_TABLES = {
     "rahat_ai_learning_events",
     "rahat_ai_quality_records",
     "rahat_ai_usage_counters",
+    "rahat_ai_chat_sessions",
+    "rahat_ai_guardian_consents",
     "auth_rate_limit_buckets",
     "question_bank_items",
     "assignment_question_snapshots",
@@ -164,6 +167,127 @@ def test_alembic_upgrade_and_downgrade_cycle(
             for item in inspector.get_check_constraints("recall_reviews")
         }
         assert "ck_recall_reviews_single_evidence_source" in recall_checks
+
+        chat_session_columns = {
+            column["name"] for column in inspector.get_columns("rahat_ai_chat_sessions")
+        }
+        assert "organization_id" in chat_session_columns
+
+        # Exercise the pilot-consent migration in isolation with pre-existing
+        # organization, user and audit rows. The downgrade intentionally drops
+        # consent evidence but must preserve rows that predate this revision.
+        pilot_parent = "l5a6b7c8d9e0"
+        pilot_downgrade = _run_alembic(["downgrade", pilot_parent], migration_test_db_url)
+        assert pilot_downgrade.returncode == 0, (
+            pilot_downgrade.stderr or pilot_downgrade.stdout
+        )
+
+        admin_id = uuid.uuid4()
+        learner_id = uuid.uuid4()
+        organization_id = uuid.uuid4()
+        with engine.begin() as conn:
+            for user_id, email, display_name, role in (
+                (admin_id, f"migration-admin-{admin_id.hex}@example.test", "Migration admin", "admin"),
+                (learner_id, f"migration-learner-{learner_id.hex}@example.test", "Migration learner", "student"),
+            ):
+                conn.execute(
+                    text(
+                        "INSERT INTO users (id, email, display_name, role, password_hash) "
+                        "VALUES (:id, :email, :display_name, :role, :password_hash)"
+                    ),
+                    {
+                        "id": user_id,
+                        "email": email,
+                        "display_name": display_name,
+                        "role": role,
+                        "password_hash": "migration-test-hash",
+                    },
+                )
+            conn.execute(
+                text(
+                    "INSERT INTO organizations (id, name, slug, organization_type) "
+                    "VALUES (:id, :name, :slug, :organization_type)"
+                ),
+                {
+                    "id": organization_id,
+                    "name": "Migration pilot school",
+                    "slug": f"migration-pilot-{organization_id.hex}",
+                    "organization_type": "school",
+                },
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO audit_logs "
+                    "(id, organization_id, actor_id, action, target_type, target_id, details) "
+                    "VALUES (:id, :organization_id, :actor_id, :action, :target_type, :target_id, NULL)"
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "organization_id": organization_id,
+                    "actor_id": admin_id,
+                    "action": "migration.preexisting_audit",
+                    "target_type": "organization",
+                    "target_id": organization_id,
+                },
+            )
+
+        pilot_upgrade = _run_alembic(["upgrade", "head"], migration_test_db_url)
+        assert pilot_upgrade.returncode == 0, (
+            pilot_upgrade.stderr or pilot_upgrade.stdout
+        )
+        consent_id = uuid.uuid4()
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO rahat_ai_guardian_consents "
+                    "(id, organization_id, learner_id, status, evidence_reference, verified_by) "
+                    "VALUES (:id, :organization_id, :learner_id, 'active', :evidence_reference, :verified_by)"
+                ),
+                {
+                    "id": consent_id,
+                    "organization_id": organization_id,
+                    "learner_id": learner_id,
+                    "evidence_reference": "migration-test:guardian-consent",
+                    "verified_by": admin_id,
+                },
+            )
+            assert conn.execute(
+                text("SELECT count(*) FROM rahat_ai_guardian_consents WHERE id = :id"),
+                {"id": consent_id},
+            ).scalar_one() == 1
+
+        pilot_rollback = _run_alembic(["downgrade", pilot_parent], migration_test_db_url)
+        assert pilot_rollback.returncode == 0, (
+            pilot_rollback.stderr or pilot_rollback.stdout
+        )
+        with engine.connect() as conn:
+            assert conn.execute(
+                text("SELECT count(*) FROM audit_logs WHERE action = 'migration.preexisting_audit'")
+            ).scalar_one() == 1
+            assert conn.execute(
+                text("SELECT count(*) FROM users WHERE id IN (:admin_id, :learner_id)"),
+                {"admin_id": admin_id, "learner_id": learner_id},
+            ).scalar_one() == 2
+            assert conn.execute(
+                text("SELECT count(*) FROM organizations WHERE id = :id"),
+                {"id": organization_id},
+            ).scalar_one() == 1
+            assert "rahat_ai_guardian_consents" not in inspect(conn).get_table_names()
+
+        pilot_reupgrade = _run_alembic(["upgrade", "head"], migration_test_db_url)
+        assert pilot_reupgrade.returncode == 0, (
+            pilot_reupgrade.stderr or pilot_reupgrade.stdout
+        )
+        with engine.connect() as conn:
+            assert conn.execute(
+                text("SELECT count(*) FROM audit_logs WHERE action = 'migration.preexisting_audit'")
+            ).scalar_one() == 1
+            assert conn.execute(
+                text("SELECT count(*) FROM rahat_ai_guardian_consents")
+            ).scalar_one() == 0
+            assert "organization_id" in {
+                column["name"] for column in inspect(conn).get_columns("rahat_ai_chat_sessions")
+            }
 
         downgrade_res = _run_alembic(
             ["downgrade", "base"],
