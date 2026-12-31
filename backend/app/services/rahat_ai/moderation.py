@@ -53,7 +53,15 @@ class OpenAIModerationAdapter:
             raise RuntimeError(
                 "Moderasiya xidməti bütün mətnlər üçün nəticə qaytarmadı"
             )
-        return [bool(getattr(item, "flagged", False)) for item in results]
+        flags: list[bool] = []
+        for item in results:
+            flagged = getattr(item, "flagged", None)
+            if not isinstance(flagged, bool):
+                raise RuntimeError(
+                    "Moderasiya xidməti etibarlı flagged nəticəsi qaytarmadı"
+                )
+            flags.append(flagged)
+        return flags
 
     def is_flagged(self, text: str | list[str]) -> bool:
         return any(self.flags(text))
