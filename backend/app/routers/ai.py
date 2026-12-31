@@ -80,6 +80,8 @@ def _require_ai_pilot_access(
     db: Session,
     settings,
     organization_id: uuid.UUID | None = None,
+    *,
+    lock_consent: bool = False,
 ) -> uuid.UUID:
     """Fail closed unless exactly one selected active tenant and verified consent exist."""
     _require_student(user)
@@ -119,12 +121,15 @@ def _require_ai_pilot_access(
     if organization is None or not organization.ai_pilot_approved:
         raise HTTPException(status_code=403, detail="Təşkilat Rahat AI pilotu üçün təsdiqlənməyib")
 
-    consent = db.scalar(select(RahatAIGuardianConsent).where(
+    consent_statement = select(RahatAIGuardianConsent).where(
         RahatAIGuardianConsent.organization_id == membership.organization_id,
         RahatAIGuardianConsent.learner_id == user.id,
         RahatAIGuardianConsent.status == "active",
         RahatAIGuardianConsent.revoked_at.is_(None),
-    ))
+    )
+    if lock_consent:
+        consent_statement = consent_statement.with_for_update()
+    consent = db.scalar(consent_statement)
     if consent is None:
         raise HTTPException(status_code=403, detail="Yoxlanılmış valideyn razılığı tələb olunur")
     return membership.organization_id
@@ -646,6 +651,14 @@ def chat_with_rahat_ai(
     except AIConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except AIContentSafetyError as exc:
+        if isinstance(organization_id, uuid.UUID):
+            _require_ai_pilot_access(
+                current_user,
+                db,
+                settings,
+                organization_id,
+                lock_consent=True,
+            )
         event_code = "generated_output_moderated" if exc.stage == "output" else "learner_input_moderated"
         safety_violation = exc.stage == "output"
         quality = calculate_internal_score(
@@ -752,6 +765,18 @@ def chat_with_rahat_ai(
             quality_events.append(QualityEvent.MEMORY_USED_CORRECTLY)
         if plan.support_need != SupportNeed.CONTINUE:
             quality_events.append(QualityEvent.USEFUL_ADAPTATION)
+
+    # Revalidate and lock consent after provider generation. The revocation
+    # endpoint takes the same row lock, so response persistence and revocation
+    # have a deterministic database ordering.
+    if isinstance(organization_id, uuid.UUID):
+        _require_ai_pilot_access(
+            current_user,
+            db,
+            settings,
+            organization_id,
+            lock_consent=True,
+        )
 
     if safety.allowed:
         if not arithmetic_verification_failed and not source_claim_failed:
