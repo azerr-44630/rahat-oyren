@@ -147,6 +147,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
 
   useEffect(() => {
     if (!organizationsLoaded) return undefined;
+    if (!activeOrganizationId && organizations.length > 1) return undefined;
     loadMemory();
     if (!sessionStorageKey) return undefined;
 
