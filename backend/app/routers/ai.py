@@ -306,10 +306,12 @@ def delete_rahat_ai_chat_session(
 ):
     """Permanently delete one learner-owned transcript."""
     record = db.scalar(
-        select(RahatAIChatSession).where(
+        select(RahatAIChatSession)
+        .where(
             RahatAIChatSession.id == session_id,
             RahatAIChatSession.learner_id == current_user.id,
         )
+        .with_for_update()
     )
     if record is None:
         raise HTTPException(status_code=404, detail="Söhbət sessiyası tapılmadı")
@@ -585,10 +587,12 @@ def chat_with_rahat_ai(
     chat_session = None
     if payload.session_id is not None:
         chat_session = db.scalar(
-            select(RahatAIChatSession).where(
+            select(RahatAIChatSession)
+            .where(
                 RahatAIChatSession.id == payload.session_id,
                 RahatAIChatSession.learner_id == current_user.id,
             )
+            .with_for_update()
         )
         if chat_session is None:
             db.commit()
