@@ -6,7 +6,7 @@ from app.config import Settings
 from app.db import Base
 from app.deps import hash_password
 from app.main import create_app
-from app.models import User
+from app.models import AuditLog, User
 
 
 def _app(tmp_path, *, pilot_enabled: bool = False):
@@ -100,5 +100,148 @@ def test_pilot_requires_global_flag_approved_org_membership_and_active_consent(t
         )
         assert revoked.status_code == 204
         assert client.get("/api/v1/ai/me/memory", headers=student_headers).status_code == 403
+
+    app.state.db_engine.dispose()
+
+
+def test_pilot_context_cleanup_and_consent_reapproval_are_fail_closed(tmp_path):
+    app = _app(tmp_path, pilot_enabled=True)
+    with app.state.session_factory.begin() as db:
+        admin = User(
+            email="pilot-lifecycle-admin@rahat.test",
+            display_name="Platform admin",
+            role="admin",
+            password_hash=hash_password("Password123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        student = User(
+            email="pilot-lifecycle-student@rahat.test",
+            display_name="Pilot şagirdi",
+            role="student",
+            password_hash=hash_password("Password123!"),
+            email_verified=True,
+            is_active=True,
+        )
+        db.add_all([admin, student])
+        db.flush()
+        student_id = str(student.id)
+
+    with TestClient(app) as client:
+        admin_headers = _login(client, "pilot-lifecycle-admin@rahat.test")
+        student_headers = _login(client, "pilot-lifecycle-student@rahat.test")
+
+        first_org = client.post("/api/v1/organizations", headers=admin_headers, json={
+            "name": "Pilot məktəb A", "slug": "pilot-lifecycle-a", "organization_type": "school"
+        })
+        assert first_org.status_code == 201, first_org.text
+        first_org_id = first_org.json()["id"]
+        member = client.post(
+            f"/api/v1/organizations/{first_org_id}/members",
+            headers=admin_headers,
+            json={"user_id": student_id, "role": "student"},
+        )
+        assert member.status_code == 201, member.text
+        assert client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/approval",
+            headers=admin_headers,
+            params={"approved": "true"},
+        ).status_code == 200
+        consent = client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={"evidence_reference": "consent-registry:case-2026-001"},
+        )
+        assert consent.status_code == 200, consent.text
+
+        created_session = client.post(
+            "/api/v1/ai/chat/sessions",
+            headers=student_headers,
+            params={"organization_id": first_org_id},
+            json={"topic_id": "riyaziyyat", "confirm_persistent_storage": True},
+        )
+        assert created_session.status_code == 201, created_session.text
+        session_id = created_session.json()["session_id"]
+
+        second_org = client.post("/api/v1/organizations", headers=admin_headers, json={
+            "name": "Pilot məktəb B", "slug": "pilot-lifecycle-b", "organization_type": "school"
+        })
+        assert second_org.status_code == 201, second_org.text
+        second_org_id = second_org.json()["id"]
+        second_member = client.post(
+            f"/api/v1/organizations/{second_org_id}/members",
+            headers=admin_headers,
+            json={"user_id": student_id, "role": "student"},
+        )
+        assert second_member.status_code == 201, second_member.text
+
+        ambiguous = client.get("/api/v1/ai/me/memory", headers=student_headers)
+        assert ambiguous.status_code == 400, ambiguous.text
+        explicit = client.get(
+            "/api/v1/ai/me/memory",
+            headers=student_headers,
+            params={"organization_id": first_org_id},
+        )
+        assert explicit.status_code == 200, explicit.text
+
+        revoked = client.delete(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+        )
+        assert revoked.status_code == 204
+        assert client.get(
+            "/api/v1/ai/me/memory",
+            headers=student_headers,
+            params={"organization_id": first_org_id},
+        ).status_code == 403
+
+        # Privacy cleanup remains available after pilot consent is revoked.
+        assert client.delete(
+            "/api/v1/ai/me/memory",
+            headers=student_headers,
+        ).status_code == 204
+        assert client.delete(
+            f"/api/v1/ai/chat/sessions/{session_id}",
+            headers=student_headers,
+        ).status_code == 204
+
+        same_evidence = client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={
+                "evidence_reference": "  CONSENT-registry:case-2026-001  ",
+                "reason": "Yenidən baxış",
+            },
+        )
+        assert same_evidence.status_code == 409, same_evidence.text
+        missing_reason = client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={"evidence_reference": "consent-registry:case-2026-002"},
+        )
+        assert missing_reason.status_code == 422, missing_reason.text
+        reapproved = client.post(
+            f"/api/v1/organizations/{first_org_id}/ai-pilot/consents/{student_id}",
+            headers=admin_headers,
+            params={
+                "evidence_reference": "consent-registry:case-2026-002",
+                "reason": "Yeni təsdiq sənədi yoxlanıldı",
+            },
+        )
+        assert reapproved.status_code == 200, reapproved.text
+
+    with app.state.session_factory() as db:
+        session_deletions = db.query(AuditLog).filter(
+            AuditLog.action == "rahat_ai.chat_session.delete"
+        ).all()
+        assert len(session_deletions) == 1
+        assert session_deletions[0].organization_id is not None
+        reapproval_logs = db.query(AuditLog).filter(
+            AuditLog.action == "consent_reapproved"
+        ).all()
+        assert len(reapproval_logs) == 1
+        assert reapproval_logs[0].details["previous_evidence_reference"] == "consent-registry:case-2026-001"
+        assert reapproval_logs[0].details["new_evidence_reference"] == "consent-registry:case-2026-002"
+        assert reapproval_logs[0].details["reason"] == "Yeni təsdiq sənədi yoxlanıldı"
 
     app.state.db_engine.dispose()
