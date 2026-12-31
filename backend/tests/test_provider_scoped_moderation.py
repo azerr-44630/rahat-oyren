@@ -20,7 +20,11 @@ class StubModerationAdapter:
 
 
 class FakeModerations:
+    def __init__(self):
+        self.calls = []
+
     def create(self, *, model, input):
+        self.calls.append({"model": model, "input": input})
         values = input if isinstance(input, list) else [input]
         return type(
             "ModerationResponse",
@@ -35,11 +39,16 @@ class FakeClient:
 
 
 def test_openai_moderation_adapter_uses_openai_moderation_model():
-    adapter = OpenAIModerationAdapter(FakeClient())
+    client = FakeClient()
+    adapter = OpenAIModerationAdapter(client)
 
     assert adapter.provider == "openai"
     assert adapter.flags(["salam", "riyaziyyat"]) == [False, False]
     assert adapter.is_flagged("təhlükəsiz mətn") is False
+    assert all(
+        call["model"] == "omni-moderation-latest"
+        for call in client.moderations.calls
+    )
 
 
 def test_moderation_registry_resolves_exact_provider_without_cross_fallback():
