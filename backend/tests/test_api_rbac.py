@@ -948,6 +948,18 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
             display_name="Tenant A Student",
             role="student",
         )
+        student_a_outside_class = User(
+            email="tenant-a-outside-class@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant A Outside Class Student",
+            role="student",
+        )
+        teacher_a_outside_class = User(
+            email="tenant-a-outside-class-teacher@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant A Outside Class Teacher",
+            role="teacher",
+        )
         teacher_b = User(
             email="tenant-b-teacher@rahat.az",
             password_hash=hash_password(password),
@@ -973,7 +985,10 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
             role="teacher",
         )
         db.add_all(
-            [org_a, org_b, teacher_a, student_a, teacher_b, student_b, director_b, deputy_b]
+            [
+                org_a, org_b, teacher_a, student_a, student_a_outside_class,
+                teacher_a_outside_class, teacher_b, student_b, director_b, deputy_b,
+            ]
         )
         db.flush()
 
@@ -984,6 +999,12 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
                 ),
                 OrganizationMembership(
                     organization_id=org_a.id, user_id=student_a.id, role="student"
+                ),
+                OrganizationMembership(
+                    organization_id=org_a.id, user_id=student_a_outside_class.id, role="student"
+                ),
+                OrganizationMembership(
+                    organization_id=org_a.id, user_id=teacher_a_outside_class.id, role="teacher"
                 ),
                 OrganizationMembership(
                     organization_id=org_b.id, user_id=teacher_b.id, role="teacher"
@@ -1056,6 +1077,8 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
         "deputy_b": token_for("tenant-b-deputy@rahat.az"),
         "teacher_a": token_for("tenant-a-teacher@rahat.az"),
         "student_a": token_for("tenant-a-student@rahat.az"),
+        "student_a_outside_class": token_for("tenant-a-outside-class@rahat.az"),
+        "teacher_a_outside_class": token_for("tenant-a-outside-class-teacher@rahat.az"),
     }
 
     # Each school-B role is denied access to school-A class data.
@@ -1106,6 +1129,21 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
     )
     assert profile_update.status_code == 200
     assert profile_update.json()["role"] == "teacher"
+    with client.app.state.session_factory() as db:
+        persisted_teacher = db.scalar(
+            select(User).where(User.email == "tenant-b-teacher@rahat.az")
+        )
+        persisted_membership = db.scalar(
+            select(OrganizationMembership).where(
+                OrganizationMembership.user_id == persisted_teacher.id,
+                OrganizationMembership.organization_id == uuid.UUID(org_b_id),
+                OrganizationMembership.ended_at.is_(None),
+            )
+        )
+        assert persisted_teacher is not None
+        assert persisted_teacher.role == "teacher"
+        assert persisted_membership is not None
+        assert persisted_membership.role == "teacher"
 
     # School-B directory search must not reveal a school-A student.
     lookup = client.get(
@@ -1119,6 +1157,54 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
     )
     assert lookup.status_code == 200
     assert lookup.json() == []
+
+    # Positive control: the same search must find a member of school B.
+    own_school_lookup = client.get(
+        "/api/v1/users/lookup",
+        params={
+            "q": "Tenant B Student",
+            "organization_id": org_b_id,
+            "role": "student",
+        },
+        headers=_auth_header(tokens["director_b"]),
+    )
+    assert own_school_lookup.status_code == 200
+    assert [item["email"] for item in own_school_lookup.json()] == [
+        "tenant-b-student@rahat.az"
+    ]
+
+    # Supplying another tenant's organization ID must not bypass the caller's scope.
+    forged_tenant_lookup = client.get(
+        "/api/v1/users/lookup",
+        params={
+            "q": "Tenant A Student",
+            "organization_id": str(org_a.id),
+            "role": "student",
+        },
+        headers=_auth_header(tokens["director_b"]),
+    )
+    assert forged_tenant_lookup.status_code == 403
+    assert "Tenant A Student" not in forged_tenant_lookup.text
+
+    # Same-school users without class membership/assignment must not inherit access.
+    for email_key in ("student_a_outside_class", "teacher_a_outside_class"):
+        response = client.get(
+            f"/api/v1/classes/{class_id}",
+            headers=_auth_header(tokens[email_key]),
+        )
+        assert response.status_code == 403, email_key
+
+    outside_teacher_submissions = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions",
+        headers=_auth_header(tokens["teacher_a_outside_class"]),
+    )
+    assert outside_teacher_submissions.status_code == 403
+
+    outside_student_submission = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions/me",
+        headers=_auth_header(tokens["student_a_outside_class"]),
+    )
+    assert outside_student_submission.status_code == 403
 
     # Confirm unauthorized attempts did not mutate classwork or grades.
     with client.app.state.session_factory() as db:
