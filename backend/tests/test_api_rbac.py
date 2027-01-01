@@ -1059,6 +1059,7 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
         class_id = str(classroom_a.id)
         assignment_id = str(assignment_a.id)
         submission_id = str(submission_a.id)
+        org_a_id = str(org_a.id)
         org_b_id = str(org_b.id)
         submission_uuid = submission_a.id
 
@@ -1133,6 +1134,7 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
         persisted_teacher = db.scalar(
             select(User).where(User.email == "tenant-b-teacher@rahat.az")
         )
+        assert persisted_teacher is not None
         persisted_membership = db.scalar(
             select(OrganizationMembership).where(
                 OrganizationMembership.user_id == persisted_teacher.id,
@@ -1140,7 +1142,6 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
                 OrganizationMembership.ended_at.is_(None),
             )
         )
-        assert persisted_teacher is not None
         assert persisted_teacher.role == "teacher"
         assert persisted_membership is not None
         assert persisted_membership.role == "teacher"
@@ -1178,7 +1179,7 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
         "/api/v1/users/lookup",
         params={
             "q": "Tenant A Student",
-            "organization_id": str(org_a.id),
+            "organization_id": org_a_id,
             "role": "student",
         },
         headers=_auth_header(tokens["director_b"]),
