@@ -201,9 +201,19 @@ The following five routes remain the next targeted HTTP-test backlog from the ro
 |---|---|---|
 | `POST /api/v1/ai/me/signals` | Authenticated student only; signal is recorded for current learner. | Student can record own signal; non-student and unauthenticated requests denied; verify no signal is attributed to another learner. |
 | `GET /api/v1/ai/opportunities` | Platform admin only. | Admin positive control; teacher/student denied; unauthenticated denied. |
-| `GET /api/v1/assignments/{assignment_id}` | Class access; non-teachers see published assignments only. | Assigned teacher and enrolled student positive controls; unrelated tenant/student denied or receives non-disclosing 404; unpublished assignment visibility constrained. |
-| `DELETE /api/v1/assignments/{assignment_id}` | Class teacher gate. | Assigned class teacher can delete; student, unrelated teacher and cross-class actor denied; assert assignment and dependent records unchanged after denial. |
+| `GET /api/v1/assignments/{assignment_id}` | Class access; non-teachers see published assignments only. | Assigned teacher and enrolled student positive controls; foreign-school teacher, same-school non-class teacher, and same-school non-class student denied; unpublished assignment visibility constrained. |
+| `DELETE /api/v1/assignments/{assignment_id}` | Class teacher gate. | Assigned class teacher can delete; enrolled student, foreign-school teacher, and same-school non-class teacher denied; assert assignment state unchanged after every denial. |
 | `GET /api/v1/organizations/{organization_id}` | Admin or active organization member. | Active member and admin positive controls; non-member denied; ended membership does not retain access. |
+
+### PR #153 coverage status (pending verification)
+
+PR #153 adds real HTTP tests for all five routes above. Its assignment test now includes the additional school/class boundary cases:
+- student in the class attempts `DELETE` and must receive 403;
+- same-school teacher not assigned to the class attempts both `GET` and `DELETE`, each with exact denial detail;
+- same-school student not enrolled in the class attempts to read a published assignment and must be denied;
+- foreign-school teacher's `GET` and `DELETE` 403 responses assert exact `detail` values.
+
+**Status:** authored in PR #153, head `a2f1db505e85fdb90dfc9283f4e4b91959a1de5b`; CI is pending. These cases are not yet merged into `main` and must not be counted as completed mainline coverage until PR #153 passes and is merged.
 
 ## 8. Completion criteria
 
