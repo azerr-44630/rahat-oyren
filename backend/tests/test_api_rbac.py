@@ -954,6 +954,12 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
             display_name="Tenant A Outside Class Student",
             role="student",
         )
+        student_a_second = User(
+            email="tenant-a-second-student@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant A Second Student",
+            role="student",
+        )
         teacher_a_outside_class = User(
             email="tenant-a-outside-class-teacher@rahat.az",
             password_hash=hash_password(password),
@@ -986,8 +992,9 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
         )
         db.add_all(
             [
-                org_a, org_b, teacher_a, student_a, student_a_outside_class,
-                teacher_a_outside_class, teacher_b, student_b, director_b, deputy_b,
+                org_a, org_b, teacher_a, student_a, student_a_second,
+                student_a_outside_class, teacher_a_outside_class, teacher_b,
+                student_b, director_b, deputy_b,
             ]
         )
         db.flush()
@@ -999,6 +1006,9 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
                 ),
                 OrganizationMembership(
                     organization_id=org_a.id, user_id=student_a.id, role="student"
+                ),
+                OrganizationMembership(
+                    organization_id=org_a.id, user_id=student_a_second.id, role="student"
                 ),
                 OrganizationMembership(
                     organization_id=org_a.id, user_id=student_a_outside_class.id, role="student"
@@ -1035,6 +1045,7 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
             [
                 ClassMember(class_id=classroom_a.id, user_id=teacher_a.id, role="teacher"),
                 ClassMember(class_id=classroom_a.id, user_id=student_a.id, role="student"),
+                ClassMember(class_id=classroom_a.id, user_id=student_a_second.id, role="student"),
             ]
         )
         assignment_a = Assignment(
@@ -1078,6 +1089,7 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
         "deputy_b": token_for("tenant-b-deputy@rahat.az"),
         "teacher_a": token_for("tenant-a-teacher@rahat.az"),
         "student_a": token_for("tenant-a-student@rahat.az"),
+        "student_a_second": token_for("tenant-a-second-student@rahat.az"),
         "student_a_outside_class": token_for("tenant-a-outside-class@rahat.az"),
         "teacher_a_outside_class": token_for("tenant-a-outside-class-teacher@rahat.az"),
     }
@@ -1187,6 +1199,29 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
     assert forged_tenant_lookup.status_code == 403
     assert "Tenant A Student" not in forged_tenant_lookup.text
 
+    # A second student in the same class can read only their own submission,
+    # never the class-wide submissions list or another student's answer.
+    second_student_submission = client.post(
+        f"/api/v1/assignments/{assignment_id}/submissions",
+        headers=_auth_header(tokens["student_a_second"]),
+        json={"content": "Second student's private answer", "submit": True},
+    )
+    assert second_student_submission.status_code == 201
+    second_student_own_read = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions/me",
+        headers=_auth_header(tokens["student_a_second"]),
+    )
+    assert second_student_own_read.status_code == 200
+    assert second_student_own_read.json()["id"] == second_student_submission.json()["id"]
+    assert second_student_own_read.json()["content"] == "Second student's private answer"
+    class_submissions_as_student = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions",
+        headers=_auth_header(tokens["student_a_second"]),
+    )
+    assert class_submissions_as_student.status_code == 403
+    assert "Private school-A student answer" not in class_submissions_as_student.text
+    assert "Second student's private answer" not in class_submissions_as_student.text
+
     # Same-school users without class membership/assignment must not inherit access.
     for email_key in ("student_a_outside_class", "teacher_a_outside_class"):
         response = client.get(
@@ -1200,6 +1235,21 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
         headers=_auth_header(tokens["teacher_a_outside_class"]),
     )
     assert outside_teacher_submissions.status_code == 403
+
+    # Being a teacher in the same school is not enough to mutate another teacher's class.
+    outside_teacher_class_patch = client.patch(
+        f"/api/v1/classes/{class_id}",
+        headers=_auth_header(tokens["teacher_a_outside_class"]),
+        json={"grade_level": 7},
+    )
+    assert outside_teacher_class_patch.status_code == 403
+
+    outside_teacher_grade = client.post(
+        f"/api/v1/submissions/{submission_id}/grade",
+        headers=_auth_header(tokens["teacher_a_outside_class"]),
+        json={"score": 100, "feedback": "Teacher outside this class"},
+    )
+    assert outside_teacher_grade.status_code == 403
 
     outside_student_submission = client.get(
         f"/api/v1/assignments/{assignment_id}/submissions/me",
