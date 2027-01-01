@@ -195,7 +195,7 @@ PR #152 was merged as `7ac8d9c42172e425d97896a7c75e07f32e4adcb9`. Its tests use 
 
 ## 7.2. Previously identified routes still lacking direct HTTP invocation coverage
 
-The following five routes remain the next targeted HTTP-test backlog from the route-handler invocation audit. Their access rules are source-observed in the endpoint inventory; they must not be labelled tested until login/token/TestClient tests assert both allowed and denied behavior and DB side effects where applicable.
+The following five routes were the targeted HTTP-test backlog from the route-handler invocation audit. PR #153 has now merged real login/token/TestClient tests for them into `main`; the exact scenarios and merge evidence are recorded in section 7.3 below.
 
 | Route | Source-observed access rule | Minimum HTTP test focus |
 |---|---|---|
@@ -205,7 +205,7 @@ The following five routes remain the next targeted HTTP-test backlog from the ro
 | `DELETE /api/v1/assignments/{assignment_id}` | Class teacher gate. | Assigned class teacher can delete; enrolled student, foreign-school teacher, and same-school non-class teacher denied; assert assignment state unchanged after every denial. |
 | `GET /api/v1/organizations/{organization_id}` | Admin or active organization member. | Active member and admin positive controls; non-member denied; ended membership does not retain access. |
 
-### PR #153 coverage status (pending verification)
+### PR #153 coverage status — merged and verified in main
 
 PR #153 adds real HTTP tests for all five routes above. Its assignment test now includes the additional school/class boundary cases:
 - student in the class attempts `DELETE` and must receive 403;
@@ -213,7 +213,7 @@ PR #153 adds real HTTP tests for all five routes above. Its assignment test now 
 - same-school student not enrolled in the class attempts to read a published assignment and must be denied;
 - foreign-school teacher's `GET` and `DELETE` 403 responses assert exact `detail` values.
 
-**Status:** authored in PR #153, head `a2f1db505e85fdb90dfc9283f4e4b91959a1de5b`; CI is pending. These cases are not yet merged into `main` and must not be counted as completed mainline coverage until PR #153 passes and is merged.
+**Status:** merged into `main` by PR #153. Squash merge commit: `4d1b6d66294e9e6c38b7dd88c406b99132c97f46`. Tested source head: `a2f1db505e85fdb90dfc9283f4e4b91959a1de5b`. GitHub reported all 12 check runs completed with `success`, including backend Python 3.11/3.12/3.13, tokenizer, frontend build, PostgreSQL backup/restore, SAST/dependency audit and secret scan. The five routes above now have the stated HTTP positive/negative coverage in `main`.
 
 ## 8. Completion criteria
 
