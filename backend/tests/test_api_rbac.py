@@ -1,5 +1,6 @@
 import os
 import uuid
+from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
@@ -15,10 +16,14 @@ from app.models import (
     Classroom,
     Organization,
     OrganizationMembership,
+    RahatAIChatSession,
+    RahatAIQualityRecord,
+    RahatAIReviewCase,
     Submission,
     User,
 )
 from app.main import create_app
+from app.services.rahat_ai.review_integrity import content_hmac, serialize_context_messages
 
 
 @pytest.fixture(scope="module")
@@ -63,6 +68,7 @@ def client(test_db_url: str):
         Settings(
             database_url=test_db_url,
             jwt_secret_key="test-only-secret-key-not-for-production",
+            rahat_ai_teacher_review_enabled=True,
         )
     )
     app.state.email_sender = lambda *args: None
@@ -1279,3 +1285,242 @@ def test_cross_school_class_and_submission_access_is_denied_without_side_effects
     )
     assert own_submission.status_code == 200
     assert own_submission.json()["id"] == submission_id
+
+
+
+def _create_verified_account(db, *, email: str, role: str, password: str = "Password123!"):
+    user = User(
+        email=email,
+        password_hash=hash_password(password),
+        display_name=email.split("@", 1)[0],
+        role=role,
+        email_verified=True,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def _login_token(client: TestClient, email: str) -> str:
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "Password123!"},
+    )
+    assert response.status_code == 200, response.text
+    token = response.json().get("access_token")
+    assert token
+    return token
+
+
+def test_teacher_review_resolve_is_http_authenticated_org_scoped_and_non_mutating_on_denial(
+    client: TestClient,
+) -> None:
+    """Exercise the real login/JWT/HTTP route and prove denied attempts preserve the case."""
+    hmac_key = client.app.state.settings.jwt_secret_key
+    with client.app.state.session_factory() as db:
+        owner_teacher = _create_verified_account(
+            db, email="http-review-owner-teacher@rahat.test", role="teacher"
+        )
+        outsider_teacher = _create_verified_account(
+            db, email="http-review-outsider-teacher@rahat.test", role="teacher"
+        )
+        learner = _create_verified_account(
+            db, email="http-review-learner@rahat.test", role="student"
+        )
+        owner_school = Organization(
+            name="HTTP Review Owner School",
+            slug=f"http-review-owner-{uuid.uuid4().hex[:8]}",
+            organization_type="school",
+        )
+        outsider_school = Organization(
+            name="HTTP Review Outsider School",
+            slug=f"http-review-outsider-{uuid.uuid4().hex[:8]}",
+            organization_type="school",
+        )
+        db.add_all([owner_school, outsider_school])
+        db.flush()
+        db.add_all(
+            [
+                OrganizationMembership(
+                    organization_id=owner_school.id,
+                    user_id=owner_teacher.id,
+                    role="teacher",
+                    is_active=True,
+                ),
+                OrganizationMembership(
+                    organization_id=owner_school.id,
+                    user_id=learner.id,
+                    role="student",
+                    is_active=True,
+                ),
+                OrganizationMembership(
+                    organization_id=outsider_school.id,
+                    user_id=outsider_teacher.id,
+                    role="teacher",
+                    is_active=True,
+                ),
+            ]
+        )
+        request_id = uuid.uuid4()
+        question = "3 × 4 neçədir?"
+        answer = "11"
+        context_messages = [{"role": "assistant", "content": "3 × 4 neçədir?"}]
+        quality = RahatAIQualityRecord(
+            id=request_id,
+            learner_id=learner.id,
+            topic_id="vurma",
+            question_hmac=content_hmac(hmac_key, question),
+            answer_hmac=content_hmac(hmac_key, answer),
+            context_hmac=content_hmac(
+                hmac_key, serialize_context_messages(context_messages)
+            ),
+            score=0,
+            event_codes=["route_fallback"],
+            safety_violation=False,
+        )
+        db.add(quality)
+        db.flush()
+        now = datetime.now(timezone.utc)
+        review_case = RahatAIReviewCase(
+            request_id=request_id,
+            learner_id=learner.id,
+            organization_id=owner_school.id,
+            topic_id="vurma",
+            question_text=question,
+            answer_text=answer,
+            context_messages=context_messages,
+            consent_at=now,
+            rating="incorrect",
+            status="pending",
+            review_outcome=None,
+            reviewed_by=None,
+            resolution_note=None,
+            expires_at=now + timedelta(days=7),
+        )
+        db.add(review_case)
+        db.commit()
+        case_id = str(review_case.id)
+        owner_school_id = str(owner_school.id)
+        outsider_school_id = str(outsider_school.id)
+        owner_teacher_id = str(owner_teacher.id)
+
+    outsider_token = _login_token(client, "http-review-outsider-teacher@rahat.test")
+    owner_token = _login_token(client, "http-review-owner-teacher@rahat.test")
+    payload = {
+        "outcome": "refuted",
+        "resolution_note": "Düzgün cavab 12-dir.",
+    }
+
+    # Case-in aid olduğu məktəbin ID-si ilə kənar müəllim: üzvlük yoxlaması 403 verməlidir.
+    denied_owner_org = client.post(
+        f"/api/v1/ai/review-queue/{case_id}/resolve",
+        params={"organization_id": owner_school_id},
+        headers=_auth_header(outsider_token),
+        json=payload,
+    )
+    assert denied_owner_org.status_code == 403, denied_owner_org.text
+    assert denied_owner_org.json()["detail"] == (
+        "Bu təşkilatda kifayət qədər səlahiyyətiniz yoxdur"
+    )
+
+    # Kənar müəllimin öz məktəb ID-si + başqa məktəbin case_id-si: resurs sərhədi 404 verməlidir.
+    denied_foreign_case = client.post(
+        f"/api/v1/ai/review-queue/{case_id}/resolve",
+        params={"organization_id": outsider_school_id},
+        headers=_auth_header(outsider_token),
+        json=payload,
+    )
+    assert denied_foreign_case.status_code == 404, denied_foreign_case.text
+    assert denied_foreign_case.json()["detail"] == "Müəllim yoxlaması tapılmadı"
+
+    with client.app.state.session_factory() as db:
+        unchanged = db.get(RahatAIReviewCase, uuid.UUID(case_id))
+        assert unchanged is not None
+        assert unchanged.status == "pending"
+        assert unchanged.reviewed_by is None
+        assert unchanged.review_outcome is None
+        assert unchanged.resolution_note is None
+
+    # Müsbət nəzarət: sahib məktəbin müəllimi eyni case-i uğurla resolve edə bilir.
+    resolved = client.post(
+        f"/api/v1/ai/review-queue/{case_id}/resolve",
+        params={"organization_id": owner_school_id},
+        headers=_auth_header(owner_token),
+        json=payload,
+    )
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["status"] == "reviewed"
+    assert resolved.json()["reviewed_by"] == owner_teacher_id
+    assert resolved.json()["review_outcome"] == "refuted"
+    assert resolved.json()["resolution_note"] == payload["resolution_note"]
+
+    with client.app.state.session_factory() as db:
+        persisted = db.get(RahatAIReviewCase, uuid.UUID(case_id))
+        assert persisted is not None
+        assert persisted.status == "reviewed"
+        assert str(persisted.reviewed_by) == owner_teacher_id
+        assert persisted.review_outcome == "refuted"
+        assert persisted.resolution_note == payload["resolution_note"]
+
+
+def test_chat_session_delete_is_http_owner_scoped_and_preserves_messages_on_denial(
+    client: TestClient,
+) -> None:
+    owner_email = "http-session-owner@rahat.test"
+    other_email = "http-session-outsider@rahat.test"
+    with client.app.state.session_factory() as db:
+        owner = _create_verified_account(db, email=owner_email, role="student")
+        _create_verified_account(db, email=other_email, role="student")
+        db.commit()
+        owner_id = owner.id
+
+    owner_token = _login_token(client, owner_email)
+    other_token = _login_token(client, other_email)
+
+    created = client.post(
+        "/api/v1/ai/chat/sessions",
+        headers=_auth_header(owner_token),
+        json={"topic_id": "kəsrlər", "confirm_persistent_storage": True},
+    )
+    assert created.status_code == 201, created.text
+    session_id = created.json()["session_id"]
+
+    expected_messages = [
+        {"role": "user", "content": "3/4 nə deməkdir?"},
+        {"role": "assistant", "content": "Bütövün dörd bərabər hissəsindən üçü."},
+    ]
+    with client.app.state.session_factory() as db:
+        session = db.get(RahatAIChatSession, uuid.UUID(session_id))
+        assert session is not None
+        assert session.learner_id == owner_id
+        session.messages = expected_messages
+        db.commit()
+
+    denied_delete = client.delete(
+        f"/api/v1/ai/chat/sessions/{session_id}",
+        headers=_auth_header(other_token),
+    )
+    assert denied_delete.status_code == 404, denied_delete.text
+    assert denied_delete.json()["detail"] == "Söhbət sessiyası tapılmadı"
+
+    with client.app.state.session_factory() as db:
+        preserved = db.get(RahatAIChatSession, uuid.UUID(session_id))
+        assert preserved is not None
+        assert preserved.learner_id == owner_id
+        assert preserved.messages == expected_messages
+
+    # Müsbət nəzarət: sahib sessiyanı HTTP GET ilə oxuya, sonra HTTP DELETE ilə silə bilir.
+    owner_read = client.get(
+        f"/api/v1/ai/chat/sessions/{session_id}",
+        headers=_auth_header(owner_token),
+    )
+    assert owner_read.status_code == 200, owner_read.text
+    assert owner_read.json()["messages"] == expected_messages
+
+    owner_delete = client.delete(
+        f"/api/v1/ai/chat/sessions/{session_id}",
+        headers=_auth_header(owner_token),
+    )
+    assert owner_delete.status_code == 204, owner_delete.text
+    with client.app.state.session_factory() as db:
+        assert db.get(RahatAIChatSession, uuid.UUID(session_id)) is None
