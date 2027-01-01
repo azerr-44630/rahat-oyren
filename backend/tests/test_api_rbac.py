@@ -1627,7 +1627,14 @@ def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
     with client.app.state.session_factory() as db:
         owner = _create_verified_account(db, email=owner_email, role="teacher")
         outsider = _create_verified_account(db, email=outsider_email, role="teacher")
+        same_school_non_class_teacher = _create_verified_account(
+            db, email=f"assignment-peer-{suffix}@rahat.test", role="teacher"
+        )
         student = _create_verified_account(db, email=student_email, role="student")
+        same_school_non_class_student = _create_verified_account(
+            db, email=f"assignment-nonmember-student-{suffix}@rahat.test",
+            role="student",
+        )
         owner_org = Organization(
             name=f"Assignment Owner School {suffix}",
             slug=f"assignment-owner-{suffix}",
@@ -1655,6 +1662,18 @@ def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
                     is_active=True,
                 ),
                 OrganizationMembership(
+                    organization_id=owner_org.id,
+                    user_id=same_school_non_class_teacher.id,
+                    role="teacher",
+                    is_active=True,
+                ),
+                OrganizationMembership(
+                    organization_id=owner_org.id,
+                    user_id=same_school_non_class_student.id,
+                    role="student",
+                    is_active=True,
+                ),
+                OrganizationMembership(
                     organization_id=outsider_org.id,
                     user_id=outsider.id,
                     role="teacher",
@@ -1668,7 +1687,13 @@ def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
 
     owner_token = _login_token(client, owner_email)
     outsider_token = _login_token(client, outsider_email)
+    same_school_non_class_teacher_token = _login_token(
+        client, f"assignment-peer-{suffix}@rahat.test"
+    )
     student_token = _login_token(client, student_email)
+    same_school_non_class_student_token = _login_token(
+        client, f"assignment-nonmember-student-{suffix}@rahat.test"
+    )
 
     created_class = client.post(
         "/api/v1/classes",
@@ -1720,6 +1745,15 @@ def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
         headers=_auth_header(outsider_token),
     )
     assert outsider_read.status_code == 403, outsider_read.text
+    assert outsider_read.json()["detail"] == "Bu sinfin təşkilatına giriş icazəniz yoxdur"
+
+    # Eyni məktəbin müəllimi olsa da, bu sinfə təyin edilməyən müəllim oxuya bilməz.
+    same_school_teacher_read = client.get(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(same_school_non_class_teacher_token),
+    )
+    assert same_school_teacher_read.status_code == 403, same_school_teacher_read.text
+    assert same_school_teacher_read.json()["detail"] == "Bu sinfə giriş icazəniz yoxdur"
 
     published = client.patch(
         f"/api/v1/assignments/{assignment_id}",
@@ -1734,11 +1768,37 @@ def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
     assert student_published_read.status_code == 200, student_published_read.text
     assert student_published_read.json()["is_published"] is True
 
+    # Eyni məktəbin üzvü olan, lakin sinfə daxil edilməyən şagird də oxuya bilməz.
+    non_class_student_read = client.get(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(same_school_non_class_student_token),
+    )
+    assert non_class_student_read.status_code == 403, non_class_student_read.text
+    assert non_class_student_read.json()["detail"] == "Bu sinfə giriş icazəniz yoxdur"
+
+    # Şagird sinif üzvü olsa da tapşırığı silmək səlahiyyətinə malik deyil.
+    student_delete = client.delete(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(student_token),
+    )
+    assert student_delete.status_code == 403, student_delete.text
+    assert student_delete.json()["detail"] == "Bu sinifdə müəllim səlahiyyətiniz yoxdur"
+
     denied_delete = client.delete(
         f"/api/v1/assignments/{assignment_id}",
         headers=_auth_header(outsider_token),
     )
     assert denied_delete.status_code == 403, denied_delete.text
+    assert denied_delete.json()["detail"] == "Bu sinifdə müəllim səlahiyyətiniz yoxdur"
+
+    # Eyni məktəbin, lakin sinfə təyin edilməyən müəllimi də silə bilməz.
+    same_school_teacher_delete = client.delete(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(same_school_non_class_teacher_token),
+    )
+    assert same_school_teacher_delete.status_code == 403, same_school_teacher_delete.text
+    assert same_school_teacher_delete.json()["detail"] == "Bu sinifdə müəllim səlahiyyətiniz yoxdur"
+
     with client.app.state.session_factory() as db:
         unchanged = db.get(Assignment, uuid.UUID(assignment_id))
         assert unchanged is not None
