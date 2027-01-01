@@ -29,9 +29,9 @@ from app.services.rahat_ai.openai_service import (
     AIContentSafetyError,
     AIProviderError,
     create_openai_client,
-    generate_tutor_answer,
     moderate_texts,
 )
+from app.services.rahat_ai.provider_manager import generate_with_provider_fallback
 from app.services.rahat_ai.prompting import build_untrusted_learning_context
 from app.services.rahat_ai.retrieval import RetrievedEvidence, VerifiedRAGIndex
 from app.services.rahat_ai.safety import check_message
@@ -149,7 +149,7 @@ def generate_routed_tutor_answer(
     grade_level: int | None = None,
     subject_code: str | None = None,
     language: str | None = None,
-    fallback_generator: Callable[..., str] = generate_tutor_answer,
+    fallback_generator: Callable[..., str] = generate_with_provider_fallback,
 ) -> RoutedAnswer:
     """Try local RAG+LM only behind calibrated evidence; otherwise use provider fallback.
 
@@ -250,20 +250,26 @@ def generate_routed_tutor_answer(
         return fallback("local_artifacts_not_configured")
 
     # Moderate learner-controlled input before passing it to the local model.
-    client = create_openai_client(settings)
-    prior_user_messages = [
-        item.get("content", "")[:2000]
-        for item in recent_messages[-8:]
-        if item.get("role") == "user"
-        and isinstance(item.get("content"), str)
-        and item.get("content", "").strip()
-    ]
-    untrusted_context = build_untrusted_learning_context(memory, topic_id)
-    if moderate_texts(client, prior_user_messages + [untrusted_context, message.strip()[:3000]]):
-        raise AIContentSafetyError(
-            "Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi",
-            stage="input",
-        )
+    try:
+        client = create_openai_client(settings)
+        prior_user_messages = [
+            item.get("content", "")[:2000]
+            for item in recent_messages[-8:]
+            if item.get("role") == "user"
+            and isinstance(item.get("content"), str)
+            and item.get("content", "").strip()
+        ]
+        untrusted_context = build_untrusted_learning_context(memory, topic_id)
+        if moderate_texts(client, prior_user_messages + [untrusted_context, message.strip()[:3000]]):
+            raise AIContentSafetyError(
+                "Daxil olan mətn təhlükəsizlik yoxlamasından keçmədi",
+                stage="input",
+            )
+    except AIContentSafetyError:
+        raise
+    except Exception:
+        logger.warning("Local route moderation unavailable; trying provider fallback")
+        return fallback("local_moderation_unavailable")
 
     try:
         index = VerifiedRAGIndex.from_verified_export(corpus_path)

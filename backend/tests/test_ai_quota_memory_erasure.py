@@ -11,7 +11,7 @@ from app.models import (
     RahatAIUsageCounter,
     User,
 )
-from app.routers.ai import delete_my_learning_memory
+from app.routers.ai import delete_my_learning_memory, _refund_daily_quota
 
 
 def test_erasing_learning_memory_does_not_reset_daily_ai_quota(tmp_path):
@@ -95,5 +95,51 @@ def test_erasing_learning_memory_does_not_reset_daily_ai_quota(tmp_path):
             )
             assert repeated_quota is not None
             assert repeated_quota.request_count == 25
+    finally:
+        engine.dispose()
+
+
+def test_provider_failure_refunds_one_daily_ai_request(tmp_path):
+    engine = create_engine(f"sqlite+pysqlite:///{tmp_path / 'ai-quota-refund.sqlite'}")
+    Base.metadata.create_all(bind=engine)
+    try:
+        with Session(engine) as db:
+            learner = User(
+                email="refund-learner@example.test",
+                password_hash="test-only-hash",
+                display_name="Refund Learner",
+                role="student",
+            )
+            db.add(learner)
+            db.flush()
+            today = datetime.now(timezone.utc).date()
+            counter = RahatAIUsageCounter(
+                learner_id=learner.id,
+                usage_date=today,
+                request_count=3,
+            )
+            db.add(counter)
+            db.commit()
+
+            _refund_daily_quota(db, learner)
+            db.expire_all()
+            remaining = db.scalar(
+                select(RahatAIUsageCounter).where(
+                    RahatAIUsageCounter.learner_id == learner.id,
+                    RahatAIUsageCounter.usage_date == today,
+                )
+            )
+            assert remaining.request_count == 2
+
+            _refund_daily_quota(db, learner)
+            _refund_daily_quota(db, learner)
+            db.expire_all()
+            remaining = db.scalar(
+                select(RahatAIUsageCounter).where(
+                    RahatAIUsageCounter.learner_id == learner.id,
+                    RahatAIUsageCounter.usage_date == today,
+                )
+            )
+            assert remaining.request_count == 0
     finally:
         engine.dispose()

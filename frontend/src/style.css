@@ -111,3 +111,15 @@ code { background: #eef2f6; padding: 2px 5px; border-radius: 4px; word-break: br
 @media (max-width: 600px) {
   .recall-summary-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Clear, role-aware first-time onboarding */
+.auth-guidance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.auth-guidance-card { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; min-width: 0; padding: 14px; border: 1px solid #dce3e8; border-radius: 12px; background: #f8fafc; }
+.auth-guidance-card h2 { margin: 0; font-size: 1.05rem; }
+.auth-guidance-card p { margin: 0; color: #52616f; font-size: .9rem; line-height: 1.45; }
+.auth-guidance-card .btn-primary { margin-top: auto; width: 100%; }
+.auth-guidance-kicker { color: #476c63; font-size: .7rem; font-weight: 800; letter-spacing: .1em; }
+.auth-guidance-note { margin-top: auto; color: #315e52; font-size: .85rem; font-weight: 600; }
+.auth-mode-note { margin: 0 0 14px; padding: 10px 12px; border-radius: 9px; background: #f3f6f9; color: #354552; font-size: .9rem; line-height: 1.45; }
+@media (max-width: 520px) { .auth-guidance { grid-template-columns: 1fr; } }

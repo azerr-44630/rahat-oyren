@@ -101,3 +101,30 @@ Layihə sahibinin təsdiqlədiyi strateji mövqe:
 ### Cari vəziyyətə təsiri
 
 Bu strateji qərar mövcud texniki işlərin tamamlandığını, pilotun təsdiqləndiyini və ya production-a buraxılış icazəsini **bildirmir**. Bu sənəd prioritetləşdirmə və məhsul qərarları üçün çərçivədir. Mövcud pilot blokları və açıq texniki/hüquqi qapılar qüvvədə qalır. Əvvəl sübut, sonra pilot, daha sonra miqyas.
+
+
+## Provider resilience and onboarding work — 2026-12-30
+
+- [x] Add an optional secondary OpenAI-compatible provider configuration, with complete-setting validation and HTTPS requirement in production.
+- [x] Try the secondary provider after a primary provider retryable transport, rate-limit, or server-side failure; do not retry permanent request/authentication failures.
+- [x] Keep input/output moderation on the same provider attempt; safety refusals do not trigger a second model attempt.
+- [x] Refund the consumed daily AI quota when provider configuration or provider availability prevents an answer.
+- [x] Clarify student registration and school-invitation-based teacher onboarding in the frontend.
+- [x] CI passed: 387 backend tests on each of Python 3.11/3.12/3.13; frontend build, PostgreSQL backup/restore smoke test, tokenizer tests, Compose validation, and security scans succeeded.
+- [ ] Configure a real secondary provider and verify Responses + Moderations compatibility, latency, rate limits, error semantics, data location, retention, and contractual terms. No provider credential has been added to the repository.
+- [ ] Add provider-specific operational monitoring, health/circuit-breaker policy, and operator runbook after a real provider is selected.
+- [ ] Validate the new onboarding flow with actual student/teacher task walkthroughs, including invitation expired/revoked, wrong account, mobile viewport, and no-school teacher cases.
+
+**Limitations that remain:** the secondary endpoint is an optional adapter, not a verified production integration. It must support the OpenAI-compatible Responses and Moderations APIs. The current flow does not perform proactive provider health checks, and shared upstream dependencies can still cause correlated outages. Teacher self-registration remains intentionally unavailable; a school administrator invitation is still required. These changes do not remove the separate legal, child-consent, data lifecycle, curriculum-validation, teacher-review, staging, backup, and incident-response pilot blockers listed above.
+
+
+### Post-change real-user risk audit — open items
+
+- [ ] **No offline answer path:** if no provider is configured or all configured providers fail, the chat still returns 503/502. The app deliberately does not invent an answer, but the learner cannot continue that chat turn.
+- [ ] **Latency and correlated outages:** failover is sequential; each provider can make multiple moderation/generation calls under the per-request timeout. A slow primary can make the user wait before secondary starts. No total request deadline, proactive health check, or circuit breaker is implemented.
+- [ ] **Potential duplicate provider cost:** an ambiguous timeout can happen after a provider has processed a request; a secondary attempt may then create a second billable request. Provider idempotency is not guaranteed.
+- [ ] **Failed-turn recovery:** the frontend keeps the failed learner message visible but does not yet provide a dedicated retry action or restore it to the compose field. A learner may need to re-enter the question.
+- [ ] **Teacher access remains organization-bound:** a teacher without a school invitation cannot self-onboard. This is safer for current RBAC but does not yet serve independent teachers or small schools without an administrator workflow.
+- [ ] **Email verification is still an operational dependency:** student signup can stall if SMTP/Resend credentials, sender verification, deliverability, or production DNS are not configured and tested.
+- [ ] **Existing product constraints remain:** daily AI quota 25, 30-second per-request provider timeout, limited verified curriculum scope, and no default persistent chat history were not changed by this PR.
+- [ ] **Real-world validation remains outstanding:** no actual secondary provider was configured and tested; no real student/teacher usability walkthrough was performed. GitHub CI is not a substitute for those checks.

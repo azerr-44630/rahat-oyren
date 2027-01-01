@@ -45,8 +45,8 @@ from app.services.rahat_ai.openai_service import (
     AIConfigurationError,
     AIContentSafetyError,
     AIProviderError,
-    generate_tutor_answer,
 )
+from app.services.rahat_ai.provider_manager import generate_with_provider_fallback
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
@@ -273,6 +273,22 @@ def _build_plan(db: Session, user: User, topic_id: str):
     return record, memory, signals, plan, decision_map
 
 
+def _refund_daily_quota(db: Session, user: User) -> None:
+    """Refund one request when every configured provider fails before an answer."""
+    today = datetime.now(timezone.utc).date()
+    counter = db.scalar(
+        select(RahatAIUsageCounter)
+        .where(
+            RahatAIUsageCounter.learner_id == user.id,
+            RahatAIUsageCounter.usage_date == today,
+        )
+        .with_for_update()
+    )
+    if counter is not None and counter.request_count > 0:
+        counter.request_count -= 1
+        db.commit()
+
+
 def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
     """Atomic PostgreSQL upsert; the quota is per learner and UTC day."""
     today = datetime.now(timezone.utc).date()
@@ -431,10 +447,13 @@ def chat_with_rahat_ai(
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
-    if not getattr(settings, "openai_api_key", None):
+    if not any((
+        getattr(settings, "openai_api_key", None),
+        getattr(settings, "rahat_ai_secondary_api_key", None),
+    )):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
+            detail="Rahat AI hazırda aktiv deyil: serverdə AI provider konfiqurasiya edilməyib.",
         )
     grade_level = None
     if payload.class_id is not None:
@@ -489,9 +508,10 @@ def chat_with_rahat_ai(
             grade_level=grade_level,
             subject_code=payload.subject_code,
             language=payload.language,
-            fallback_generator=generate_tutor_answer,
+            fallback_generator=generate_with_provider_fallback,
         )
     except AIConfigurationError as exc:
+        _refund_daily_quota(db, current_user)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except AIContentSafetyError as exc:
         event_code = "generated_output_moderated" if exc.stage == "output" else "learner_input_moderated"
@@ -529,7 +549,15 @@ def chat_with_rahat_ai(
             fallback_reason=event_code,
         )
     except AIProviderError as exc:
+        _refund_daily_quota(db, current_user)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:
+        _refund_daily_quota(db, current_user)
+        logger.exception("Rahat AI provider routing failed unexpectedly")
+        raise HTTPException(
+            status_code=502,
+            detail="Rahat AI cavabı hazırlayarkən texniki xəta baş verdi. Sorğu kvotadan çıxılmadı; yenidən cəhd edə bilərsən.",
+        ) from exc
 
     answer = routed.answer
     arithmetic_verification = verify_numeric_equalities(answer)
