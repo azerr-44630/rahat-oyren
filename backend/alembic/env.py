@@ -6,6 +6,7 @@ from sqlalchemy import engine_from_config, pool
 from app.config import Settings
 from app.db import Base, normalize_database_url
 import app.models  # noqa: F401
+import app.models_mfa  # noqa: F401
 
 config = context.config
 
