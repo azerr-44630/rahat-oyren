@@ -8,7 +8,16 @@ from sqlalchemy.engine import make_url
 from app.config import Settings
 from app.db import Base, normalize_database_url
 from app.deps import hash_password
-from app.models import AuditLog, ClassMember, Organization, OrganizationMembership, User
+from app.models import (
+    Assignment,
+    AuditLog,
+    ClassMember,
+    Classroom,
+    Organization,
+    OrganizationMembership,
+    Submission,
+    User,
+)
 from app.main import create_app
 
 
@@ -908,3 +917,365 @@ def test_student_can_join_class_by_code_with_org_membership_and_rate_limit(
         json={"join_code": "UNKNOWN1"},
     )
     assert rate_limited.status_code == 429
+
+
+
+def test_cross_school_class_and_submission_access_is_denied_without_side_effects(
+    client: TestClient,
+) -> None:
+    """A school-B identity must not read or mutate school-A classwork."""
+    password = "CrossSchoolPassword123!"
+    with client.app.state.session_factory() as db:
+        org_a = Organization(
+            name="Tenant A School",
+            slug="tenant-a-school",
+            organization_type="school",
+        )
+        org_b = Organization(
+            name="Tenant B School",
+            slug="tenant-b-school",
+            organization_type="school",
+        )
+        teacher_a = User(
+            email="tenant-a-teacher@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant A Teacher",
+            role="teacher",
+        )
+        student_a = User(
+            email="tenant-a-student@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant A Student",
+            role="student",
+        )
+        student_a_outside_class = User(
+            email="tenant-a-outside-class@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant A Outside Class Student",
+            role="student",
+        )
+        student_a_second = User(
+            email="tenant-a-second-student@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant A Second Student",
+            role="student",
+        )
+        teacher_a_outside_class = User(
+            email="tenant-a-outside-class-teacher@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant A Outside Class Teacher",
+            role="teacher",
+        )
+        teacher_b = User(
+            email="tenant-b-teacher@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant B Teacher",
+            role="teacher",
+        )
+        student_b = User(
+            email="tenant-b-student@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant B Student",
+            role="student",
+        )
+        director_b = User(
+            email="tenant-b-director@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant B Director",
+            role="teacher",
+        )
+        deputy_b = User(
+            email="tenant-b-deputy@rahat.az",
+            password_hash=hash_password(password),
+            display_name="Tenant B Deputy",
+            role="teacher",
+        )
+        db.add_all(
+            [
+                org_a, org_b, teacher_a, student_a, student_a_second,
+                student_a_outside_class, teacher_a_outside_class, teacher_b,
+                student_b, director_b, deputy_b,
+            ]
+        )
+        db.flush()
+
+        db.add_all(
+            [
+                OrganizationMembership(
+                    organization_id=org_a.id, user_id=teacher_a.id, role="teacher"
+                ),
+                OrganizationMembership(
+                    organization_id=org_a.id, user_id=student_a.id, role="student"
+                ),
+                OrganizationMembership(
+                    organization_id=org_a.id, user_id=student_a_second.id, role="student"
+                ),
+                OrganizationMembership(
+                    organization_id=org_a.id, user_id=student_a_outside_class.id, role="student"
+                ),
+                OrganizationMembership(
+                    organization_id=org_a.id, user_id=teacher_a_outside_class.id, role="teacher"
+                ),
+                OrganizationMembership(
+                    organization_id=org_b.id, user_id=teacher_b.id, role="teacher"
+                ),
+                OrganizationMembership(
+                    organization_id=org_b.id, user_id=student_b.id, role="student"
+                ),
+                OrganizationMembership(
+                    organization_id=org_b.id, user_id=director_b.id, role="director"
+                ),
+                OrganizationMembership(
+                    organization_id=org_b.id, user_id=deputy_b.id, role="deputy"
+                ),
+            ]
+        )
+
+        classroom_a = Classroom(
+            organization_id=org_a.id,
+            created_by=teacher_a.id,
+            teacher_id=teacher_a.id,
+            name="Tenant A Class",
+            grade_level=5,
+            join_code="TENANTA001",
+        )
+        db.add(classroom_a)
+        db.flush()
+        db.add_all(
+            [
+                ClassMember(class_id=classroom_a.id, user_id=teacher_a.id, role="teacher"),
+                ClassMember(class_id=classroom_a.id, user_id=student_a.id, role="student"),
+                ClassMember(class_id=classroom_a.id, user_id=student_a_second.id, role="student"),
+            ]
+        )
+        assignment_a = Assignment(
+            class_id=classroom_a.id,
+            created_by=teacher_a.id,
+            title="Tenant A Assignment",
+            instructions="Private school-A task",
+            max_score=100,
+            is_published=True,
+        )
+        db.add(assignment_a)
+        db.flush()
+        submission_a = Submission(
+            assignment_id=assignment_a.id,
+            student_id=student_a.id,
+            content="Private school-A student answer",
+            status="submitted",
+        )
+        db.add(submission_a)
+        db.commit()
+
+        class_id = str(classroom_a.id)
+        assignment_id = str(assignment_a.id)
+        submission_id = str(submission_a.id)
+        org_a_id = str(org_a.id)
+        org_b_id = str(org_b.id)
+        submission_uuid = submission_a.id
+
+    def token_for(email: str) -> str:
+        response = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": password},
+        )
+        assert response.status_code == 200
+        return response.json()["access_token"]
+
+    tokens = {
+        "teacher_b": token_for("tenant-b-teacher@rahat.az"),
+        "student_b": token_for("tenant-b-student@rahat.az"),
+        "director_b": token_for("tenant-b-director@rahat.az"),
+        "deputy_b": token_for("tenant-b-deputy@rahat.az"),
+        "teacher_a": token_for("tenant-a-teacher@rahat.az"),
+        "student_a": token_for("tenant-a-student@rahat.az"),
+        "student_a_second": token_for("tenant-a-second-student@rahat.az"),
+        "student_a_outside_class": token_for("tenant-a-outside-class@rahat.az"),
+        "teacher_a_outside_class": token_for("tenant-a-outside-class-teacher@rahat.az"),
+    }
+
+    # Each school-B role is denied access to school-A class data.
+    for role in ("teacher_b", "student_b", "director_b", "deputy_b"):
+        response = client.get(
+            f"/api/v1/classes/{class_id}",
+            headers=_auth_header(tokens[role]),
+        )
+        assert response.status_code == 403, role
+        assert "Tenant A" not in response.text
+        assert "Private school-A" not in response.text
+
+    # A school-B teacher or leader cannot change the school-A class.
+    for role in ("teacher_b", "director_b", "deputy_b"):
+        response = client.patch(
+            f"/api/v1/classes/{class_id}",
+            headers=_auth_header(tokens[role]),
+            json={"grade_level": 6},
+        )
+        assert response.status_code == 403, role
+
+    # School-B staff cannot enumerate or grade school-A student submissions.
+    for role in ("teacher_b", "director_b", "deputy_b"):
+        response = client.get(
+            f"/api/v1/assignments/{assignment_id}/submissions",
+            headers=_auth_header(tokens[role]),
+        )
+        assert response.status_code == 403, role
+        grade_response = client.post(
+            f"/api/v1/submissions/{submission_id}/grade",
+            headers=_auth_header(tokens[role]),
+            json={"score": 100, "feedback": "Unauthorized cross-school grade"},
+        )
+        assert grade_response.status_code == 403, role
+
+    # A school-B student cannot read another school's assignment submission.
+    outsider_submission = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions/me",
+        headers=_auth_header(tokens["student_b"]),
+    )
+    assert outsider_submission.status_code == 403
+
+    # Profile payloads cannot promote a teacher to admin.
+    profile_update = client.patch(
+        "/api/v1/users/me",
+        headers=_auth_header(tokens["teacher_b"]),
+        json={"display_name": "Tenant B Teacher Updated", "role": "admin"},
+    )
+    assert profile_update.status_code == 200
+    assert profile_update.json()["role"] == "teacher"
+    with client.app.state.session_factory() as db:
+        persisted_teacher = db.scalar(
+            select(User).where(User.email == "tenant-b-teacher@rahat.az")
+        )
+        assert persisted_teacher is not None
+        persisted_membership = db.scalar(
+            select(OrganizationMembership).where(
+                OrganizationMembership.user_id == persisted_teacher.id,
+                OrganizationMembership.organization_id == uuid.UUID(org_b_id),
+                OrganizationMembership.ended_at.is_(None),
+            )
+        )
+        assert persisted_teacher.role == "teacher"
+        assert persisted_membership is not None
+        assert persisted_membership.role == "teacher"
+
+    # School-B directory search must not reveal a school-A student.
+    lookup = client.get(
+        "/api/v1/users/lookup",
+        params={
+            "q": "Tenant A Student",
+            "organization_id": org_b_id,
+            "role": "student",
+        },
+        headers=_auth_header(tokens["director_b"]),
+    )
+    assert lookup.status_code == 200
+    assert lookup.json() == []
+
+    # Positive control: the same search must find a member of school B.
+    own_school_lookup = client.get(
+        "/api/v1/users/lookup",
+        params={
+            "q": "Tenant B Student",
+            "organization_id": org_b_id,
+            "role": "student",
+        },
+        headers=_auth_header(tokens["director_b"]),
+    )
+    assert own_school_lookup.status_code == 200
+    assert [item["email"] for item in own_school_lookup.json()] == [
+        "tenant-b-student@rahat.az"
+    ]
+
+    # Supplying another tenant's organization ID must not bypass the caller's scope.
+    forged_tenant_lookup = client.get(
+        "/api/v1/users/lookup",
+        params={
+            "q": "Tenant A Student",
+            "organization_id": org_a_id,
+            "role": "student",
+        },
+        headers=_auth_header(tokens["director_b"]),
+    )
+    assert forged_tenant_lookup.status_code == 403
+    assert "Tenant A Student" not in forged_tenant_lookup.text
+
+    # A second student in the same class can read only their own submission,
+    # never the class-wide submissions list or another student's answer.
+    second_student_submission = client.post(
+        f"/api/v1/assignments/{assignment_id}/submissions",
+        headers=_auth_header(tokens["student_a_second"]),
+        json={"content": "Second student's private answer", "submit": True},
+    )
+    assert second_student_submission.status_code == 201
+    second_student_own_read = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions/me",
+        headers=_auth_header(tokens["student_a_second"]),
+    )
+    assert second_student_own_read.status_code == 200
+    assert second_student_own_read.json()["id"] == second_student_submission.json()["id"]
+    assert second_student_own_read.json()["content"] == "Second student's private answer"
+    class_submissions_as_student = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions",
+        headers=_auth_header(tokens["student_a_second"]),
+    )
+    assert class_submissions_as_student.status_code == 403
+    assert "Private school-A student answer" not in class_submissions_as_student.text
+    assert "Second student's private answer" not in class_submissions_as_student.text
+
+    # Same-school users without class membership/assignment must not inherit access.
+    for email_key in ("student_a_outside_class", "teacher_a_outside_class"):
+        response = client.get(
+            f"/api/v1/classes/{class_id}",
+            headers=_auth_header(tokens[email_key]),
+        )
+        assert response.status_code == 403, email_key
+
+    outside_teacher_submissions = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions",
+        headers=_auth_header(tokens["teacher_a_outside_class"]),
+    )
+    assert outside_teacher_submissions.status_code == 403
+
+    # Being a teacher in the same school is not enough to mutate another teacher's class.
+    outside_teacher_class_patch = client.patch(
+        f"/api/v1/classes/{class_id}",
+        headers=_auth_header(tokens["teacher_a_outside_class"]),
+        json={"grade_level": 7},
+    )
+    assert outside_teacher_class_patch.status_code == 403
+
+    outside_teacher_grade = client.post(
+        f"/api/v1/submissions/{submission_id}/grade",
+        headers=_auth_header(tokens["teacher_a_outside_class"]),
+        json={"score": 100, "feedback": "Teacher outside this class"},
+    )
+    assert outside_teacher_grade.status_code == 403
+
+    outside_student_submission = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions/me",
+        headers=_auth_header(tokens["student_a_outside_class"]),
+    )
+    assert outside_student_submission.status_code == 403
+
+    # Confirm unauthorized attempts did not mutate classwork or grades.
+    with client.app.state.session_factory() as db:
+        current_class = db.get(Classroom, uuid.UUID(class_id))
+        current_submission = db.get(Submission, submission_uuid)
+        assert current_class is not None
+        assert current_class.grade_level == 5
+        assert current_submission is not None
+        assert current_submission.score is None
+        assert current_submission.status == "submitted"
+
+    # Legitimate school-A users retain their own access.
+    own_class = client.get(
+        f"/api/v1/classes/{class_id}",
+        headers=_auth_header(tokens["teacher_a"]),
+    )
+    assert own_class.status_code == 200
+    own_submission = client.get(
+        f"/api/v1/assignments/{assignment_id}/submissions/me",
+        headers=_auth_header(tokens["student_a"]),
+    )
+    assert own_submission.status_code == 200
+    assert own_submission.json()["id"] == submission_id
