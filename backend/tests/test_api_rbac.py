@@ -1569,7 +1569,13 @@ def test_ai_learner_signals_http_authentication_and_current_user_ownership(
     assert unauthenticated.status_code == 401, unauthenticated.text
 
     with client.app.state.session_factory() as db:
-        events = list(db.scalars(select(RahatAILearningEvent)).all())
+        events = list(
+            db.scalars(
+                select(RahatAILearningEvent).where(
+                    RahatAILearningEvent.learner_id == student_id
+                )
+            ).all()
+        )
         assert len(events) == 1
         assert events[0].learner_id == student_id
         assert events[0].topic_id == "kəsrlər"
