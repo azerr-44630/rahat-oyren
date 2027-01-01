@@ -1,6 +1,6 @@
 # Backend Endpoint Authorization Matrix
 
-**Reviewed source ref:** `main` after PR #152 merge (`7ac8d9c42172e425d97896a7c75e07f32e4adcb9`)  
+**Reviewed source ref:** `main` after PR #153 merge (`4d1b6d66294e9e6c38b7dd88c406b99132c97f46`); includes PR #152 merge (`7ac8d9c42172e425d97896a7c75e07f32e4adcb9`)  
 **Review date:** 2027-01-01  
 **Scope:** All route decorators in `backend/app/routers/*.py` (76 route operations found).  
 **Status:** Route inventory completed at source level; authorization behavior is PARTIALLY_ANALYZED until every route's positive and negative tests are executed and mapped.
