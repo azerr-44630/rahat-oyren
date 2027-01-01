@@ -30,6 +30,10 @@ projects:
                 fromDatabase:
                   name: rahat-oyren-db
                   property: connectionString
+              - key: OPENAI_API_KEY
+                sync: false
+              - key: RAHAT_AI_VERIFIED_CORPUS_PATH
+                sync: false
               - key: CORS_ORIGINS
                 sync: false
           - type: web

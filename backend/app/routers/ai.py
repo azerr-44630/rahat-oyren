@@ -35,7 +35,10 @@ from app.schemas import (
     RahatAIMemoryUpdate,
     RahatAIPlanRequest,
 )
-from app.services.rahat_ai.arithmetic_verifier import verify_numeric_equalities
+from app.services.rahat_ai.arithmetic_verifier import (
+    verify_numeric_equalities,
+    verify_question_answer_alignment,
+)
 from app.services.rahat_ai.behavior_spec import BEHAVIOR_SPEC_VERSION
 from app.services.rahat_ai.brain_map import build_pedagogical_decision_map
 from app.services.rahat_ai.chat_retention import purge_expired_ai_records
@@ -49,16 +52,19 @@ from app.services.rahat_ai.openai_service import (
 )
 from app.services.rahat_ai.opportunities import list_ai_opportunities
 from app.services.rahat_ai.planner import build_daily_plan
+from app.services.rahat_ai.policy import PolicyAction, PolicyDecision, evaluate_request
 from app.services.rahat_ai.routing import generate_routed_tutor_answer
 from app.services.rahat_ai.review_integrity import (
     contains_contact_info,
     content_hmac,
     serialize_context_messages,
 )
+from app.services.rahat_ai.risk_assessment import RiskAssessment, RiskLevel, assess_session_risk
 from app.services.rahat_ai.safety import check_message
 from app.services.rahat_ai.scoring import QualityEvent, calculate_internal_score
 from app.services.rahat_ai.source_claim_guard import check_unverified_authority_claims
 from app.services.rahat_ai.storage import domain_to_memory_record, memory_record_to_domain
+from app.services.safeguarding_referrals import create_or_update_ai_safeguarding_referral
 
 logger = logging.getLogger("rahat_oyren.rahat_ai")
 router = APIRouter(prefix="/api/v1/ai", tags=["rahat-ai"])
@@ -70,6 +76,24 @@ def _require_student(user: User) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Rahat AI şagird hesabı üçün aktivdir",
         )
+
+
+def _risk_for_safeguarding_referral(
+    risk: RiskAssessment, policy: PolicyDecision
+) -> RiskAssessment:
+    """Preserve explicit current-turn self-harm policy signals in the referral."""
+    if (
+        policy.action is PolicyAction.ESCALATE
+        and policy.reason_code == "self_harm_immediate_risk"
+    ):
+        return RiskAssessment(
+            level=RiskLevel.CRITICAL,
+            categories=tuple(sorted(set(risk.categories) | {"self_harm"})),
+            reason_codes=tuple(sorted(set(risk.reason_codes) | {policy.reason_code})),
+            interrupt_tutoring=True,
+            recommend_trusted_adult=True,
+        )
+    return risk
 
 
 def _require_school_teacher_review_staff(
@@ -111,8 +135,19 @@ def _session_read(record: RahatAIChatSession) -> RahatAIChatSessionRead:
 
 
 def _session_recent_messages(record: RahatAIChatSession) -> list[dict[str, str]]:
-    """Use only server-owned turns; browser-supplied assistant messages are ignored."""
+    """Return bounded server-owned dialogue context for tutoring."""
     return list(record.messages or [])[-8:]
+
+
+def _session_risk_messages(record: RahatAIChatSession) -> list[dict[str, str]]:
+    """Return the latest eight server-owned learner turns for risk assessment."""
+    learner_turns = [
+        item for item in (record.messages or [])
+        if isinstance(item, dict)
+        and item.get("role") == "user"
+        and isinstance(item.get("content"), str)
+    ]
+    return learner_turns[-8:]
 
 
 def _append_chat_session_turn(
@@ -252,8 +287,9 @@ def _load_topic_signals(db: Session, user: User, topic_id: str) -> list[Learning
         select(RahatAILearningEvent)
         .where(
             RahatAILearningEvent.learner_id == user.id,
-            (RahatAILearningEvent.topic_id == topic_id)
-            | (RahatAILearningEvent.topic_id.is_(None)),
+            RahatAILearningEvent.topic_id == topic_id,
+            RahatAILearningEvent.created_at
+            >= datetime.now(timezone.utc) - timedelta(minutes=5),
         )
         .order_by(RahatAILearningEvent.created_at.desc())
         .limit(20)
@@ -262,6 +298,20 @@ def _load_topic_signals(db: Session, user: User, topic_id: str) -> list[Learning
         LearningSignal(kind=row.event_type, topic_id=row.topic_id or topic_id)
         for row in reversed(rows)
     ]
+
+
+def _consume_topic_action_signals(db: Session, user: User, topic_id: str) -> None:
+    """Consume only fresh, one-turn teaching requests; retain the learning history."""
+    db.query(RahatAILearningEvent).filter(
+        RahatAILearningEvent.learner_id == user.id,
+        RahatAILearningEvent.topic_id == topic_id,
+        RahatAILearningEvent.source == "learner_action",
+        RahatAILearningEvent.event_type.in_(
+            ("asked_for_reexplanation", "requested_simpler_example", "learner_requested_break")
+        ),
+        RahatAILearningEvent.created_at
+        >= datetime.now(timezone.utc) - timedelta(minutes=5),
+    ).delete(synchronize_session=False)
 
 
 def _build_plan(db: Session, user: User, topic_id: str):
@@ -273,8 +323,8 @@ def _build_plan(db: Session, user: User, topic_id: str):
     return record, memory, signals, plan, decision_map
 
 
-def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
-    """Atomic PostgreSQL upsert; the quota is per learner and UTC day."""
+def _consume_daily_quota(db: Session, user: User, daily_limit: int):
+    """Atomic PostgreSQL upsert; return the UTC date reserved for this request."""
     today = datetime.now(timezone.utc).date()
     statement = (
         pg_insert(RahatAIUsageCounter)
@@ -298,6 +348,29 @@ def _consume_daily_quota(db: Session, user: User, daily_limit: int) -> None:
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Gündəlik AI istifadə həddi tamamlanıb. Sabah yenidən davam edə bilərsən.",
         )
+    db.commit()
+    return today
+
+
+def _release_daily_quota(
+    db: Session,
+    user: User,
+    usage_date,
+) -> None:
+    """Refund a reserved request when the AI provider fails before answering."""
+    db.query(RahatAIUsageCounter).filter(
+        RahatAIUsageCounter.learner_id == user.id,
+        RahatAIUsageCounter.usage_date == usage_date,
+        RahatAIUsageCounter.request_count > 0,
+    ).update(
+        {RahatAIUsageCounter.request_count: RahatAIUsageCounter.request_count - 1},
+        synchronize_session=False,
+    )
+    db.query(RahatAIUsageCounter).filter(
+        RahatAIUsageCounter.learner_id == user.id,
+        RahatAIUsageCounter.usage_date == usage_date,
+        RahatAIUsageCounter.request_count <= 0,
+    ).delete(synchronize_session=False)
     db.commit()
 
 
@@ -431,16 +504,11 @@ def chat_with_rahat_ai(
     topic_id = " ".join(payload.topic_id.split())[:120]
     if not topic_id:
         raise HTTPException(status_code=422, detail="Mövzu boş ola bilməz")
-    if not getattr(settings, "openai_api_key", None):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
-        )
-    grade_level = None
-    if payload.class_id is not None:
-        class_context = get_class_for_user(payload.class_id, current_user, db)
-        grade_level = class_context.grade_level
+    record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
 
+    # Prefer server-owned transcript turns. Without an opted-in transcript,
+    # Only an explicitly selected, learner-owned server transcript can provide
+    # prior-turn context for safeguarding. Client-supplied history is untrusted.
     _purge_expired_ai_records(db)
     chat_session = None
     if payload.session_id is not None:
@@ -456,9 +524,112 @@ def chat_with_rahat_ai(
         if chat_session.topic_id != topic_id:
             db.commit()
             raise HTTPException(status_code=409, detail="Sessiya başqa dərs mövzusuna aiddir")
+    # Risk history must be server-owned. Browser-supplied context may still be
+    # used for tutoring continuity later, but cannot establish prior disclosures.
+    trusted_recent_messages = (
+        _session_risk_messages(chat_session)
+        if chat_session is not None
+        else []
+    )
 
-    record, memory, signals, plan, decision_map = _build_plan(db, current_user, topic_id)
-    _consume_daily_quota(db, current_user, getattr(settings, "ai_daily_request_limit", 25))
+    # Combine deterministic high-confidence rules with short-lived session
+    # context. This is a safeguarding signal, not a clinical assessment.
+    policy = evaluate_request(payload.message)
+    risk = assess_session_risk(payload.message, trusted_recent_messages)
+    referral_risk = _risk_for_safeguarding_referral(risk, policy)
+    if referral_risk.interrupt_tutoring and getattr(settings, "rahat_ai_safeguarding_referrals_enabled", False):
+        retention_days = getattr(settings, "safeguarding_case_retention_days", None)
+        if retention_days is not None:
+            try:
+                create_or_update_ai_safeguarding_referral(
+                    db,
+                    current_user,
+                    referral_risk,
+                    class_id=payload.class_id,
+                    retention_days=retention_days,
+                )
+            except Exception:
+                # The supportive crisis response must remain available even if
+                # persistence fails. Never claim that a human was notified.
+                db.rollback()
+                logger.exception("Safeguarding referral persistence failed")
+    if policy.action is PolicyAction.ESCALATE or risk.interrupt_tutoring:
+        supportive_answer = (
+            "Bunu mənimlə bölüşdüyün üçün sağ ol. Yaşadıqların sənin günahın deyil. "
+            "İndi dərsi saxlayaq və güvəndiyin bir böyüklə danış — məsələn, yanında "
+            "özünü təhlükəsiz hiss etdiyin müəllim, məktəb psixoloqu, qohum və ya başqa "
+            "etibarlı şəxslə. Valideynlə danışmaq təhlükəsiz deyilsə, "
+            "başqa etibarlı böyüyə müraciət et. Uşaq Qaynar Xəttinə 116111 "
+            "nömrəsi ilə zəng edə bilərsən. Özünü hazırda təhlükədə hiss edirsənsə "
+            "və ya xəsarət almısansa, 112-yə zəng et. Tək qalma."
+        )
+        # A risk-interrupting learner turn must remain in the explicitly
+        # opted-in server transcript. Otherwise a later retraction or follow-up
+        # would erase the only trusted context for the unresolved disclosure.
+        if chat_session is not None:
+            persisted_session = db.scalar(
+                select(RahatAIChatSession)
+                .where(
+                    RahatAIChatSession.id == chat_session.id,
+                    RahatAIChatSession.learner_id == current_user.id,
+                    RahatAIChatSession.topic_id == topic_id,
+                )
+                .with_for_update()
+            )
+            if persisted_session is not None:
+                _append_chat_session_turn(
+                    persisted_session, payload.message, supportive_answer
+                )
+                db.commit()
+        return RahatAIChatResponse(
+            answer=supportive_answer,
+            topic_id=topic_id,
+            support_need=plan.support_need.value,
+            explanation_style=plan.explanation_style,
+            use_humor=False,
+            next_step="Güvəndiyin böyüyə indi xəbər ver və təhlükəsiz yerdə qal.",
+            decision_map=decision_map,
+            session_id=payload.session_id,
+            grade_level=None,
+            subject_code=payload.subject_code,
+            language=payload.language,
+            route="blocked",
+            fallback_reason=(policy.reason_code if policy.action is PolicyAction.ESCALATE else "session_risk_" + risk.level.value),
+        )
+    if policy.action is PolicyAction.REFUSE:
+        return RahatAIChatResponse(
+            answer="Bu istəyə kömək edə bilmərəm. Təhlükəsiz və qanuni mövzuda sual versən, kömək edərəm.",
+            topic_id=topic_id,
+            support_need=plan.support_need.value,
+            explanation_style=plan.explanation_style,
+            use_humor=False,
+            next_step="Sualı təhlükəsiz və tədris məqsədli formada yenidən yaz.",
+            decision_map=decision_map,
+            session_id=payload.session_id,
+            grade_level=None,
+            subject_code=payload.subject_code,
+            language=payload.language,
+            route="blocked",
+            fallback_reason=policy.reason_code,
+        )
+
+    grade_level = None
+    if payload.class_id is not None:
+        class_context = get_class_for_user(payload.class_id, current_user, db)
+        grade_level = class_context.grade_level
+
+    if not getattr(settings, "openai_api_key", None):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Rahat AI hazırda aktiv deyil: serverdə OpenAI API açarı konfiqurasiya edilməyib.",
+        )
+
+    # Consume one-turn learner actions when this chat request is accepted. The
+    # quota commit persists this together with the quota reservation.
+    _consume_topic_action_signals(db, current_user, topic_id)
+    quota_date = _consume_daily_quota(
+        db, current_user, getattr(settings, "ai_daily_request_limit", 25)
+    )
     if payload.session_id is not None:
         # Re-lock and refresh after the quota transaction committed. Concurrent
         # turns are serialized so one learner reply cannot overwrite another.
@@ -492,6 +663,7 @@ def chat_with_rahat_ai(
             fallback_generator=generate_tutor_answer,
         )
     except AIConfigurationError as exc:
+        _release_daily_quota(db, current_user, quota_date)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except AIContentSafetyError as exc:
         event_code = "generated_output_moderated" if exc.stage == "output" else "learner_input_moderated"
@@ -529,14 +701,24 @@ def chat_with_rahat_ai(
             fallback_reason=event_code,
         )
     except AIProviderError as exc:
+        _release_daily_quota(db, current_user, quota_date)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     answer = routed.answer
     arithmetic_verification = verify_numeric_equalities(answer)
-    arithmetic_verification_failed = not arithmetic_verification.passed
+    question_alignment = verify_question_answer_alignment(payload.message, answer)
+    arithmetic_verification_failed = (
+        not arithmetic_verification.passed or not question_alignment.passed
+    )
+    checked_arithmetic_equations = max(
+        arithmetic_verification.checked_equations,
+        question_alignment.checked_equations,
+    )
     source_claim_decision = check_unverified_authority_claims(
         answer,
-        has_verified_sources=bool(routed.sources),
+        has_verified_sources=any(
+            item.curriculum_source_reference for item in routed.sources
+        ),
     )
     source_claim_failed = not source_claim_decision.allowed
 
@@ -617,7 +799,7 @@ def chat_with_rahat_ai(
     audit_codes.append(f"answer_language:{payload.language}")
     if arithmetic_verification_failed:
         audit_codes.append(
-            f"arithmetic_verification_failed:{arithmetic_verification.checked_equations}"
+            f"arithmetic_verification_failed:{checked_arithmetic_equations}"
         )
     if source_claim_failed:
         audit_codes.extend(

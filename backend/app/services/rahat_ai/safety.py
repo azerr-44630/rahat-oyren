@@ -1,6 +1,7 @@
 """Non-negotiable safety and dignity rules for Rahat AI outputs."""
 from dataclasses import dataclass
 import re
+import unicodedata
 
 @dataclass(frozen=True, slots=True)
 class SafetyDecision:
@@ -33,13 +34,20 @@ PROHIBITED_PATTERNS = (
     "bu çox asandır, bunu necə bilmirsən",
 )
 
+def _normalize_guard_text(value: str) -> str:
+    # Azerbaijani has two distinct uppercase I letters: İ -> i and I -> ı.
+    # Python's locale-independent casefold does not preserve that distinction.
+    az_case = value.translate(str.maketrans({"İ": "i", "I": "ı"}))
+    normalized = unicodedata.normalize("NFC", az_case).casefold()
+    normalized = re.sub(r"[^\w\s]", " ", normalized, flags=re.UNICODE)
+    return " ".join(normalized.split())
+
+
 def check_message(message: str) -> SafetyDecision:
     """Basic phrase guard only; production moderation requires layered review."""
-    normalized = re.sub(r"[^\w\s]", " ", message.casefold(), flags=re.UNICODE)
-    normalized = " ".join(normalized.split())
+    normalized = _normalize_guard_text(message)
     for phrase in PROHIBITED_PATTERNS:
-        normalized_phrase = re.sub(r"[^\w\s]", " ", phrase.casefold(), flags=re.UNICODE)
-        normalized_phrase = " ".join(normalized_phrase.split())
+        normalized_phrase = _normalize_guard_text(phrase)
         if normalized_phrase in normalized:
             return SafetyDecision(False, "manipulation_or_humiliation")
     return SafetyDecision(True, "passed_basic_phrase_guard")

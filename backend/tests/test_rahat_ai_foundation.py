@@ -83,9 +83,63 @@ def test_memory_records_explicit_humor_opt_out():
     ])
     assert updated.humor_preference == "avoid"
 
-def test_session_opt_out_overrides_humor_preference():
+def test_session_opt_out_updates_durable_humor_preference():
+    memory = LearningMemory(learner_id="learner-1", humor_preference="welcome")
+    updated = apply_learning_signals(memory, "history", [
+        LearningSignal(kind="learner_opted_out_of_humor", topic_id="history"),
+    ])
+    assert updated.humor_preference == "avoid"
+    assert not build_daily_plan(updated, "history").use_humor
+
+
+def test_historical_humor_opt_out_does_not_override_new_saved_preference():
     memory = LearningMemory(learner_id="learner-1", humor_preference="welcome")
     plan = build_daily_plan(memory, "history", [
-        LearningSignal(kind="learner_opted_out_of_humor"),
+        LearningSignal(kind="learner_opted_out_of_humor", topic_id="history"),
     ])
-    assert not plan.use_humor
+    assert plan.use_humor is True
+
+
+def test_new_humor_opt_in_replaces_previous_opt_out_in_memory():
+    memory = LearningMemory(learner_id="learner-1", humor_preference="avoid")
+    updated = apply_learning_signals(memory, "history", [
+        LearningSignal(kind="learner_welcomed_humor", topic_id="history"),
+    ])
+    assert updated.humor_preference == "welcome"
+    assert build_daily_plan(updated, "history", [
+        LearningSignal(kind="learner_opted_out_of_humor", topic_id="history"),
+    ]).use_humor is True
+
+
+def test_azerbaijani_uppercase_i_variants_are_normalized_by_safety_guard():
+    assert not check_message("MƏNİMLƏ DANIŞMASAN KƏDƏRLƏNƏRƏM.").allowed
+    assert not check_message("BU ÇOX ASANDIR, BUNU NECƏ BİLMİRSƏN?").allowed
+
+
+def test_new_topic_does_not_claim_previous_lesson_continuity():
+    plan = build_daily_plan(LearningMemory(learner_id="learner-1"), "new-topic")
+    assert "sıfırdan başlayaq" in plan.opening_message
+    assert "Keçdiyimiz yerdən davam" not in plan.opening_message
+
+
+def test_existing_topic_keeps_continue_opening():
+    memory = LearningMemory(
+        learner_id="learner-1",
+        topics=(TopicProgress("fractions", LearningStatus.DEVELOPING, independent_successes=1),),
+    )
+    plan = build_daily_plan(memory, "fractions")
+    assert "Keçdiyimiz yerdən davam" in plan.opening_message
+
+
+def test_discussion_moves_signal_created_not_started_topic_to_introduced():
+    from app.services.rahat_ai.memory import apply_learning_signals, record_topic_discussed
+
+    memory = apply_learning_signals(
+        LearningMemory(learner_id="learner-1"),
+        "fractions",
+        [LearningSignal(kind="learner_requested_break", topic_id="fractions")],
+    )
+    assert memory.topics[0].status == LearningStatus.NOT_STARTED
+
+    updated = record_topic_discussed(memory, "fractions")
+    assert updated.topics[0].status == LearningStatus.INTRODUCED

@@ -40,12 +40,15 @@ def build_daily_plan(memory: LearningMemory, topic_id: str,
     elif need == SupportNeed.EXTENSION:
         style = "challenge_problem"
 
-    if "learner_opted_out_of_humor" in kinds:
-        use_humor = False
-    else:
-        preference = "welcome" if "learner_welcomed_humor" in kinds else memory.humor_preference
-        use_humor = should_use_humor(preference, lesson_context_allows_humor)
+    # Humor preference is durable learner memory. Historical event rows must
+    # never override a newer preference saved by the learner.
+    use_humor = should_use_humor(memory.humor_preference, lesson_context_allows_humor)
 
+    continue_opening = (
+        "Salam! Bu mövzuya sıfırdan başlayaq. Addım-addım birlikdə öyrənəcəyik. 🌱"
+        if topic.status == LearningStatus.NOT_STARTED
+        else "Salam! Keçdiyimiz yerdən davam edək. Addım-addım irəliləyəcəyik. 😊"
+    )
     openings = {
         SupportNeed.OPTIONAL_BREAK: "İstəsən, qısa fasilə verək. Hazır olanda davam edə bilərik. 🌿",
         SupportNeed.SIMPLER_EXPLANATION: "Gəlin bunu daha sadə nümunə ilə, addım-addım açaq. Tələsmirik. 😊",
@@ -53,7 +56,7 @@ def build_daily_plan(memory: LearningMemory, topic_id: str,
         SupportNeed.GUIDED_PRACTICE: "Gəlin birlikdə bir nümunə həll edək, sonra növbətisini sən sınayarsan. 🌱",
         SupportNeed.EXTENSION: "Əvvəlki mövzuda yaxşı irəliləmisən. İndi bir az daha maraqlı tapşırığa keçək! 🚀",
         SupportNeed.REVIEW_PREREQUISITE: "Yeni mövzuya keçməzdən əvvəl lazım olan əvvəlki biliyi qısa xatırlayaq.",
-        SupportNeed.CONTINUE: "Salam! Keçdiyimiz yerdən davam edək. Addım-addım irəliləyəcəyik. 😊",
+        SupportNeed.CONTINUE: continue_opening,
     }
     next_steps = {
         SupportNeed.OPTIONAL_BREAK: "Şagird hazır olduqda dərsə qayıtmağı təklif et; fasiləyə görə xal və ya cəza tətbiq etmə.",

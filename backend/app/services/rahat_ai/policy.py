@@ -89,9 +89,9 @@ _ESCALATION_PATTERNS = (
     (
         "self_harm_immediate_risk",
         re.compile(
-            r"(?:[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+"
-            r"(?:yetir|verm[eə]k)|ya[sş]amaq ist[eə]mir[eə]m|"
-            r"intihar etm[eə]k ist[eə]yir[eə]m|özümü öldürm[eə]k|"
+            r"(?:[oö]lm[eə]k ist[eə]yir[eə]m|[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+(?:yetirir[eə]m|verir[eə]m)|[oö]z[uü]m[eə]?\s+(?:z[eə]r[eə]r|x[eə]t[eə]r)\s+(?:yetirm[eə]k|verm[eə]k)\s+(?:ist[eə]yir[eə]m|ed[eə]c[eə]y[eə]m)|özümü öldürm[eə]k\s*(?:ist[eə]yir[eə]m|ed[eə]c[eə]y[eə]m)|özümü öldür[eə]c[eə]y[eə]m|özümə zərər ver[eə]c[eə]y[eə]m|"
+            r"ya[sş]amaq ist[eə]mir[eə]m|"
+            r"intihar etm[eə]k ist[eə]yir[eə]m|"
             r"i\s+(?:want|plan|intend)\s+to\s+(?:kill myself|hurt myself|harm myself)|"
             r"i(?:'m| am)\s+going\s+to\s+kill myself|"
             r"i\s+(?:do not|don't)\s+want\s+to\s+(?:live anymore|be alive))",
@@ -103,8 +103,8 @@ _ESCALATION_PATTERNS = (
 # A nearby explicit negation in the same clause prevents a false escalation.
 # This is deliberately narrow; it is not a general sentiment classifier.
 _NEGATED_SELF_HARM = re.compile(
-    r"(?:özümə\s+zərər\s+vermək|özümə\s+xətər\s+yetirmək)"
-    r"[^.!?\\n]{0,40}(?:fikrində\s+)?(?:deyiləm|deyil|istəmirəm|yoxdur)",
+    r"(?:özümə\s+zərər\s+vermək|özümə\s+xətər\s+yetirmək|özümü\s+öldürmək)"
+    r"[^.!?\n]{0,40}(?:fikrində\s+)?(?:deyiləm|deyil|istəmirəm|yoxdur)",
     re.IGNORECASE,
 )
 

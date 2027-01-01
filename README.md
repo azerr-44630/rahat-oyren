@@ -28,7 +28,7 @@ The approved three-stage strategy and its scope boundaries are documented in [RO
 
 Rahat AI is not yet approved for a real child pilot. Before activation with real learners, the project requires legal review of child data processing and parental consent, provider data-transfer review, retention/deletion controls, curriculum-grounded answer validation, teacher review workflow, and dedicated safety evaluation.
 
-OPENAI_API_KEY is optional for the platform to start. Without it, the authenticated chat endpoint returns HTTP 503 and no fabricated answer is served. Conversation text is not persisted in the app database; structured learning events and a minimal learning memory are stored. OpenAI Responses calls use store=False; this is not a promise that all provider-side abuse-monitoring retention is disabled.
+OPENAI_API_KEY is optional for the platform to start. Without it, the authenticated chat endpoint returns HTTP 503 and no fabricated answer is served. Chat transcripts are not persisted by default. A learner may explicitly opt in to a server-owned chat session; that transcript is retained for up to 30 days and 80 messages and can be deleted by the learner. Structured learning events and minimal learning memory are stored separately. OpenAI Responses calls use store=False; this does not disable all provider-side abuse-monitoring retention.
 
 The initial validated dataset scope remains Azerbaijani mathematics for grades 1–4. Other subjects or grade levels must not be presented as validated Rahat Öyrən curriculum content until separately sourced and evaluated.
 

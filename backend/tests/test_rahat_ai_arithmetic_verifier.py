@@ -154,3 +154,44 @@ def test_chat_endpoint_blocks_wrong_arithmetic_and_records_non_safety_failure(tm
     finally:
         engine.dispose()
 
+
+@pytest.mark.parametrize(
+    ("question", "answer", "passed"),
+    [
+        ("7 + 3 neçədir?", "7 + 3 = 10", True),
+        ("7 + 3 neçədir?", "7 - 3 = 4", False),
+        ("3 × 4 neçədir?", "3 × 4 = 12", True),
+        ("3 × 4 neçədir?", "3 + 4 = 7", False),
+        ("Bu mövzunu izah et", "3 + 4 = 7", True),
+        ("7 + 3 neçədir?", "Cavab 10-dur.", True),
+        ("7 + 3 neçədir?", "Cavab: 4", False),
+        ("7 + 3 neçədir?", "Nəticə: 10", True),
+        (
+            "7 + 3 neçədir?",
+            "7 - 3 = 4\n7 + 3 = 10",
+            False,
+        ),
+        (
+            "3 × 4 + 5 neçədir?",
+            "3 × 4 = 12\n12 + 5 = 17\nCavab: 17",
+            True,
+        ),
+        (
+            "7 + 3 neçədir?",
+            "7 + 3 = 10\nCavab: 10",
+            True,
+        ),
+        (
+            "−2 + 5 neçədir?",
+            "−2 + 5 = 3",
+            True,
+        ),
+    ],
+)
+def test_verifier_checks_answer_equation_against_question(question, answer, passed):
+    from app.services.rahat_ai.arithmetic_verifier import verify_question_answer_alignment
+
+    result = verify_question_answer_alignment(question, answer)
+    assert result.passed is passed
+    if not passed:
+        assert result.mismatches

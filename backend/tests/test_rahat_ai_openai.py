@@ -9,6 +9,7 @@ from app.services.rahat_ai.openai_service import (
     AIContentSafetyError,
     generate_tutor_answer,
 )
+from app.services.rahat_ai.retrieval import RetrievedEvidence
 from app.services.rahat_ai.prompting import (
     build_tutor_instructions,
     build_untrusted_learning_context,
@@ -125,6 +126,7 @@ def test_openai_adapter_preserves_tutor_question_as_untrusted_context(plan, memo
     assert answer == "Gəlin bunu addım-addım həll edək."
     call = client.responses.calls[0]
     assert call["store"] is False
+    assert call["max_output_tokens"] == 1600
     # Untrusted browser history is always sent as user data, never as a trusted
     # provider assistant turn that could impersonate model output.
     assert [item["role"] for item in call["input"]] == ["user", "user", "user"]
@@ -422,3 +424,46 @@ def test_historical_self_harm_text_does_not_escalate_unrelated_current_lesson(
     )
     assert answer == "Gəlin bunu addım-addım həll edək."
     assert len(client.responses.calls) == 1
+
+
+def test_openai_adapter_includes_verified_rag_evidence_as_untrusted_context(plan, memory):
+    client = FakeClient(flags=[False] * 10)
+    evidence = RetrievedEvidence(
+        record_id="rag-1",
+        source_id="source-1",
+        topic_id="fractions",
+        lesson_id="lesson-1",
+        group_id="fractions-group",
+        license_id="CC-BY-4.0",
+        license_version="4.0",
+        review_audit_reference="review-1",
+        reviewed_by="teacher",
+        reviewed_at="2026-12-27T12:00:00+04:00",
+        prompt="Kəsrləri necə toplayırıq?",
+        target="Məxrəclər eynidirsə surətləri toplayırıq.",
+        context=None,
+        retrieval_score=1.5,
+        language="az",
+        subject_code="az-math",
+    )
+
+    answer = generate_tutor_answer(
+        settings=SimpleNamespace(openai_api_key="test-key", openai_model="gpt-6-luna"),
+        memory=memory,
+        plan=plan,
+        topic_id="fractions",
+        message="Kəsrləri necə toplayırıq?",
+        recent_messages=[],
+        client=client,
+        retrieved_evidence=[evidence],
+    )
+
+    assert answer == "Gəlin bunu addım-addım həll edək."
+    assert any(
+        "TƏSDİQLƏNMİŞ KORPUSDAN MƏNBƏ MƏLUMATI" in item["content"]
+        for item in client.responses.calls[0]["input"]
+    )
+    assert any(
+        "TƏSDİQLƏNMİŞ KORPUSDAN MƏNBƏ MƏLUMATI" in str(item)
+        for item in client.moderations.inputs
+    )

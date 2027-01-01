@@ -31,6 +31,9 @@ EXPECTED_TABLES = {
     "assignment_question_snapshots",
     "answer_attempts",
     "recall_reviews",
+    "safeguarding_referrals",
+    "safeguarding_system_events",
+    "safeguarding_notifications",
 }
 
 

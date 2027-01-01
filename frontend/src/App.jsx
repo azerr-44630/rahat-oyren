@@ -3,6 +3,7 @@ import { apiRequest, clearToken, downloadFile, getToken } from './api';
 import AuthView from './AuthView';
 import RahatAITab from './RahatAITab';
 import RahatAIReviewQueue from './RahatAIReviewQueue';
+import SafeguardingWorkspace from './SafeguardingWorkspace';
 import ActiveRecallTab from './ActiveRecallTab';
 import TeacherRecallAnalytics from './TeacherRecallAnalytics';
 
@@ -285,6 +286,9 @@ function OrganizationsTab({ user, orgs, activeOrgId, onSelectOrg, onRefreshOrgs,
               {user.role === 'admin' && <option value="director">director</option>}
               <option value="deputy">deputy</option>
               <option value="teacher">teacher</option>
+              {(user.role === 'admin' || members.some((m) => m.user_id === user.id && m.role === 'director')) && (
+                <option value="psychologist">psychologist</option>
+              )}
               <option value="student">student</option>
             </select>
             <button type="submit" className="btn-primary">Əlavə et</button>
@@ -2014,6 +2018,7 @@ export default function App() {
         {user.role === 'teacher' && (
           <>
             <button type="button" className={tab === 'ai_review' ? 'tab active' : 'tab'} onClick={() => setTab('ai_review')}>AI yoxlamaları</button>
+            {user.role === 'teacher' && <button type="button" className={tab === 'safeguarding' ? 'tab active' : 'tab'} onClick={() => setTab('safeguarding')}>Psixoloq otağı</button>}
             <button type="button" className={tab === 'recall_analytics' ? 'tab active' : 'tab'} onClick={() => setTab('recall_analytics')}>Təkrar analitikası</button>
           </>
         )}
@@ -2037,6 +2042,9 @@ export default function App() {
       {tab === 'recall_analytics' && user.role === 'teacher' && <TeacherRecallAnalytics />}
       {tab === 'ai_review' && user.role === 'teacher' && (
         <RahatAIReviewQueue organizationId={activeOrgId} notify={notify} />
+      )}
+      {tab === 'safeguarding' && user.role === 'teacher' && (
+        <SafeguardingWorkspace organizationId={activeOrgId} notify={notify} />
       )}
       {tab === 'orgs' && (
         <OrganizationsTab

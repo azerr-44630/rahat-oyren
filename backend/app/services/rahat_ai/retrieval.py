@@ -19,14 +19,36 @@ from app.services.rahat_ai.corpus import (
 
 
 _TOKEN_RE = re.compile(r"[^\w]+", flags=re.UNICODE)
+_AZ_INFLECTION_SUFFIXES = (
+    "ları", "ləri", "ların", "lərin", "lardan", "lərdən",
+    "lar", "lər", "dan", "dən",
+    "nın", "nin", "nun", "nün", "nı", "ni", "nu", "nü",
+)
 
 
-def _tokens(text: str) -> list[str]:
-    normalized = normalized_text(text).casefold()
-    return [
+def _tokens(text: str, *, language: str | None = None) -> list[str]:
+    normalized = normalized_text(text)
+    if language == "az":
+        # Azerbaijani distinguishes İ/i from I/ı; apply locale-aware casing
+        # before casefold so İ does not split into a one-letter token + suffix.
+        normalized = normalized.translate(str.maketrans({"İ": "i", "I": "ı"}))
+    normalized = normalized.casefold().replace("\u0307", "")
+    tokens = [
         token for token in _TOKEN_RE.split(normalized)
         if token and (len(token) > 1 or token.isdigit() or token in {"x", "y", "a", "b", "c"})
     ]
+    if language == "az":
+        # Preserve the surface form and add a conservative stem for common
+        # Azerbaijani object/genitive endings (e.g. vurmanı -> vurma).
+        expanded = list(tokens)
+        for token in tokens:
+            for suffix in _AZ_INFLECTION_SUFFIXES:
+                stem = token[:-len(suffix)]
+                if token.endswith(suffix) and len(stem) >= 3:
+                    expanded.append(stem)
+                    break
+        tokens = expanded
+    return tokens
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,7 +100,7 @@ class VerifiedRAGIndex:
             text = " ".join(
                 part for part in (record.context, record.prompt, record.target) if part
             )
-            tokens = _tokens(text)
+            tokens = _tokens(text, language=record.language)
             if not tokens:
                 continue
             self._documents.append({
@@ -147,13 +169,13 @@ class VerifiedRAGIndex:
             raise ValueError("language az/ru/en olmalıdır")
 
         query_text = f"{topic_id or ''} {query}".strip()
-        query_terms = _tokens(query_text)
+        query_terms = _tokens(query_text, language=language)
         if not query_terms or not self._documents:
             return []
 
         k1 = 1.5
         b = 0.75
-        ranked: list[tuple[float, str, object]] = []
+        ranked: list[tuple[float, str, object, object, object, Mapping]] = []
         for item in self._documents:
             record = item["record"]
             if requested_topic is not None:
@@ -194,12 +216,12 @@ class VerifiedRAGIndex:
                 )
                 score += inverse_frequency * frequency * (k1 + 1) / denominator
             if score > 0:
-                ranked.append((score, record.record_id, record))
+                ranked.append((score, record.record_id, record, record_grade, record_subject, curriculum_ref))
 
         ranked.sort(key=lambda item: (-item[0], item[1]))
         results: list[RetrievedEvidence] = []
         seen_groups: set[str] = set()
-        for score, _, record in ranked:
+        for score, _, record, record_grade, record_subject, curriculum_ref in ranked:
             if record.group_id in seen_groups:
                 continue
             seen_groups.add(record.group_id)

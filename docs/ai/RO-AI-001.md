@@ -72,7 +72,9 @@ Rahat AI müəllimi əvəz etmir. Müəllimin tədris məqsədlərinə uyğunla�
 - Şagird fasilə verə və söhbəti bitirə bilər.
 - Daxil olan və yaradılan mətn OpenAI Moderation endpoint-i ilə yoxlanılır; moderasiya xidməti əlçatmazdırsa AI cavabı fail-closed qaydası ilə dayandırılır.
 - Responses API çağırışında store=False istifadə olunur; bu, abuse-monitoring və hüquqi saxlanma öhdəliklərini aradan qaldırdığı iddiası deyil.
-- Şagird mesajları və tam söhbət mətnləri tətbiqin verilənlər bazasında saxlanılmır; yalnız mövzu siqnalları və keyfiyyət kodları saxlanır.
+- Söhbət mətnləri standart halda saxlanılmır. Şagird ayrıca təsdiqlə serverdə saxlanan chat sessiyası yarada bilər; bu sessiya maksimum 30 gün və 80 mesaj saxlanır, şagird onu silə bilər. Risk tarixçəsi yalnız belə sessiyadan götürülür; sessiyalararası safeguarding trend yaddaşı hələ yoxdur.
+
+Uşaq risklərinin aşkarlanması, təhlükəsiz cavab, insan eskalasiyası və məxfilik qaydalarının geniş spesifikasiyası [RO-SAFE-001 — Rahat AI Uşaq Təhlükəsizliyi və Müdafiə Protokolu](RAHAT-AI-CHILD-SAFEGUARDING-PROTOCOL-001.md) sənədindədir. Həmin sənəd layihə statusundadır; insan eskalasiyası infrastrukturu tamamlanmadan real uşaq pilotu açılmamalıdır.
 
 ## 8. v0.3 texniki əhatə dairəsi
 

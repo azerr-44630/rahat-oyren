@@ -235,6 +235,7 @@ export default function RahatAITab({ isAwaitingSchool = false, userId = '' }) {
         if (sessionStorageKey) window.localStorage.removeItem(sessionStorageKey);
         setSessionId('');
       }
+      setMessage((current) => (current.trim() ? current : clean));
       setNotice(error.message || 'Rahat AI hazırda cavab verə bilmir.');
     } finally {
       setSending(false);

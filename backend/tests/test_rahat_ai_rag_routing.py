@@ -68,11 +68,13 @@ def _export(tmp_path):
                 "frac-1", "train", "fractions-group",
                 "Eyni məxrəcli kəsrləri necə toplayırıq?",
                 "Məxrəclər eynidirsə surətləri toplayırıq.",
+                grade_level=5,
             ),
             _record(
                 "frac-2", "train", "fractions-group",
                 "Kəsrlərin toplanması",
                 "Surətləri toplayıb məxrəci saxlayırıq.",
+                grade_level=5,
             ),
             _record(
                 "geometry-1", "validation", "geometry-group",
@@ -192,6 +194,7 @@ def test_rag_retrieval_requires_matching_verified_grade_metadata():
     )
     assert [item.record_id for item in grade_five_results] == ["fractions-grade-five"]
     assert grade_five_results[0].grade_level == 5
+    assert grade_five_results[0].subject_code == "az-math"
     assert grade_five_results[0].curriculum_standard_code == "5-1.3.3"
     assert grade_five_results[0].curriculum_source_reference == "https://www.arti.edu.az/wp-content/uploads/2024/11/T%C9%99kmill%C9%99sdirilmis-riyaziyyat-f%C9%99nn-kurikulumu-2024-1.pdf"
 
@@ -205,7 +208,7 @@ def test_rag_retrieval_requires_matching_verified_grade_metadata():
     assert [item.record_id for item in grade_four_results] == ["fractions-grade-four"]
 
     assert index.retrieve(
-        "kəsr nədir",
+        "bütövün bərabər hissəsini göstərir",
         topic_id="fractions",
         grade_level=5,
         subject_code="az-math",
@@ -425,3 +428,34 @@ def test_initial_greeting_alone_does_not_force_provider_multi_turn_route():
 
     assert result.route == "fallback"
     assert result.fallback_reason == "answer_validator_not_calibrated"
+
+
+def test_provider_fallback_uses_verified_rag_evidence_when_local_model_is_disabled(tmp_path):
+    dataset = _export(tmp_path)
+    captured = {}
+
+    def fallback_generator(**kwargs):
+        captured.update(kwargs)
+        return "Məxrəclər eynidirsə surətləri toplayırıq."
+
+    result = generate_routed_tutor_answer(
+        settings=SimpleNamespace(
+            rahat_ai_local_enabled=False,
+            rahat_ai_verified_corpus_path=str(dataset),
+            rahat_ai_local_top_k=3,
+        ),
+        memory=SimpleNamespace(),
+        plan=SimpleNamespace(),
+        topic_id="fractions",
+        message="Kəsrləri necə toplayırıq?",
+        recent_messages=[],
+        subject_code="az-math",
+        language="az",
+        fallback_generator=fallback_generator,
+    )
+
+    assert result.route == "fallback"
+    assert result.sources
+    assert result.evidence_ids == tuple(item.record_id for item in result.sources)
+    assert captured["retrieved_evidence"] == list(result.sources)
+    assert any(item.record_id.startswith("frac-") for item in result.sources)
