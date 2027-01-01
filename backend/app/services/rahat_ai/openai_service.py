@@ -1,4 +1,4 @@
-"""OpenAI Responses API adapter with input/output moderation.
+"""OpenAI Responses API adapter with provider-scoped input/output moderation.
 
 This provider adapter does not persist conversation state. The AI router may store
 turns only in an explicitly opted-in, learner-owned server-side chat session.
@@ -7,6 +7,10 @@ import logging
 from typing import Any
 
 from app.services.rahat_ai.models import DailyTeachingPlan, LearningMemory
+from app.services.rahat_ai.moderation import (
+    OpenAIModerationAdapter,
+    get_moderation_adapter,
+)
 from app.services.rahat_ai.policy import PolicyAction, evaluate_request
 from app.services.rahat_ai.prompting import (
     build_tutor_instructions,
@@ -33,32 +37,19 @@ class AIContentSafetyError(RuntimeError):
 
 
 def _moderation_flags(client: Any, text: str | list[str]) -> list[bool]:
-    """Moderate each item independently and preserve one result per input."""
-    values = [text] if isinstance(text, str) else text
-    bounded_values = [
-        value[:4000]
-        for value in values
-        if isinstance(value, str) and value.strip()
-    ]
-    if not bounded_values:
-        raise AIProviderError("Moderasiya üçün mətn təqdim edilməyib")
-
-    moderation_input: str | list[str] = (
-        bounded_values[0] if len(bounded_values) == 1 else bounded_values
-    )
-    result = client.moderations.create(
-        model="omni-moderation-latest",
-        input=moderation_input,
-    )
-    results = getattr(result, "results", None)
-    if not results or len(results) != len(bounded_values):
-        raise AIProviderError("Moderasiya xidməti bütün mətnlər üçün nəticə qaytarmadı")
-    return [bool(getattr(item, "flagged", False)) for item in results]
+    """Compatibility wrapper for the default OpenAI moderation adapter."""
+    try:
+        return OpenAIModerationAdapter(client).flags(text)
+    except (ValueError, RuntimeError) as exc:
+        raise AIProviderError(str(exc)) from exc
 
 
 def _is_flagged(client: Any, text: str | list[str]) -> bool:
-    """Return whether any supplied text is flagged (used for generated output)."""
-    return any(_moderation_flags(client, text))
+    """Return whether the default OpenAI moderation adapter flags any text."""
+    try:
+        return OpenAIModerationAdapter(client).is_flagged(text)
+    except (ValueError, RuntimeError) as exc:
+        raise AIProviderError(str(exc)) from exc
 
 
 def create_openai_client(settings: Any) -> Any:
@@ -79,7 +70,7 @@ def create_openai_client(settings: Any) -> Any:
 
 
 def moderate_texts(client: Any, text: str | list[str]) -> bool:
-    """Public moderation hook for both local candidates and provider fallback."""
+    """Use OpenAI moderation explicitly for routes configured with that adapter."""
     return _is_flagged(client, text)
 
 
@@ -96,12 +87,18 @@ def generate_tutor_answer(
     language: str | None = None,
     client: Any | None = None,
 ) -> str:
-    """Moderate learner input and model output before returning student-facing text."""
+    """Generate an OpenAI answer with its provider-matched default moderation adapter."""
     api_key = getattr(settings, "openai_api_key", None)
     if not api_key:
         raise AIConfigurationError("OPENAI_API_KEY konfiqurasiya edilməyib")
     if client is None:
         client = create_openai_client(settings)
+    # Resolve by exact provider identity. Future providers must register their
+    # own adapter; this OpenAI generation path cannot borrow another provider's.
+    moderation_adapter = get_moderation_adapter(
+        "openai",
+        {"openai": OpenAIModerationAdapter(client)},
+    )
 
     clean_message = message.strip()[:3000]
     if not clean_message:
@@ -170,7 +167,7 @@ def generate_tutor_answer(
     moderated_inputs.append(clean_message)
 
     try:
-        moderation_flags = _moderation_flags(client, moderated_inputs)
+        moderation_flags = moderation_adapter.flags(moderated_inputs)
         prior_flags = moderation_flags[:len(prior_turns)]
         current_message_flagged = moderation_flags[-1]
         context_flagged = (
@@ -211,7 +208,7 @@ def generate_tutor_answer(
             raise AIProviderError("AI xidməti boş cavab qaytardı")
         answer = answer.strip()
 
-        if _is_flagged(client, answer):
+        if moderation_adapter.is_flagged(answer):
             raise AIContentSafetyError("Yaradılan mətn təhlükəsizlik yoxlamasından keçmədi", stage="output")
         return answer
     except (AIConfigurationError, AIContentSafetyError, AIProviderError):

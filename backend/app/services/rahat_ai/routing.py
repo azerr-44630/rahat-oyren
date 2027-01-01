@@ -249,7 +249,9 @@ def generate_routed_tutor_answer(
     if not corpus_path or not tokenizer_path or not model_dir:
         return fallback("local_artifacts_not_configured")
 
-    # Moderate learner-controlled input before passing it to the local model.
+    # The local model has no native moderation endpoint; this route explicitly
+    # retains its configured OpenAI moderation adapter. Remote providers must
+    # inject their own provider-scoped adapter and never inherit this one.
     client = create_openai_client(settings)
     prior_user_messages = [
         item.get("content", "")[:2000]
