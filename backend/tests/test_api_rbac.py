@@ -1664,6 +1664,7 @@ def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
         )
         db.commit()
         owner_org_id = str(owner_org.id)
+        student_id = str(student.id)
 
     owner_token = _login_token(client, owner_email)
     outsider_token = _login_token(client, outsider_email)
@@ -1684,7 +1685,7 @@ def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
     added_student = client.post(
         f"/api/v1/classes/{class_id}/members",
         headers=_auth_header(owner_token),
-        json={"user_id": _user_id_from_token(client, student_token), "role": "student"},
+        json={"user_id": student_id, "role": "student"},
     )
     assert added_student.status_code == 201, added_student.text
 
@@ -1751,12 +1752,6 @@ def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
     assert owner_delete.status_code == 204, owner_delete.text
     with client.app.state.session_factory() as db:
         assert db.get(Assignment, uuid.UUID(assignment_id)) is None
-
-
-def _user_id_from_token(client: TestClient, token: str) -> str:
-    response = client.get("/api/v1/users/me", headers=_auth_header(token))
-    assert response.status_code == 200, response.text
-    return response.json()["id"]
 
 
 def test_organization_get_http_active_membership_and_admin_boundaries(
