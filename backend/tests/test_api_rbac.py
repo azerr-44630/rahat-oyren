@@ -17,6 +17,7 @@ from app.models import (
     Organization,
     OrganizationMembership,
     RahatAIChatSession,
+    RahatAILearningEvent,
     RahatAIQualityRecord,
     RahatAIReviewCase,
     Submission,
@@ -1524,3 +1525,371 @@ def test_chat_session_delete_is_http_owner_scoped_and_preserves_messages_on_deni
     assert owner_delete.status_code == 204, owner_delete.text
     with client.app.state.session_factory() as db:
         assert db.get(RahatAIChatSession, uuid.UUID(session_id)) is None
+
+
+def test_ai_learner_signals_http_authentication_and_current_user_ownership(
+    client: TestClient,
+) -> None:
+    student_email = f"signals-student-{uuid.uuid4().hex[:8]}@rahat.test"
+    teacher_email = f"signals-teacher-{uuid.uuid4().hex[:8]}@rahat.test"
+    with client.app.state.session_factory() as db:
+        student = _create_verified_account(db, email=student_email, role="student")
+        teacher = _create_verified_account(db, email=teacher_email, role="teacher")
+        db.commit()
+        student_id = student.id
+
+    student_token = _login_token(client, student_email)
+    teacher_token = _login_token(client, teacher_email)
+    payload = {
+        "topic_id": "  kəsrlər  ",
+        "signal": "requested_simpler_example",
+    }
+
+    accepted = client.post(
+        "/api/v1/ai/me/signals",
+        headers=_auth_header(student_token),
+        json=payload,
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json() == {
+        "recorded": True,
+        "signal": "requested_simpler_example",
+        "mastery_changed": False,
+    }
+
+    denied = client.post(
+        "/api/v1/ai/me/signals",
+        headers=_auth_header(teacher_token),
+        json=payload,
+    )
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["detail"] == "Rahat AI şagird hesabı üçün aktivdir"
+
+    unauthenticated = client.post("/api/v1/ai/me/signals", json=payload)
+    assert unauthenticated.status_code == 401, unauthenticated.text
+
+    with client.app.state.session_factory() as db:
+        events = list(
+            db.scalars(
+                select(RahatAILearningEvent).where(
+                    RahatAILearningEvent.learner_id == student_id
+                )
+            ).all()
+        )
+        assert len(events) == 1
+        assert events[0].learner_id == student_id
+        assert events[0].topic_id == "kəsrlər"
+        assert events[0].event_type == "requested_simpler_example"
+        assert events[0].source == "learner_action"
+
+
+def test_ai_opportunities_http_route_is_platform_admin_only(client: TestClient) -> None:
+    admin_email = f"opportunities-admin-{uuid.uuid4().hex[:8]}@rahat.test"
+    teacher_email = f"opportunities-teacher-{uuid.uuid4().hex[:8]}@rahat.test"
+    student_email = f"opportunities-student-{uuid.uuid4().hex[:8]}@rahat.test"
+    with client.app.state.session_factory() as db:
+        _create_verified_account(db, email=admin_email, role="admin")
+        _create_verified_account(db, email=teacher_email, role="teacher")
+        _create_verified_account(db, email=student_email, role="student")
+        db.commit()
+
+    admin_token = _login_token(client, admin_email)
+    teacher_token = _login_token(client, teacher_email)
+    student_token = _login_token(client, student_email)
+
+    allowed = client.get(
+        "/api/v1/ai/opportunities",
+        headers=_auth_header(admin_token),
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert isinstance(allowed.json()["items"], list)
+    assert allowed.json()["count"] == len(allowed.json()["items"])
+
+    for token in (teacher_token, student_token):
+        denied = client.get(
+            "/api/v1/ai/opportunities",
+            headers=_auth_header(token),
+        )
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["detail"] == "Bu əməliyyat yalnız adminlər üçündür"
+
+    unauthenticated = client.get("/api/v1/ai/opportunities")
+    assert unauthenticated.status_code == 401, unauthenticated.text
+
+
+def test_assignment_get_and_delete_http_tenant_and_class_teacher_boundaries(
+    client: TestClient,
+) -> None:
+    suffix = uuid.uuid4().hex[:8]
+    owner_email = f"assignment-owner-{suffix}@rahat.test"
+    outsider_email = f"assignment-outsider-{suffix}@rahat.test"
+    student_email = f"assignment-student-{suffix}@rahat.test"
+    with client.app.state.session_factory() as db:
+        owner = _create_verified_account(db, email=owner_email, role="teacher")
+        outsider = _create_verified_account(db, email=outsider_email, role="teacher")
+        same_school_non_class_teacher = _create_verified_account(
+            db, email=f"assignment-peer-{suffix}@rahat.test", role="teacher"
+        )
+        student = _create_verified_account(db, email=student_email, role="student")
+        same_school_non_class_student = _create_verified_account(
+            db, email=f"assignment-nonmember-student-{suffix}@rahat.test",
+            role="student",
+        )
+        owner_org = Organization(
+            name=f"Assignment Owner School {suffix}",
+            slug=f"assignment-owner-{suffix}",
+            organization_type="school",
+        )
+        outsider_org = Organization(
+            name=f"Assignment Outsider School {suffix}",
+            slug=f"assignment-outsider-{suffix}",
+            organization_type="school",
+        )
+        db.add_all([owner_org, outsider_org])
+        db.flush()
+        db.add_all(
+            [
+                OrganizationMembership(
+                    organization_id=owner_org.id,
+                    user_id=owner.id,
+                    role="teacher",
+                    is_active=True,
+                ),
+                OrganizationMembership(
+                    organization_id=owner_org.id,
+                    user_id=student.id,
+                    role="student",
+                    is_active=True,
+                ),
+                OrganizationMembership(
+                    organization_id=owner_org.id,
+                    user_id=same_school_non_class_teacher.id,
+                    role="teacher",
+                    is_active=True,
+                ),
+                OrganizationMembership(
+                    organization_id=owner_org.id,
+                    user_id=same_school_non_class_student.id,
+                    role="student",
+                    is_active=True,
+                ),
+                OrganizationMembership(
+                    organization_id=outsider_org.id,
+                    user_id=outsider.id,
+                    role="teacher",
+                    is_active=True,
+                ),
+            ]
+        )
+        db.commit()
+        owner_org_id = str(owner_org.id)
+        student_id = str(student.id)
+
+    owner_token = _login_token(client, owner_email)
+    outsider_token = _login_token(client, outsider_email)
+    same_school_non_class_teacher_token = _login_token(
+        client, f"assignment-peer-{suffix}@rahat.test"
+    )
+    student_token = _login_token(client, student_email)
+    same_school_non_class_student_token = _login_token(
+        client, f"assignment-nonmember-student-{suffix}@rahat.test"
+    )
+
+    created_class = client.post(
+        "/api/v1/classes",
+        headers=_auth_header(owner_token),
+        json={
+            "organization_id": owner_org_id,
+            "name": f"HTTP Assignment Class {suffix}",
+            "grade_level": 5,
+        },
+    )
+    assert created_class.status_code == 201, created_class.text
+    class_id = created_class.json()["id"]
+
+    added_student = client.post(
+        f"/api/v1/classes/{class_id}/members",
+        headers=_auth_header(owner_token),
+        json={"user_id": student_id, "role": "student"},
+    )
+    assert added_student.status_code == 201, added_student.text
+
+    created_assignment = client.post(
+        f"/api/v1/classes/{class_id}/assignments",
+        headers=_auth_header(owner_token),
+        json={
+            "title": f"HTTP assignment {suffix}",
+            "instructions": "Yoxlama tapşırığı",
+            "max_score": 10,
+            "is_published": False,
+        },
+    )
+    assert created_assignment.status_code == 201, created_assignment.text
+    assignment_id = created_assignment.json()["id"]
+
+    owner_draft_read = client.get(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(owner_token),
+    )
+    assert owner_draft_read.status_code == 200, owner_draft_read.text
+
+    student_draft_read = client.get(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(student_token),
+    )
+    assert student_draft_read.status_code == 404, student_draft_read.text
+    assert student_draft_read.json()["detail"] == "Tapşırıq tapılmadı"
+
+    outsider_read = client.get(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(outsider_token),
+    )
+    assert outsider_read.status_code == 403, outsider_read.text
+    assert outsider_read.json()["detail"] == "Bu sinfin təşkilatına giriş icazəniz yoxdur"
+
+    # Eyni məktəbin müəllimi olsa da, bu sinfə təyin edilməyən müəllim oxuya bilməz.
+    same_school_teacher_read = client.get(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(same_school_non_class_teacher_token),
+    )
+    assert same_school_teacher_read.status_code == 403, same_school_teacher_read.text
+    assert same_school_teacher_read.json()["detail"] == "Bu sinfə giriş icazəniz yoxdur"
+
+    published = client.patch(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(owner_token),
+        json={"is_published": True},
+    )
+    assert published.status_code == 200, published.text
+    student_published_read = client.get(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(student_token),
+    )
+    assert student_published_read.status_code == 200, student_published_read.text
+    assert student_published_read.json()["is_published"] is True
+
+    # Eyni məktəbin üzvü olan, lakin sinfə daxil edilməyən şagird də oxuya bilməz.
+    non_class_student_read = client.get(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(same_school_non_class_student_token),
+    )
+    assert non_class_student_read.status_code == 403, non_class_student_read.text
+    assert non_class_student_read.json()["detail"] == "Bu sinfə giriş icazəniz yoxdur"
+
+    # Şagird sinif üzvü olsa da tapşırığı silmək səlahiyyətinə malik deyil.
+    student_delete = client.delete(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(student_token),
+    )
+    assert student_delete.status_code == 403, student_delete.text
+    assert student_delete.json()["detail"] == "Bu sinifdə müəllim səlahiyyətiniz yoxdur"
+
+    denied_delete = client.delete(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(outsider_token),
+    )
+    assert denied_delete.status_code == 403, denied_delete.text
+    assert denied_delete.json()["detail"] == "Bu sinifdə müəllim səlahiyyətiniz yoxdur"
+
+    # Eyni məktəbin, lakin sinfə təyin edilməyən müəllimi də silə bilməz.
+    same_school_teacher_delete = client.delete(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(same_school_non_class_teacher_token),
+    )
+    assert same_school_teacher_delete.status_code == 403, same_school_teacher_delete.text
+    assert same_school_teacher_delete.json()["detail"] == "Bu sinifdə müəllim səlahiyyətiniz yoxdur"
+
+    with client.app.state.session_factory() as db:
+        unchanged = db.get(Assignment, uuid.UUID(assignment_id))
+        assert unchanged is not None
+        assert unchanged.title == f"HTTP assignment {suffix}"
+        assert unchanged.is_published is True
+
+    owner_delete = client.delete(
+        f"/api/v1/assignments/{assignment_id}",
+        headers=_auth_header(owner_token),
+    )
+    assert owner_delete.status_code == 204, owner_delete.text
+    with client.app.state.session_factory() as db:
+        assert db.get(Assignment, uuid.UUID(assignment_id)) is None
+
+
+def test_organization_get_http_active_membership_and_admin_boundaries(
+    client: TestClient,
+) -> None:
+    suffix = uuid.uuid4().hex[:8]
+    member_email = f"organization-member-{suffix}@rahat.test"
+    ended_email = f"organization-ended-{suffix}@rahat.test"
+    outsider_email = f"organization-outsider-{suffix}@rahat.test"
+    admin_email = f"organization-admin-{suffix}@rahat.test"
+    with client.app.state.session_factory() as db:
+        member = _create_verified_account(db, email=member_email, role="teacher")
+        ended_member = _create_verified_account(db, email=ended_email, role="teacher")
+        outsider = _create_verified_account(db, email=outsider_email, role="teacher")
+        _create_verified_account(db, email=admin_email, role="admin")
+        org = Organization(
+            name=f"HTTP Organization {suffix}",
+            slug=f"http-organization-{suffix}",
+            organization_type="school",
+        )
+        outsider_org = Organization(
+            name=f"HTTP Outsider Organization {suffix}",
+            slug=f"http-outsider-organization-{suffix}",
+            organization_type="school",
+        )
+        db.add_all([org, outsider_org])
+        db.flush()
+        db.add_all(
+            [
+                OrganizationMembership(
+                    organization_id=org.id,
+                    user_id=member.id,
+                    role="teacher",
+                    is_active=True,
+                ),
+                OrganizationMembership(
+                    organization_id=org.id,
+                    user_id=ended_member.id,
+                    role="teacher",
+                    is_active=False,
+                    ended_at=datetime.now(timezone.utc),
+                ),
+                OrganizationMembership(
+                    organization_id=outsider_org.id,
+                    user_id=outsider.id,
+                    role="teacher",
+                    is_active=True,
+                ),
+            ]
+        )
+        db.commit()
+        org_id = str(org.id)
+
+    member_token = _login_token(client, member_email)
+    ended_token = _login_token(client, ended_email)
+    outsider_token = _login_token(client, outsider_email)
+    admin_token = _login_token(client, admin_email)
+
+    member_read = client.get(
+        f"/api/v1/organizations/{org_id}",
+        headers=_auth_header(member_token),
+    )
+    assert member_read.status_code == 200, member_read.text
+    assert member_read.json()["id"] == org_id
+
+    admin_read = client.get(
+        f"/api/v1/organizations/{org_id}",
+        headers=_auth_header(admin_token),
+    )
+    assert admin_read.status_code == 200, admin_read.text
+
+    for token in (ended_token, outsider_token):
+        denied = client.get(
+            f"/api/v1/organizations/{org_id}",
+            headers=_auth_header(token),
+        )
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["detail"] == "Bu təşkilata giriş icazəniz yoxdur"
+
+    unauthenticated = client.get(f"/api/v1/organizations/{org_id}")
+    assert unauthenticated.status_code == 401, unauthenticated.text
