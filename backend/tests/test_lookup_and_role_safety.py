@@ -173,19 +173,28 @@ def test_user_lookup_is_limited_to_the_callers_organization(role_client):
             "q": "Rahat",
             "organization_id": str(ids["school_a"]),
             "role": "student",
-            "include_unassigned": "true",
         },
         headers=auth(tokens["director"]),
     )
 
     assert response.status_code == 200
     found_ids = {item["id"] for item in response.json()}
-    assert found_ids == {
-        str(ids["student_a"]),
-        str(ids["unassigned_a"]),
-        str(ids["unassigned_b"]),
-    }
+    assert found_ids == {str(ids["student_a"])}
+    assert str(ids["unassigned_a"]) not in found_ids
+    assert str(ids["unassigned_b"]) not in found_ids
     assert str(ids["student_b"]) not in found_ids
+
+    unassigned_search = client.get(
+        "/api/v1/users/lookup",
+        params={
+            "q": "Rahat",
+            "organization_id": str(ids["school_a"]),
+            "role": "student",
+            "include_unassigned": "true",
+        },
+        headers=auth(tokens["director"]),
+    )
+    assert unassigned_search.status_code == 403
 
 
 def test_teacher_cannot_search_unassigned_or_other_tenant_users(role_client):
@@ -274,7 +283,8 @@ def test_membership_and_class_roles_must_match_global_account_role(role_client):
         headers=director_headers,
         json={"user_id": str(ids["unassigned_b"]), "role": "student"},
     )
-    assert correct_student_role.status_code == 201
+    assert correct_student_role.status_code == 403
+    assert "təsdiqlədiyi dəvətlə" in correct_student_role.json()["detail"]
 
     created_class = client.post(
         "/api/v1/classes",

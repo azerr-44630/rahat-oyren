@@ -75,10 +75,10 @@ def lookup_users(
             current_user,
             db,
         )
-        if include_unassigned and not caller_roles.intersection({"director", "deputy"}):
+        if include_unassigned:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Təyin edilməmiş hesabları yalnız məktəb rəhbərliyi axtara bilər",
+                detail="Məktəbə bağlı olmayan şagirdlər axtarışla müəyyən edilə bilməz. Şagird yalnız öz təsdiqli dəvəti ilə məktəbə qoşula bilər.",
             )
 
         allowed_membership_roles = (
@@ -93,15 +93,9 @@ def lookup_users(
                 OrganizationMembership.ended_at.is_(None),
             )
         )
-        if include_unassigned:
-            # Never expose an account associated with another tenant, including old memberships.
-            any_organization_user_ids = select(OrganizationMembership.user_id)
-            stmt = stmt.where(
-                User.id.in_(organization_user_ids)
-                | ~User.id.in_(any_organization_user_ids)
-            )
-        else:
-            stmt = stmt.where(User.id.in_(organization_user_ids))
+        # Search only users who are already active members of this organization.
+        # Unassigned learners are intentionally not discoverable by school staff.
+        stmt = stmt.where(User.id.in_(organization_user_ids))
 
         stmt = stmt.where(User.role == role)
 
