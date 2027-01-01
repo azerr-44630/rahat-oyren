@@ -1,6 +1,6 @@
 # Backend Endpoint Authorization Matrix
 
-**Reviewed source ref:** `main` at `4fb790fe67c3a2c6c10a5a7ba0a57277752ebca9`  
+**Reviewed source ref:** `main` after PR #152 merge (`7ac8d9c42172e425d97896a7c75e07f32e4adcb9`)  
 **Review date:** 2027-01-01  
 **Scope:** All route decorators in `backend/app/routers/*.py` (76 route operations found).  
 **Status:** Route inventory completed at source level; authorization behavior is PARTIALLY_ANALYZED until every route's positive and negative tests are executed and mapped.
@@ -178,6 +178,32 @@ The baseline PR commit triggered GitHub Actions:
 - Security Scans run: `53078737904` — successful; note that the configured SAST/dependency checks are report-only, so workflow success is not equivalent to zero findings.
 
 This CI execution ran on a documentation-only PR commit whose application source matches the reviewed `main` source. It verifies the existing test suite against that source snapshot; it does not mean the new negative scenarios in section 3 have all been added or individually mapped.
+
+
+
+## 7.1. HTTP authorization regression coverage added after baseline
+
+PR #152 was merged as `7ac8d9c42172e425d97896a7c75e07f32e4adcb9`. Its tests use FastAPI `TestClient`, the real login endpoint and bearer JWTs; they do not call route handlers directly. The test file's shared `client` fixture enables `rahat_ai_teacher_review_enabled=True`, so the flag is active for every test in that module (test configuration only; no production setting is changed).
+
+| Route | HTTP negative coverage | Positive control | Persistence / side-effect assertion | Evidence |
+|---|---|---|---|---|
+| `POST /api/v1/ai/review-queue/{case_id}/resolve` | Outsider teacher using owner's organization ID receives 403 with exact detail; outsider using own organization ID with another school's case ID receives 404 with exact detail. | Owner-school teacher resolves the same case with 200. | After both denials, `status=pending`, `reviewed_by=null`, `review_outcome=null`, `resolution_note=null`; after owner resolve, DB values match response. | `backend/tests/test_api_rbac.py::test_teacher_review_resolve_is_http_authenticated_org_scoped_and_non_mutating_on_denial` |
+| `DELETE /api/v1/ai/chat/sessions/{session_id}` | Another student receives 404 with exact detail when deleting the owner's session. | Owner reads the session with 200 and deletes it with 204. | After denial, session and message history remain unchanged; after owner deletion, session row is absent. | `backend/tests/test_api_rbac.py::test_chat_session_delete_is_http_owner_scoped_and_preserves_messages_on_denial` |
+| `GET /api/v1/ai/chat/sessions/{session_id}` | No explicit foreign-owner GET denial assertion was added by PR #152; do not mark as HTTP-negative-covered based on the DELETE test. | Owner reads the session with 200. | Message history returned by HTTP matches persisted messages. | Same chat-session test above |
+
+**CI evidence for PR #152:** all 12 GitHub check runs completed with `success`, including backend Python 3.11/3.12/3.13, tokenizer tooling, frontend build, PostgreSQL backup/restore, SAST/dependency audit and secret scan. This is evidence for this commit's workflow checks, not a claim that every endpoint in the 76-route inventory is covered.
+
+## 7.2. Previously identified routes still lacking direct HTTP invocation coverage
+
+The following five routes remain the next targeted HTTP-test backlog from the route-handler invocation audit. Their access rules are source-observed in the endpoint inventory; they must not be labelled tested until login/token/TestClient tests assert both allowed and denied behavior and DB side effects where applicable.
+
+| Route | Source-observed access rule | Minimum HTTP test focus |
+|---|---|---|
+| `POST /api/v1/ai/me/signals` | Authenticated student only; signal is recorded for current learner. | Student can record own signal; non-student and unauthenticated requests denied; verify no signal is attributed to another learner. |
+| `GET /api/v1/ai/opportunities` | Platform admin only. | Admin positive control; teacher/student denied; unauthenticated denied. |
+| `GET /api/v1/assignments/{assignment_id}` | Class access; non-teachers see published assignments only. | Assigned teacher and enrolled student positive controls; unrelated tenant/student denied or receives non-disclosing 404; unpublished assignment visibility constrained. |
+| `DELETE /api/v1/assignments/{assignment_id}` | Class teacher gate. | Assigned class teacher can delete; student, unrelated teacher and cross-class actor denied; assert assignment and dependent records unchanged after denial. |
+| `GET /api/v1/organizations/{organization_id}` | Admin or active organization member. | Active member and admin positive controls; non-member denied; ended membership does not retain access. |
 
 ## 8. Completion criteria
 
